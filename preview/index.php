@@ -51,8 +51,8 @@ if ($state === null) {
 
 $layouts = [
     'full' => ['label' => 'Full screen', 'width' => 800, 'height' => 480],
-    'half_vertical' => ['label' => 'Half vertical (left/right)', 'width' => 385, 'height' => 460],
-    'half_horizontal' => ['label' => 'Half horizontal (top/bottom)', 'width' => 780, 'height' => 225],
+    'half_vertical' => ['label' => 'Half vertical', 'width' => 385, 'height' => 460],
+    'half_horizontal' => ['label' => 'Half horizontal', 'width' => 780, 'height' => 225],
     'quadrant' => ['label' => 'Quadrant', 'width' => 385, 'height' => 225],
 ];
 $size = $_GET['size'] ?? 'full';
@@ -154,11 +154,14 @@ $sourceIndex = 0;
     <main>
         <header>
             <h1>LaraPaper preview</h1>
-            <span><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
+            <span id="dimensions"><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
         </header>
-        <form method="get">
+        <form method="get" id="preview-settings">
             <div class="field">
-                <label for="plugin">Plugin</label>
+                <label for="plugin">
+                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v4m4-4v4M4 7h8v1a4 4 0 0 1-4 4v2m0-2a4 4 0 0 1-4-4"/></svg>
+                    Plugin
+                </label>
                 <select id="plugin">
                     <?php foreach ($plugins as $key => $option): ?>
                         <?php $labels = array_map(static fn (array $state) => $state['label'], $option['states']); ?>
@@ -170,7 +173,10 @@ $sourceIndex = 0;
                 </select>
             </div>
             <div class="field" id="state-field" <?= count($plugin['states']) < 2 ? 'hidden' : '' ?>>
-                <label for="state">State</label>
+                <label for="state">
+                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2.5 6 3.5-6 3.5L2 6l6-3.5ZM2 9l6 3.5L14 9m-12 3 6 3.5 6-3.5"/></svg>
+                    State
+                </label>
                 <select name="sample" id="state">
                     <?php foreach ($plugin['states'] as $key => $option): ?>
                         <option value="<?= htmlspecialchars($pluginKey . '/' . $key) ?>" <?= (string) $key === $stateKey ? 'selected' : '' ?>>
@@ -180,7 +186,10 @@ $sourceIndex = 0;
                 </select>
             </div>
             <div class="field">
-                <label for="size">Size</label>
+                <label for="size">
+                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M9 3v10m0-5h5.5"/></svg>
+                    Size
+                </label>
                 <select name="size" id="size">
                     <?php foreach ($layouts as $key => $option): ?>
                         <option value="<?= $key ?>" <?= $key === $size ? 'selected' : '' ?>>
@@ -189,9 +198,10 @@ $sourceIndex = 0;
                     <?php endforeach ?>
                 </select>
             </div>
-            <button type="submit">Preview</button>
+            <noscript><button type="submit">Preview</button></noscript>
             <label class="greys">
                 <input type="checkbox" id="four-greys" name="greys" value="1" <?= ($_GET['greys'] ?? '') === '1' ? 'checked' : '' ?>>
+                <span class="grey-swatches" aria-hidden="true"></span>
                 4 greys
             </label>
         </form>
@@ -237,37 +247,103 @@ $sourceIndex = 0;
         </filter>
     </svg>
     <script>
+        const form = document.querySelector('#preview-settings');
         const plugin = document.querySelector('#plugin');
         const stateField = document.querySelector('#state-field');
         const state = stateField.querySelector('select');
-        plugin.addEventListener('change', () => {
-            const states = Object.entries(JSON.parse(plugin.selectedOptions[0].dataset.states));
-            state.replaceChildren(...states.map(([key, label]) => new Option(label, `${plugin.value}/${key}`)));
-            stateField.hidden = states.length < 2;
+        const greys = document.querySelector('#four-greys');
+        const dimensions = document.querySelector('#dimensions');
+        const screen = document.querySelector('.screen');
+        const setup = document.querySelector('.widget-setup');
+        let previewRequest;
+
+        function settingsUrl() {
+            const url = new URL(window.location.href);
+            url.search = new URLSearchParams(new FormData(form));
+            return url;
+        }
+
+        function scaleFrame() {
+            const frame = screen.querySelector('iframe');
+            frame.style.transform = `scale(${screen.clientWidth / frame.width})`;
+        }
+
+        async function refreshPreview() {
+            previewRequest?.abort();
+            const request = new AbortController();
+            previewRequest = request;
+            screen.setAttribute('aria-busy', 'true');
+
+            try {
+                const response = await fetch(settingsUrl(), { signal: request.signal });
+                if (!response.ok) throw new Error('Preview request failed.');
+                const markup = await response.text();
+                if (request.signal.aborted) return;
+
+                const page = new DOMParser().parseFromString(markup, 'text/html');
+                const nextScreen = page.querySelector('.screen');
+                const nextSetup = page.querySelector('.widget-setup');
+                dimensions.textContent = page.querySelector('#dimensions').textContent;
+                screen.style.cssText = nextScreen.style.cssText;
+                screen.replaceChildren(...nextScreen.childNodes);
+                scaleFrame();
+
+                const openSections = [...setup.querySelectorAll('details')].map(section => section.open);
+                nextSetup.querySelectorAll('details').forEach((section, index) => {
+                    section.open = openSections[index];
+                });
+                setup.replaceChildren(...nextSetup.childNodes);
+                history.replaceState(null, '', settingsUrl());
+            } catch {
+                if (!request.signal.aborted) window.location.assign(settingsUrl());
+            } finally {
+                if (previewRequest === request) {
+                    previewRequest = undefined;
+                    screen.removeAttribute('aria-busy');
+                }
+            }
+        }
+
+        form.addEventListener('change', event => {
+            if (event.target === plugin) {
+                const states = Object.entries(JSON.parse(plugin.selectedOptions[0].dataset.states));
+                state.replaceChildren(...states.map(([key, label]) => new Option(label, `${plugin.value}/${key}`)));
+                stateField.hidden = states.length < 2;
+            }
+            if (event.target === greys) {
+                const url = new URL(window.location.href);
+                if (greys.checked) url.searchParams.set('greys', '1');
+                else url.searchParams.delete('greys');
+                history.replaceState(null, '', url);
+                return;
+            }
+            refreshPreview();
         });
 
-        const screen = document.querySelector('.screen');
-        const frame = screen.querySelector('iframe');
-        new ResizeObserver(([entry]) => {
-            frame.style.transform = `scale(${entry.contentRect.width / frame.width})`;
-        }).observe(screen);
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            refreshPreview();
+        });
 
-        document.querySelectorAll('[data-copy]').forEach(button => {
-            button.addEventListener('click', async () => {
-                const code = document.getElementById(button.dataset.copy);
-                const status = button.parentElement.querySelector('[role="status"]');
-                try {
-                    await navigator.clipboard.writeText(code.textContent);
-                    status.textContent = 'Copied';
-                } catch {
-                    const range = document.createRange();
-                    range.selectNodeContents(code);
-                    const selection = window.getSelection();
-                    selection.removeAllRanges();
-                    selection.addRange(range);
-                    status.textContent = 'Code selected. Press Ctrl+C or ⌘C to copy.';
-                }
-            });
+        new ResizeObserver(scaleFrame).observe(screen);
+
+        setup.addEventListener('click', async event => {
+            const button = event.target.closest('[data-copy]');
+            if (!button) return;
+
+            const code = document.getElementById(button.dataset.copy);
+            const status = button.parentElement.querySelector('[role="status"]');
+            try {
+                await navigator.clipboard.writeText(code.textContent);
+                status.textContent = 'Copied';
+            } catch {
+                const range = document.createRange();
+                range.selectNodeContents(code);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                status.textContent = 'Code selected. Press Ctrl+C or ⌘C to copy.';
+            }
         });
     </script>
 </body>

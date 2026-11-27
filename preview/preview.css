@@ -15,7 +15,7 @@ main {
 }
 
 header,
-form {
+#preview-settings {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
@@ -57,15 +57,61 @@ button {
     cursor: pointer;
 }
 
+#preview-settings {
+    align-items: center;
+}
+
 .field:not([hidden]),
+.field label,
 .greys {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
+}
+
+.field label,
+.greys {
+    white-space: nowrap;
+}
+
+.control-icon {
+    width: 16px;
+    height: 16px;
+    color: #435c51;
+    flex: none;
 }
 
 .greys {
     margin-left: auto;
+    cursor: pointer;
+}
+
+.greys input {
+    margin: 0;
+    accent-color: #233d32;
+}
+
+.grey-swatches {
+    width: 22px;
+    height: 12px;
+    border: 1px solid #606762;
+    border-radius: 2px;
+    background: linear-gradient(to right, #000 25%, #555 25% 50%, #aaa 50% 75%, #fff 75%);
+}
+
+@media (max-width: 560px) {
+    .field:not([hidden]) {
+        flex: 1 1 220px;
+    }
+
+    .field select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .greys {
+        margin-left: 0;
+    }
 }
 
 .screen {

@@ -10,7 +10,7 @@ With Docker Desktop or Docker Compose running, open a terminal in this repo and 
 docker compose up
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. Click **Preview**, then edit the template and refresh to see your changes. Enable **4 greys** to see an approximation of the display's four shades. For the final crop and dithering, check the rendered image in LaraPaper on your device.
+Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Refresh after editing a template file. Enable **4 greys** to see an approximation of the display's four shades. For the final crop and dithering, check the rendered image in LaraPaper on your device.
 
 | Size | Preview area |
 | --- | --- |
