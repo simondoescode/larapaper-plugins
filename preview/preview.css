@@ -10,22 +10,22 @@ body {
 
 main {
     max-width: 800px;
-    margin: 44px auto;
+    margin: 16px auto 32px;
     padding: 0 16px;
 }
 
-header,
-#preview-settings {
+.preview-toolbar {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 8px 12px;
-    margin-bottom: 16px;
+    gap: 8px 16px;
+    margin-bottom: 14px;
 }
 
-h1 {
+.preview-toolbar h1 {
     margin: 0;
-    font-size: 28px;
+    font-size: 18px;
+    line-height: 1.2;
     letter-spacing: -.025em;
 }
 
@@ -54,7 +54,24 @@ button {
 }
 
 #preview-settings {
+    display: flex;
+    flex: 1 1 auto;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-width: 0;
+    font-size: 14px;
+}
+
+.preview-toolbar select,
+.preview-toolbar button,
+.greys {
+    min-height: 34px;
+}
+
+.preview-toolbar select,
+.preview-toolbar button {
+    padding: 3px 6px;
 }
 
 .field:not([hidden]),
@@ -62,7 +79,7 @@ button {
 .greys {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
 }
 
 .field label,
@@ -71,8 +88,8 @@ button {
 }
 
 .control-icon {
-    width: 16px;
-    height: 16px;
+    width: 13px;
+    height: 13px;
     color: #435c51;
     flex: none;
 }
@@ -96,6 +113,16 @@ button {
 }
 
 @media (max-width: 560px) {
+    #preview-settings {
+        flex-basis: 100%;
+    }
+
+    .preview-toolbar select,
+    .preview-toolbar button,
+    .greys {
+        min-height: 40px;
+    }
+
     .field:not([hidden]) {
         flex: 1 1 220px;
     }

@@ -176,58 +176,58 @@ $sourceIndex = 0;
 </head>
 <body>
     <main>
-        <header>
+        <header class="preview-toolbar">
             <h1>LaraPaper preview</h1>
+            <form method="get" id="preview-settings">
+                <div class="field">
+                    <label for="plugin">
+                        <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v4m4-4v4M4 7h8v1a4 4 0 0 1-4 4v2m0-2a4 4 0 0 1-4-4"/></svg>
+                        Plugin
+                    </label>
+                    <select id="plugin">
+                        <?php foreach ($plugins as $key => $option): ?>
+                            <?php $labels = array_map(static fn (array $state) => $state['label'], $option['states']); ?>
+                            <option value="<?= htmlspecialchars((string) $key) ?>" <?= (string) $key === $pluginKey ? 'selected' : '' ?>
+                                    data-states="<?= htmlspecialchars(json_encode($labels, JSON_FORCE_OBJECT)) ?>">
+                                <?= htmlspecialchars($option['label']) ?>
+                            </option>
+                        <?php endforeach ?>
+                    </select>
+                </div>
+                <div class="field" id="state-field" <?= count($plugin['states']) < 2 ? 'hidden' : '' ?>>
+                    <label for="state">
+                        <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2.5 6 3.5-6 3.5L2 6l6-3.5ZM2 9l6 3.5L14 9m-12 3 6 3.5 6-3.5"/></svg>
+                        State
+                    </label>
+                    <select name="sample" id="state">
+                        <?php foreach ($plugin['states'] as $key => $option): ?>
+                            <option value="<?= htmlspecialchars($pluginKey . '/' . $key) ?>" <?= (string) $key === $stateKey ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($option['label']) ?>
+                            </option>
+                        <?php endforeach ?>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="size">
+                        <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M9 3v10m0-5h5.5"/></svg>
+                        Size
+                    </label>
+                    <select name="size" id="size">
+                        <?php foreach ($layouts as $key => $option): ?>
+                            <option value="<?= $key ?>" <?= $key === $size ? 'selected' : '' ?>>
+                                <?= $option['label'] ?>
+                            </option>
+                        <?php endforeach ?>
+                    </select>
+                </div>
+                <noscript><button type="submit">Preview</button></noscript>
+                <label class="greys">
+                    <input type="checkbox" id="four-greys" name="greys" value="1" <?= $greys ? 'checked' : '' ?>>
+                    <span class="grey-swatches" aria-hidden="true"></span>
+                    TRMNL OG (2-bit)
+                </label>
+            </form>
         </header>
-        <form method="get" id="preview-settings">
-            <div class="field">
-                <label for="plugin">
-                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v4m4-4v4M4 7h8v1a4 4 0 0 1-4 4v2m0-2a4 4 0 0 1-4-4"/></svg>
-                    Plugin
-                </label>
-                <select id="plugin">
-                    <?php foreach ($plugins as $key => $option): ?>
-                        <?php $labels = array_map(static fn (array $state) => $state['label'], $option['states']); ?>
-                        <option value="<?= htmlspecialchars((string) $key) ?>" <?= (string) $key === $pluginKey ? 'selected' : '' ?>
-                                data-states="<?= htmlspecialchars(json_encode($labels, JSON_FORCE_OBJECT)) ?>">
-                            <?= htmlspecialchars($option['label']) ?>
-                        </option>
-                    <?php endforeach ?>
-                </select>
-            </div>
-            <div class="field" id="state-field" <?= count($plugin['states']) < 2 ? 'hidden' : '' ?>>
-                <label for="state">
-                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2.5 6 3.5-6 3.5L2 6l6-3.5ZM2 9l6 3.5L14 9m-12 3 6 3.5 6-3.5"/></svg>
-                    State
-                </label>
-                <select name="sample" id="state">
-                    <?php foreach ($plugin['states'] as $key => $option): ?>
-                        <option value="<?= htmlspecialchars($pluginKey . '/' . $key) ?>" <?= (string) $key === $stateKey ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($option['label']) ?>
-                        </option>
-                    <?php endforeach ?>
-                </select>
-            </div>
-            <div class="field">
-                <label for="size">
-                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M9 3v10m0-5h5.5"/></svg>
-                    Size
-                </label>
-                <select name="size" id="size">
-                    <?php foreach ($layouts as $key => $option): ?>
-                        <option value="<?= $key ?>" <?= $key === $size ? 'selected' : '' ?>>
-                            <?= $option['label'] ?>
-                        </option>
-                    <?php endforeach ?>
-                </select>
-            </div>
-            <noscript><button type="submit">Preview</button></noscript>
-            <label class="greys">
-                <input type="checkbox" id="four-greys" name="greys" value="1" <?= $greys ? 'checked' : '' ?>>
-                <span class="grey-swatches" aria-hidden="true"></span>
-                TRMNL OG (2-bit)
-            </label>
-        </form>
         <div class="preview-workspace">
             <section class="preview-pane" aria-labelledby="preview-title">
                 <div class="preview-heading">
