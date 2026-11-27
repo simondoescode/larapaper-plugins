@@ -134,6 +134,11 @@ if ($greys) {
     $screenQuery['greys'] = '1';
 }
 $screenUrl = '?' . http_build_query($screenQuery);
+$emptySlots = match ($size) {
+    'full' => 0,
+    'quadrant' => 3,
+    default => 1,
+};
 $transforms = [];
 foreach (['js', 'php', 'py', 'rb'] as $extension) {
     $filename = 'transform.' . $extension;
@@ -234,9 +239,18 @@ $sourceIndex = 0;
                     <h2 id="preview-title">Display</h2>
                     <span id="dimensions"><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
                 </div>
-                <div class="screen" style="max-width: <?= $layout['width'] ?>px; aspect-ratio: <?= $layout['width'] ?> / <?= $layout['height'] ?>">
-                    <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
-                            width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
+                <div class="device-frame">
+                    <div class="device-display">
+                        <div class="device-slots" data-size="<?= $size ?>">
+                            <div class="screen">
+                                <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
+                                        width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
+                            </div>
+                            <?php for ($slot = 0; $slot < $emptySlots; $slot++): ?>
+                                <div class="empty-slot" aria-hidden="true"></div>
+                            <?php endfor ?>
+                        </div>
+                    </div>
                 </div>
             </section>
             <section class="widget-setup" aria-labelledby="widget-setup-title">
@@ -274,7 +288,7 @@ $sourceIndex = 0;
         const stateField = document.querySelector('#state-field');
         const state = stateField.querySelector('select');
         const dimensions = document.querySelector('#dimensions');
-        const screen = document.querySelector('.screen');
+        const display = document.querySelector('.device-display');
         const setup = document.querySelector('.widget-setup');
         let previewRequest;
 
@@ -285,15 +299,16 @@ $sourceIndex = 0;
         }
 
         function scaleFrame() {
+            const screen = display.querySelector('.screen');
             const frame = screen.querySelector('iframe');
-            frame.style.transform = `scale(${screen.clientWidth / frame.width})`;
+            frame.style.transform = `scale(${screen.getBoundingClientRect().width / frame.width})`;
         }
 
         async function refreshPreview() {
             previewRequest?.abort();
             const request = new AbortController();
             previewRequest = request;
-            screen.setAttribute('aria-busy', 'true');
+            display.setAttribute('aria-busy', 'true');
 
             try {
                 const response = await fetch(settingsUrl(), { signal: request.signal });
@@ -302,11 +317,10 @@ $sourceIndex = 0;
                 if (request.signal.aborted) return;
 
                 const page = new DOMParser().parseFromString(markup, 'text/html');
-                const nextScreen = page.querySelector('.screen');
+                const nextDisplay = page.querySelector('.device-display');
                 const nextSetup = page.querySelector('.widget-setup');
                 dimensions.textContent = page.querySelector('#dimensions').textContent;
-                screen.style.cssText = nextScreen.style.cssText;
-                screen.replaceChildren(...nextScreen.childNodes);
+                display.replaceChildren(...nextDisplay.childNodes);
                 scaleFrame();
 
                 const openSections = [...setup.querySelectorAll('details')].map(section => section.open);
@@ -320,7 +334,7 @@ $sourceIndex = 0;
             } finally {
                 if (previewRequest === request) {
                     previewRequest = undefined;
-                    screen.removeAttribute('aria-busy');
+                    display.removeAttribute('aria-busy');
                 }
             }
         }
@@ -339,7 +353,7 @@ $sourceIndex = 0;
             refreshPreview();
         });
 
-        new ResizeObserver(scaleFrame).observe(screen);
+        new ResizeObserver(scaleFrame).observe(display);
         new ResizeObserver(() => {
             document.documentElement.style.setProperty('--toolbar-height', `${toolbar.getBoundingClientRect().height}px`);
         }).observe(toolbar);

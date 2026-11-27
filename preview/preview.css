@@ -187,12 +187,53 @@ button {
     }
 }
 
-.screen {
+.device-frame {
+    box-sizing: border-box;
+    max-width: 810px;
     margin-inline: auto;
+    padding: 4px;
+    border: 1px solid #747d75;
+    border-radius: 6px;
+    background: #d2d8d0;
+}
+
+.device-display {
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 800 / 480;
+    background: #f7f4ec;
+}
+
+.device-slots {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.device-slots:not([data-size="full"]) {
+    /* Scale the 10 px outer and inter-slot gaps with the device surface. */
+    inset: calc(100% * 10 / 480) calc(100% * 10 / 800);
+    gap: calc(100% * 10 / 460) calc(100% * 10 / 780);
+}
+
+.device-slots:is([data-size="half_vertical"], [data-size="quadrant"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.device-slots:is([data-size="half_horizontal"], [data-size="quadrant"]) {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.empty-slot {
+    outline: 1px dashed #bcb9ad;
+    outline-offset: -1px;
+    background: #eeebe1;
+}
+
+.screen {
     position: relative;
     overflow: hidden;
-    outline: 1px solid #606762;
-    background: #fff;
 }
 
 .screen iframe {
@@ -200,6 +241,7 @@ button {
     inset: 0 auto auto 0;
     border: 0;
     transform-origin: top left;
+    mix-blend-mode: multiply;
 }
 
 .preview-heading h2,

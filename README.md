@@ -19,7 +19,7 @@ Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if
 | Half horizontal (top/bottom) | 780 × 225 px |
 | Quadrant | 385 × 225 px |
 
-The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
+The device frame stays at the full 800 × 480 aspect ratio so you can see each widget in context. The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
 
 If the preview reports that Node.js could not start, rebuild and replace the running preview container from the repo folder.
 
