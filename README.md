@@ -38,8 +38,17 @@ php -S 127.0.0.1:8080 -t preview
 
 Each plugin has a `full.blade.php` and a `fixtures/` directory. Add `half_vertical.blade.php`, `half_horizontal.blade.php`, or `quadrant.blade.php` alongside it for a dedicated layout. The preview falls back to `full.blade.php` when a size-specific file is missing or empty. Templates receive the selected fixture as `$data`, an empty `$config`, and the selected layout key as `$size`. Use plain Blade, HTML, and CSS in the preview. Check LaraPaper-specific components, polling, transforms, and the final rendering pipeline in LaraPaper.
 
-**Widget setup** below the preview shows the Blade file in use, the selected JSON fixture, and any `settings.yml` or `transform.js`, `transform.php`, `transform.py`, or `transform.rb` files alongside the plugin. The bundled widgets use the **Static** data strategy for their sample setup. The local preview uses the fixtures as the data payload.
+**Widget setup** below the preview shows the Blade file in use, the selected JSON fixture, and any `settings.yml` or `transform.js`, `transform.php`, `transform.py`, or `transform.rb` files alongside the plugin. The local preview renders the JSON fixtures as the data payload.
 
-To try a template on the NUC, paste its Blade into the matching layout of a test LaraPaper recipe. Use the matching sample JSON as static data, or configure the recipe with your source data. The photo fixture uses a local preview asset. Set `photo_url` to an image LaraPaper can access when testing that recipe on the NUC. Keep calendar URLs, album links, and Home Assistant credentials in your LaraPaper setup.
+To try a template on the NUC, paste its Blade into the matching layout of a test LaraPaper recipe. Use the matching sample JSON as static data, or configure the recipe with your source data. Keep calendar URLs, album links, and Home Assistant credentials in your LaraPaper setup.
+
+### Google Photos on LaraPaper
+
+1. Set the recipe to **Blade** and **Static**. Paste `plugins/google-photos/full.blade.php` into the full layout.
+2. Paste `plugins/google-photos/settings.yml` into the recipe’s custom fields YAML editor, save, then enter your shared album link in **Google Photos album URL**.
+3. With `TRANSFORM_PROVIDER=local` set on LaraPaper, add a **JavaScript** transform and paste `plugins/google-photos/transform.js`.
+4. Save and select **Run transform now**. The transform chooses a photo and stores its URL as `photo_url`.
+
+The local Google Photos preview uses a sample image and an empty album fixture.
 
 Sample photo by Ansel Adams, public domain. [U.S. Geological Survey](https://www.usgs.gov/media/images/ansel-adams-photo-snake-river-and-teton-range)

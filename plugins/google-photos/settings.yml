@@ -1,0 +1,6 @@
+# In LaraPaper, use Blade markup, the Static data strategy and a JavaScript transform.
+# Paste this list into the recipe's custom fields YAML editor.
+- keyname: album_url
+  name: Google Photos album URL
+  field_type: string
+  help_text: Enter the sharing link for your Google Photos album.
