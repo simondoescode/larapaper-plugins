@@ -1,26 +1,28 @@
 :root {
-    --toolbar-height: 43px;
-    scroll-padding-top: calc(var(--toolbar-height) + 12px);
     color: #1b211e;
     background: #edece6;
     font: 16px/1.5 system-ui, sans-serif;
 }
 
+html,
 body {
     margin: 0;
+    overflow: hidden;
 }
 
 main {
-    max-width: 800px;
-    margin: 0 auto 32px;
-    padding: 0 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 832px;
+    margin: 0 auto;
+    padding: 0 16px 12px;
 }
 
 .preview-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 2;
     display: flex;
+    flex: none;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 16px;
@@ -147,8 +149,13 @@ button {
 
 .preview-workspace {
     display: grid;
+    flex: 1;
+    min-height: 0;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: 24px;
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 
 .preview-heading {
@@ -162,35 +169,85 @@ button {
 
 @media (min-width: 768px) {
     main {
-        max-width: 1440px;
+        max-width: 1472px;
     }
 
     .preview-workspace {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template: minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
         grid-template-areas: "setup display";
-        align-items: start;
+        overflow: hidden;
     }
 
     .widget-setup {
         grid-area: setup;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    .widget-setup.editor-enhanced {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .editor-enhanced .editor-shell,
+    .editor-enhanced .editor-files,
+    .editor-enhanced .editor-panel:not([hidden]) {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .editor-enhanced .editor-panel:not([hidden]) {
+        overflow: auto;
+    }
+
+    .editor-enhanced .editor-tabs,
+    .editor-enhanced .editor-status,
+    .editor-enhanced .source-file {
+        flex: none;
+    }
+
+    .editor-enhanced .editor-status {
+        max-height: 5rem;
+        overflow: auto;
+    }
+
+    .editor-enhanced .code-editor,
+    .editor-enhanced pre {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .editor-enhanced pre {
+        max-height: none;
+    }
+
+    .editor-enhanced .code-editor .cm-editor {
+        height: 100%;
     }
 
     .preview-pane {
         grid-area: display;
         display: flex;
         flex-direction: column;
-        min-height: calc(100dvh - var(--toolbar-height) - 26px);
+        min-height: 0;
     }
 
     .device-stage {
-        margin-block: auto;
+        display: grid;
+        flex: 1;
+        min-height: 0;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        place-items: center;
+        container-type: size;
     }
-}
 
-@media (min-width: 768px) and (min-height: 560px) {
-    .preview-pane {
-        position: sticky;
-        top: calc(var(--toolbar-height) + 12px);
+    .device-stage .device-frame {
+        width: 100%;
+        /* Subtract the two 5px bezel edges before applying the 800:480 ratio. */
+        max-width: min(810px, max(10px, calc((100cqh - 10px) * 5 / 3 + 10px)));
     }
 }
 
@@ -306,7 +363,7 @@ button {
 }
 
 .widget-setup pre {
-    max-height: clamp(200px, calc(100dvh - var(--toolbar-height) - 170px), 740px);
+    max-height: 360px;
     margin: 6px 0 0;
     padding: 10px;
     overflow: auto;
@@ -321,7 +378,7 @@ button {
 }
 
 .code-editor .cm-editor {
-    height: clamp(230px, calc(100dvh - var(--toolbar-height) - 155px), 760px);
+    height: 360px;
 }
 
 .code-editor .cm-scroller {
@@ -395,11 +452,5 @@ button {
     .workspace-divider:is(:hover, :focus-visible)::before {
         width: 2px;
         background: #435c51;
-    }
-}
-
-@media (max-width: 767px) {
-    .code-editor .cm-editor {
-        height: 360px;
     }
 }

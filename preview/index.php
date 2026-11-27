@@ -391,7 +391,6 @@ $sourceIndex = 0;
         <script src="?asset=editor.js&amp;v=<?= $editorVersion ?>"></script>
     <?php endif ?>
     <script>
-        const toolbar = document.querySelector('.preview-toolbar');
         const form = document.querySelector('#preview-settings');
         const plugin = document.querySelector('#plugin');
         const stateField = document.querySelector('#state-field');
@@ -552,9 +551,6 @@ $sourceIndex = 0;
         });
 
         new ResizeObserver(scaleFrame).observe(display);
-        new ResizeObserver(() => {
-            document.documentElement.style.setProperty('--toolbar-height', `${toolbar.getBoundingClientRect().height}px`);
-        }).observe(toolbar);
 
         setup.addEventListener('click', async event => {
             const reset = event.target.closest('[data-reset]');
