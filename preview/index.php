@@ -75,13 +75,15 @@ if (($_GET['screen'] ?? '') === '1') {
         require $vendor . '/autoload.php';
 
         $data = json_decode(file_get_contents($state['fixture']), true, 512, JSON_THROW_ON_ERROR);
+        $trmnl = $data['_preview']['trmnl'] ?? [];
+        unset($data['_preview']);
         $files = new Filesystem();
         $cache = sys_get_temp_dir() . '/larapaper-preview-' . hash('sha256', $root);
         $compiler = new BladeCompiler($files, $cache);
         $engines = new EngineResolver();
         $engines->register('blade', fn () => new CompilerEngine($compiler, $files));
         $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
-        $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size])->render();
+        $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size, 'trmnl' => $trmnl])->render();
     } catch (Throwable $error) {
         http_response_code(500);
         $markup = '<pre style="white-space: pre-wrap">' . htmlspecialchars($error->getMessage()) . '</pre>';

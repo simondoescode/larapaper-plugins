@@ -1,0 +1,13 @@
+name: Family Calendar
+strategy: polling
+polling_verb: get
+polling_url: |-
+  {{ calendar_ical_url }}
+  https://api.open-meteo.com/v1/forecast?latitude=51.1091&longitude=-0.1872&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Europe%2FLondon&forecast_days=1
+no_screen_padding: "yes"
+dark_mode: "no"
+custom_fields:
+  - keyname: calendar_ical_url
+    name: Google Calendar iCal URL
+    field_type: string
+    help_text: Enter the Secret address in iCal format from Google Calendar.

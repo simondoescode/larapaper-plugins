@@ -1,26 +1,244 @@
 {
-    "days": [
-        {
-            "label": "Fri 27 Nov",
-            "events": [
-                { "time": "09:00", "title": "School assembly" },
-                { "time": "15:30", "title": "Library after school" },
-                { "time": "18:00", "title": "Family film night" }
-            ]
+    "IDX_0": {
+        "ical": [
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "overnight-stay@example.com",
+                "SUMMARY": "Overnight stay",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-26T19:30:00+00:00",
+                "DTEND": "2026-11-27T07:30:00+00:00",
+                "all_day": false
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "inset-day@example.com",
+                "SUMMARY": "School inset day",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-27T00:00:00+00:00",
+                "DTEND": "2026-11-28T00:00:00+00:00",
+                "all_day": true
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "library-story-time@example.com",
+                "ORGANIZER-CN": "Sample organiser",
+                "ORGANIZER": "mailto:organiser@example.com",
+                "ATTENDEES": [
+                    {
+                        "CN": "Sample organiser",
+                        "PARTSTAT": "ACCEPTED",
+                        "ROLE": "REQ-PARTICIPANT",
+                        "VALUE": "mailto:organiser@example.com"
+                    },
+                    {
+                        "CN": "Sample guest",
+                        "PARTSTAT": "NEEDS-ACTION",
+                        "ROLE": "REQ-PARTICIPANT",
+                        "RSVP": "TRUE",
+                        "VALUE": "mailto:guest@example.com"
+                    }
+                ],
+                "ATTENDEE": "mailto:guest@example.com",
+                "CREATED": "20261119T124000Z",
+                "DESCRIPTION": "Meet by the children’s section.",
+                "LAST-MODIFIED": "20261126T153000Z",
+                "LOCATION": "Local library",
+                "SEQUENCE": "0",
+                "TRANSP": "OPAQUE",
+                "SUMMARY": "Library story time",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-27T10:15:00+00:00",
+                "DTEND": "2026-11-27T11:00:00+00:00",
+                "all_day": false
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "family-shopping@example.com",
+                "SUMMARY": "Food shop",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-27T16:30:00+00:00",
+                "DTEND": "2026-11-27T17:15:00+00:00",
+                "all_day": false
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "film-night@example.com",
+                "SUMMARY": "Family film night",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-27T18:00:00+00:00",
+                "DTEND": "2026-11-27T19:30:00+00:00",
+                "all_day": false
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "swimming-lesson@example.com",
+                "RRULE": "FREQ=WEEKLY;BYDAY=SA",
+                "SUMMARY": "Swimming lesson",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-28T10:30:00+00:00",
+                "DTEND": "2026-11-28T11:00:00+00:00",
+                "all_day": false,
+                "RECURRING": true
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "birthday-party@example.com",
+                "SUMMARY": "Birthday party at the community centre",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-28T14:00:00+00:00",
+                "DTEND": "2026-11-28T16:00:00+00:00",
+                "all_day": false
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "family-visit@example.com",
+                "SUMMARY": "Family visit",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-29T00:00:00+00:00",
+                "DTEND": "2026-12-01T00:00:00+00:00",
+                "all_day": true
+            },
+            {
+                "DTSTAMP": "20261127T095330Z",
+                "UID": "parcel@example.com",
+                "SUMMARY": "Pick up a parcel",
+                "STATUS": "CONFIRMED",
+                "DTSTART": "2026-11-30T11:00:00+00:00",
+                "DTEND": "2026-11-30T11:30:00+00:00",
+                "all_day": false
+            }
+        ]
+    },
+    "IDX_1": {
+        "latitude": 51.125,
+        "longitude": -0.1875,
+        "generationtime_ms": 0.068,
+        "utc_offset_seconds": 0,
+        "timezone": "Europe/London",
+        "timezone_abbreviation": "GMT",
+        "elevation": 75.0,
+        "hourly_units": {
+            "time": "iso8601",
+            "temperature_2m": "°C",
+            "precipitation_probability": "%",
+            "weather_code": "wmo code"
         },
-        {
-            "label": "Sat 28 Nov",
-            "events": [
-                { "time": "10:30", "title": "Swimming lesson" },
-                { "time": "14:00", "title": "Birthday party at the community centre" }
-            ]
-        },
-        {
-            "label": "Mon 30 Nov",
-            "events": [
-                { "title": "School inset day" },
-                { "time": "11:00", "title": "Pick up a parcel" }
+        "hourly": {
+            "time": [
+                "2026-11-27T00:00",
+                "2026-11-27T01:00",
+                "2026-11-27T02:00",
+                "2026-11-27T03:00",
+                "2026-11-27T04:00",
+                "2026-11-27T05:00",
+                "2026-11-27T06:00",
+                "2026-11-27T07:00",
+                "2026-11-27T08:00",
+                "2026-11-27T09:00",
+                "2026-11-27T10:00",
+                "2026-11-27T11:00",
+                "2026-11-27T12:00",
+                "2026-11-27T13:00",
+                "2026-11-27T14:00",
+                "2026-11-27T15:00",
+                "2026-11-27T16:00",
+                "2026-11-27T17:00",
+                "2026-11-27T18:00",
+                "2026-11-27T19:00",
+                "2026-11-27T20:00",
+                "2026-11-27T21:00",
+                "2026-11-27T22:00",
+                "2026-11-27T23:00"
+            ],
+            "temperature_2m": [
+                5.8,
+                5.6,
+                5.5,
+                5.3,
+                5.2,
+                5.1,
+                5.0,
+                5.1,
+                5.7,
+                6.4,
+                7.1,
+                7.9,
+                8.3,
+                8.7,
+                8.9,
+                8.6,
+                8.2,
+                7.8,
+                7.2,
+                6.9,
+                6.6,
+                6.3,
+                6.1,
+                5.9
+            ],
+            "precipitation_probability": [
+                20,
+                20,
+                20,
+                15,
+                15,
+                10,
+                10,
+                10,
+                5,
+                5,
+                5,
+                10,
+                20,
+                30,
+                45,
+                50,
+                45,
+                35,
+                25,
+                20,
+                15,
+                10,
+                5,
+                5
+            ],
+            "weather_code": [
+                3,
+                3,
+                3,
+                45,
+                45,
+                45,
+                45,
+                3,
+                3,
+                2,
+                2,
+                2,
+                3,
+                3,
+                61,
+                61,
+                61,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1,
+                1
             ]
         }
-    ]
+    },
+    "_preview": {
+        "trmnl": {
+            "system": {
+                "timestamp_utc": 1795773180
+            },
+            "device": {
+                "percent_charged": 72
+            }
+        }
+    }
 }

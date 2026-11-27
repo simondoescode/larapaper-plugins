@@ -32,15 +32,24 @@ php -S 127.0.0.1:8080 -t preview
 
 | Folder | Sample data |
 | --- | --- |
-| `plugins/family-calendar/` | A busy calendar and an empty calendar. `days` contains a `label` and an `events` list for each day. |
+| `plugins/family-calendar/` | A busy and an empty calendar using `IDX_0.ical` for parsed Google Calendar events and `IDX_1.hourly` for Open-Meteo. |
 | `plugins/google-photos/` | A sample image and an empty album. `photo_url` points to the image. |
 | `plugins/home-assistant/` | Example room readings. `sensors` contains a `label` and formatted `value` for each reading. |
 
 Each plugin has a `full.blade.php` and a `fixtures/` directory. Add `half_vertical.blade.php`, `half_horizontal.blade.php`, or `quadrant.blade.php` alongside it for a dedicated layout. The preview falls back to `full.blade.php` when a size-specific file is missing or empty. Templates receive the selected fixture as `$data`, an empty `$config`, and the selected layout key as `$size`. Use plain Blade, HTML, and CSS in the preview. Check LaraPaper-specific components, polling, transforms, and the final rendering pipeline in LaraPaper.
 
-**Widget setup** below the preview shows the Blade file in use, the selected JSON fixture, and any `settings.yml` or `transform.js`, `transform.php`, `transform.py`, or `transform.rb` files alongside the plugin. The local preview renders the JSON fixtures as the data payload.
+**Widget setup** below the preview shows the Blade file in use, the selected JSON fixture, and any `settings.yml` or `transform.js`, `transform.php`, `transform.py`, or `transform.rb` files alongside the plugin. The local preview renders the JSON fixtures as the data payload. A fixture can supply `_preview.trmnl` for the local clock or device values.
 
 To try a template on the NUC, paste its Blade into the matching layout of a test LaraPaper recipe. Use the matching sample JSON as static data, or configure the recipe with your source data. Keep calendar URLs, album links, and Home Assistant credentials in your LaraPaper setup.
+
+### Family Calendar on LaraPaper
+
+The calendar supports **Full** and **Half vertical**. The full layout shows today and upcoming events. Half vertical shows today and the hourly forecast.
+
+- **Import as a new recipe.** Zip `settings.yml` and `full.blade.php` from `plugins/family-calendar/` together at the root of the ZIP and import it into LaraPaper. Enter your Google Calendar **Secret address in iCal format** in the recipe’s **Google Calendar iCal URL** field. [Find the address in Google Calendar](https://support.google.com/calendar/answer/37648?hl=en)
+- **Update an existing recipe.** Use **Blade** markup with the template in **Full** and leave **Half vertical** empty. Set **Data Strategy** to **Polling** with **GET**. In **Polling URL**, use your secret calendar URL on the first line and the Open-Meteo URL from `settings.yml` on the second. Turn on **Remove bleed margin** and leave **Dark Mode** off.
+
+The local **Busy Week** and **Empty Week** samples use synthetic calendar and weather data. The preview clock is fixed to 27 November 2026 so the same events and forecast stay visible as time passes. LaraPaper uses the live render date.
 
 ### Google Photos on LaraPaper
 
