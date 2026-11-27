@@ -1,6 +1,8 @@
 services:
   preview:
-    build: ./renderer
+    build:
+      context: .
+      dockerfile: renderer/Dockerfile
     working_dir: /app
     environment:
       COMPOSER_VENDOR_DIR: /dependencies

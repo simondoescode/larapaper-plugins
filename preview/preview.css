@@ -261,30 +261,43 @@ button {
     margin-bottom: 12px;
 }
 
-.widget-setup details {
-    margin-bottom: 10px;
-    padding: 10px 12px;
-    border: 1px solid #c6c9bf;
-    border-radius: 6px;
-    background: #faf9f5;
+.widget-setup [hidden],
+.workspace-divider[hidden] {
+    display: none;
 }
 
-.widget-setup summary {
-    cursor: pointer;
-    font-weight: 650;
+.widget-setup .editor-tabs button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #535b55;
+    font-size: 14px;
 }
 
-.widget-setup p {
-    margin: 8px 0 0;
+.widget-setup .editor-tabs button[aria-selected="true"] {
+    box-shadow: inset 0 -2px #233d32;
+    background: #fff;
+    color: #233d32;
+}
+
+.editor-fallback-heading {
+    margin: 0 0 6px;
+    font-size: 16px;
+}
+
+.editor-enhanced .editor-fallback-heading {
+    display: none;
+}
+
+.editor-panel {
+    min-width: 0;
+}
+
+.editor-panel p {
+    margin: 0 0 8px;
 }
 
 .source-file {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    margin-top: 8px;
-    font-size: 14px;
     overflow-wrap: anywhere;
 }
 
@@ -293,17 +306,41 @@ button {
 }
 
 .widget-setup pre {
-    max-height: 320px;
+    max-height: clamp(200px, calc(100dvh - var(--toolbar-height) - 170px), 740px);
     margin: 6px 0 0;
     padding: 10px;
     overflow: auto;
     background: #eeeee7;
 }
 
-.widget-setup .draft-note {
-    margin: -6px 0 12px;
-    color: #535b55;
-    font-size: 14px;
+.code-editor {
+    overflow: hidden;
+    border: 1px solid #deded5;
+    background: #fff;
+    font: 13px/1.6 ui-monospace, monospace;
+}
+
+.code-editor .cm-editor {
+    height: clamp(230px, calc(100dvh - var(--toolbar-height) - 155px), 760px);
+}
+
+.code-editor .cm-scroller {
+    font-family: inherit;
+}
+
+.code-editor .cm-editor .blade-directive {
+    color: #875014;
+    font-weight: 600;
+}
+
+.code-editor .cm-gutters {
+    border-color: #deded5;
+    background: #f5f5f0;
+}
+
+.code-editor .cm-panel button {
+    background: #233d32;
+    color: #fff;
 }
 
 .draft-editor {
@@ -321,11 +358,48 @@ button {
     resize: vertical;
 }
 
-.draft-status {
-    margin: 8px 0 0;
+#draft-status {
     overflow-wrap: anywhere;
 }
 
-.draft-status:empty {
+#draft-status.draft-error {
+    color: #a12e24;
+}
+
+.workspace-divider {
     display: none;
+}
+
+@media (min-width: 768px) {
+    .preview-workspace:has(.workspace-divider:not([hidden])) {
+        grid-template-columns: minmax(0, var(--editor-share, 2fr)) 16px minmax(0, var(--preview-share, 3fr));
+        grid-template-areas: "setup divider display";
+        column-gap: 4px;
+    }
+
+    .workspace-divider:not([hidden]) {
+        display: grid;
+        grid-area: divider;
+        align-self: stretch;
+        justify-items: center;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    .workspace-divider::before {
+        width: 1px;
+        background: #c6c9bf;
+        content: '';
+    }
+
+    .workspace-divider:is(:hover, :focus-visible)::before {
+        width: 2px;
+        background: #435c51;
+    }
+}
+
+@media (max-width: 767px) {
+    .code-editor .cm-editor {
+        height: 360px;
+    }
 }

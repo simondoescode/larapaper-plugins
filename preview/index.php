@@ -18,6 +18,21 @@ if ($path !== '/' && $path !== '/index.php') {
 }
 
 $root = dirname(__DIR__);
+$editorDirectory = getenv('PREVIEW_EDITOR_ASSETS') ?: $root . '/editor/dist';
+$editorAssets = ['editor.css' => 'text/css', 'editor.js' => 'text/javascript'];
+$hasEditorAssets = is_file($editorDirectory . '/editor.css') && is_file($editorDirectory . '/editor.js');
+$asset = $_GET['asset'] ?? null;
+if ($asset !== null) {
+    if (!is_string($asset) || !isset($editorAssets[$asset]) || !$hasEditorAssets) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $editorAssets[$asset] . '; charset=utf-8');
+    header('Cache-Control: no-cache');
+    readfile($editorDirectory . '/' . $asset);
+    exit;
+}
+$editorVersion = $hasEditorAssets ? filemtime($editorDirectory . '/editor.js') : null;
 $plugins = [];
 foreach (glob($root . '/plugins/*/fixtures/*.json') as $fixture) {
     $pluginDirectory = dirname($fixture, 2);
@@ -190,7 +205,7 @@ foreach (['js', 'php', 'py', 'rb'] as $extension) {
 
 $settingsFiles = [];
 $settingsPath = $pluginDirectory . '/settings.yml';
-$settingsNote = 'The local preview uses the sample JSON below as its data payload.';
+$settingsNote = 'The local preview uses the Sample JSON tab as its data payload.';
 if (is_file($settingsPath)) {
     $settingsFiles['settings.yml'] = file_get_contents($settingsPath);
 } elseif ($transforms === []) {
@@ -199,21 +214,26 @@ if (is_file($settingsPath)) {
 } else {
     $settingsNote .= ' Add settings.yml to record the recipe’s data strategy.';
 }
-$settingsFiles[basename($state['fixture'])] = file_get_contents($state['fixture']);
-
 $sourceSections = [
-    'Blade template' => [
+    'blade' => [
+        'label' => 'Blade',
         'files' => [basename($template) => file_get_contents($template)],
-        'editors' => [basename($template) => 'blade'],
+        'editor' => 'blade',
     ],
-    'Transform' => [
+    'data' => [
+        'label' => 'Sample JSON',
+        'files' => [basename($state['fixture']) => file_get_contents($state['fixture'])],
+        'editor' => 'data',
+    ],
+    'transform' => [
+        'label' => 'Transform',
         'files' => $transforms,
-        'note' => $transforms === [] ? 'No transform file is configured for this widget.' : null,
+        'note' => $transforms === [] ? 'This widget has no transform.' : null,
     ],
-    'Settings and data' => [
+    'settings' => [
+        'label' => 'Settings',
         'files' => $settingsFiles,
         'note' => $settingsNote,
-        'editors' => [basename($state['fixture']) => 'data'],
     ],
 ];
 $sourceIndex = 0;
@@ -225,6 +245,9 @@ $sourceIndex = 0;
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>LaraPaper preview</title>
     <link rel="stylesheet" href="/preview.css">
+    <?php if ($hasEditorAssets): ?>
+        <link rel="stylesheet" href="?asset=editor.css&amp;v=<?= $editorVersion ?>">
+    <?php endif ?>
 </head>
 <body>
     <main>
@@ -300,47 +323,73 @@ $sourceIndex = 0;
                             </div>
                         </div>
                     </div>
-                    <p class="draft-status" id="draft-status" role="status"></p>
                 </div>
             </section>
-            <section class="widget-setup" aria-labelledby="widget-setup-title">
+            <div class="workspace-divider" role="separator" tabindex="0" aria-label="Code pane width"
+                 aria-orientation="vertical" aria-controls="code-pane" aria-valuemin="30"
+                 aria-valuemax="65" aria-valuenow="40" hidden></div>
+            <section class="widget-setup min-w-0" id="code-pane" aria-labelledby="widget-setup-title">
                 <h2 id="widget-setup-title">Widget setup</h2>
-                <p class="draft-note">Edit Blade or sample JSON to preview changes. Reloading discards edits.</p>
-                <?php foreach ($sourceSections as $title => $section): ?>
-                    <details open>
-                        <summary><?= htmlspecialchars($title) ?></summary>
-                        <?php if (!empty($section['note'])): ?>
-                            <p><?= htmlspecialchars($section['note']) ?></p>
-                        <?php endif ?>
-                        <?php foreach ($section['files'] as $filename => $source): ?>
-                            <?php
-                            $sourceId = 'source-' . ++$sourceIndex;
-                            $editor = $section['editors'][$filename] ?? null;
-                            ?>
-                            <div class="source-file">
-                                <code><?= htmlspecialchars($filename) ?></code>
-                                <?php if ($source !== false): ?>
-                                    <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
-                                    <span role="status"></span>
+                <div class="editor-shell rounded-lg border border-stone-300 bg-stone-50">
+                    <div class="editor-files">
+                        <div role="tablist" aria-label="Widget files" class="editor-tabs flex overflow-x-auto border-b border-stone-300 bg-stone-100" hidden>
+                            <?php foreach ($sourceSections as $key => $section): ?>
+                                <button type="button" role="tab" id="tab-<?= $key ?>" aria-controls="panel-<?= $key ?>"
+                                        aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"
+                                        class="shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium aria-selected:bg-white aria-selected:text-teal-950">
+                                    <?= htmlspecialchars($section['label']) ?>
+                                </button>
+                            <?php endforeach ?>
+                        </div>
+                        <?php foreach ($sourceSections as $key => $section): ?>
+                            <section class="editor-panel p-2" id="panel-<?= $key ?>" role="tabpanel" aria-labelledby="tab-<?= $key ?>" tabindex="0">
+                                <h3 class="editor-fallback-heading"><?= htmlspecialchars($section['label']) ?></h3>
+                                <?php if (!empty($section['note'])): ?>
+                                    <p class="text-sm text-stone-600"><?= htmlspecialchars($section['note']) ?></p>
                                 <?php endif ?>
-                            </div>
-                            <?php if ($source === false): ?>
-                                <p>Could not read this file.</p>
-                            <?php elseif ($editor !== null): ?>
-                                <textarea id="<?= $sourceId ?>" class="draft-editor" rows="<?= $editor === 'blade' ? 14 : 8 ?>"
-                                          aria-label="<?= htmlspecialchars($filename) ?>" spellcheck="false" autocomplete="off" wrap="off"
-                                          data-editor="<?= $editor ?>" data-file="<?= htmlspecialchars($pluginKey . '/' . $filename) ?>"><?=
-                                    "\n" . htmlspecialchars($source)
-                                ?></textarea>
-                            <?php else: ?>
-                                <pre tabindex="0" aria-label="<?= htmlspecialchars($filename) ?>"><code id="<?= $sourceId ?>"><?= htmlspecialchars($source) ?></code></pre>
-                            <?php endif ?>
+                                <?php foreach ($section['files'] as $filename => $source): ?>
+                                    <?php
+                                    $sourceId = 'source-' . ++$sourceIndex;
+                                    $editor = $section['editor'] ?? null;
+                                    ?>
+                                    <div class="source-file flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-2 text-sm">
+                                        <code><?= htmlspecialchars($filename) ?></code>
+                                        <?php if ($source !== false): ?>
+                                            <div class="ml-auto flex flex-wrap items-center gap-2">
+                                                <?php if ($editor !== null): ?>
+                                                    <button type="button" data-reset="<?= $sourceId ?>" aria-label="Reset <?= htmlspecialchars($filename) ?>" hidden>Reset</button>
+                                                <?php endif ?>
+                                                <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
+                                                <span role="status"></span>
+                                            </div>
+                                        <?php endif ?>
+                                    </div>
+                                    <?php if ($source === false): ?>
+                                        <p>Could not read this file.</p>
+                                    <?php elseif ($editor !== null): ?>
+                                        <textarea id="<?= $sourceId ?>" class="draft-editor" rows="<?= $editor === 'blade' ? 14 : 8 ?>"
+                                                  aria-label="<?= htmlspecialchars($filename) ?>" spellcheck="false" autocomplete="off" wrap="off"
+                                                  data-editor="<?= $editor ?>" data-file="<?= htmlspecialchars($pluginKey . '/' . $filename) ?>"><?=
+                                            "\n" . htmlspecialchars($source)
+                                        ?></textarea>
+                                    <?php else: ?>
+                                        <pre tabindex="0" aria-label="<?= htmlspecialchars($filename) ?>"><code id="<?= $sourceId ?>"><?= htmlspecialchars($source) ?></code></pre>
+                                    <?php endif ?>
+                                <?php endforeach ?>
+                            </section>
                         <?php endforeach ?>
-                    </details>
-                <?php endforeach ?>
+                    </div>
+                    <footer class="editor-status flex flex-wrap items-baseline justify-between gap-x-3 border-t border-stone-300 px-3 py-2 text-xs text-stone-600">
+                        <span id="draft-status" role="status">Preview up to date</span>
+                        <span>Reload clears drafts</span>
+                    </footer>
+                </div>
             </section>
         </div>
     </main>
+    <?php if ($hasEditorAssets): ?>
+        <script src="?asset=editor.js&amp;v=<?= $editorVersion ?>"></script>
+    <?php endif ?>
     <script>
         const toolbar = document.querySelector('.preview-toolbar');
         const form = document.querySelector('#preview-settings');
@@ -350,7 +399,10 @@ $sourceIndex = 0;
         const dimensions = document.querySelector('#dimensions');
         const display = document.querySelector('.device-display');
         const setup = document.querySelector('.widget-setup');
+        const files = setup.querySelector('.editor-files');
         const draftStatus = document.querySelector('#draft-status');
+        const codeEditor = window.createPreviewEditor?.(setup, document.querySelector('.workspace-divider'));
+        codeEditor?.activate();
         const drafts = new Map();
         let previewRequest;
         let draftRequest;
@@ -374,6 +426,16 @@ $sourceIndex = 0;
             draftImage = undefined;
         }
 
+        function showStatus(message, error = false) {
+            draftStatus.textContent = message;
+            draftStatus.classList.toggle('draft-error', error);
+        }
+
+        function updateReset(editor) {
+            const button = setup.querySelector(`[data-reset="${editor.id}"]`);
+            button.hidden = editor.value === editor.defaultValue;
+        }
+
         async function renderDraft() {
             const frame = display.querySelector('iframe');
             const edits = {};
@@ -385,13 +447,13 @@ $sourceIndex = 0;
             if (Object.keys(edits).length === 0) {
                 frame.removeAttribute('srcdoc');
                 releaseDraftImage();
-                draftStatus.textContent = '';
+                showStatus('Preview up to date');
                 return;
             }
 
             const request = new AbortController();
             draftRequest = request;
-            draftStatus.textContent = 'Rendering draft…';
+            showStatus('Rendering…');
             try {
                 const response = await fetch(frame.getAttribute('src'), {
                     method: 'POST',
@@ -412,9 +474,9 @@ $sourceIndex = 0;
                 } else {
                     frame.srcdoc = output;
                 }
-                draftStatus.textContent = '';
+                showStatus('Preview up to date');
             } catch (error) {
-                if (!request.signal.aborted) draftStatus.textContent = error.message;
+                if (!request.signal.aborted) showStatus(error.message || 'Preview could not render.', true);
             } finally {
                 if (draftRequest === request) draftRequest = undefined;
             }
@@ -424,6 +486,7 @@ $sourceIndex = 0;
             const editor = event.target;
             if (!editor.matches('textarea[data-editor]')) return;
 
+            updateReset(editor);
             if (editor.value === editor.defaultValue) drafts.delete(editor.dataset.file);
             else drafts.set(editor.dataset.file, editor.value);
 
@@ -439,6 +502,7 @@ $sourceIndex = 0;
             const request = new AbortController();
             previewRequest = request;
             display.setAttribute('aria-busy', 'true');
+            showStatus('Rendering…');
 
             try {
                 const response = await fetch(settingsUrl(), { signal: request.signal });
@@ -448,20 +512,19 @@ $sourceIndex = 0;
 
                 const page = new DOMParser().parseFromString(markup, 'text/html');
                 const nextDisplay = page.querySelector('.device-display');
-                const nextSetup = page.querySelector('.widget-setup');
+                const nextFiles = page.querySelector('.editor-files');
                 dimensions.textContent = page.querySelector('#dimensions').textContent;
                 display.replaceChildren(...nextDisplay.childNodes);
                 releaseDraftImage();
                 scaleFrame();
 
-                const openSections = [...setup.querySelectorAll('details')].map(section => section.open);
-                nextSetup.querySelectorAll('details').forEach((section, index) => {
-                    section.open = openSections[index];
-                });
-                nextSetup.querySelectorAll('textarea[data-editor]').forEach(editor => {
+                codeEditor?.detach();
+                nextFiles.querySelectorAll('textarea[data-editor]').forEach(editor => {
                     editor.value = drafts.get(editor.dataset.file) ?? editor.defaultValue;
                 });
-                setup.replaceChildren(...nextSetup.childNodes);
+                files.replaceChildren(...nextFiles.childNodes);
+                codeEditor?.activate();
+                setup.querySelectorAll('textarea[data-editor]').forEach(updateReset);
                 history.replaceState(null, '', settingsUrl());
                 renderDraft();
             } catch {
@@ -494,6 +557,17 @@ $sourceIndex = 0;
         }).observe(toolbar);
 
         setup.addEventListener('click', async event => {
+            const reset = event.target.closest('[data-reset]');
+            if (reset) {
+                const editor = document.getElementById(reset.dataset.reset);
+                if (!codeEditor?.reset(editor)) {
+                    editor.value = editor.defaultValue;
+                    editor.dispatchEvent(new Event('input', { bubbles: true }));
+                    editor.focus();
+                }
+                return;
+            }
+
             const button = event.target.closest('[data-copy]');
             if (!button) return;
 
@@ -505,8 +579,10 @@ $sourceIndex = 0;
                 status.textContent = 'Copied';
             } catch {
                 if (code instanceof HTMLTextAreaElement) {
-                    code.focus();
-                    code.select();
+                    if (!codeEditor?.selectText(code)) {
+                        code.focus();
+                        code.select();
+                    }
                 } else {
                     const range = document.createRange();
                     range.selectNodeContents(code);

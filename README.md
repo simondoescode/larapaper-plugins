@@ -10,7 +10,7 @@ With Docker Desktop or Docker Compose running, open a terminal in this repo and 
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Edit Blade or sample JSON directly in **Widget setup** to see a live draft. Drafts stay in the tab until you reload. To use live editing, open the preview at localhost. Refresh after editing a file on disk. Enable **TRMNL OG (2-bit)** to see a four-shade PNG captured at the selected viewport size. It uses LaraPaper’s four-grey palette and Floyd–Steinberg dithering for photos marked `image-dither` or `image--dither`. The preview uses local markup and fixtures. Check exact device and mashup settings in LaraPaper.
+Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Edit Blade or sample JSON in **Widget setup** to see a live draft. Use Ctrl+F or Cmd+F inside the editor to find text, and drag the divider to resize the panes. **Copy** copies the current draft and **Reset** restores the file. Drafts stay in the tab until you reload. To use live editing, open the preview at localhost. Refresh after editing a file on disk. Enable **TRMNL OG (2-bit)** to see a four-shade PNG captured at the selected viewport size. It uses LaraPaper’s four-grey palette and Floyd–Steinberg dithering for photos marked `image-dither` or `image--dither`. The preview uses local markup and fixtures. Check exact device and mashup settings in LaraPaper.
 
 | Size | Preview area |
 | --- | --- |
@@ -27,10 +27,12 @@ If the preview reports that Node.js could not start, rebuild and replace the run
 docker compose up -d --build --force-recreate preview
 ```
 
-Docker includes the renderer. For the standard HTML preview, you can also run with PHP 8.4+, mbstring, and Composer:
+Docker includes the renderer and builds the editor. For the HTML preview outside Docker, use PHP 8.4+, mbstring, Composer, and Node.js 20+:
 
 ```sh
 composer install
+npm ci --prefix editor
+npm run build --prefix editor
 php -S 127.0.0.1:8080 -t preview
 ```
 

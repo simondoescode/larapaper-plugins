@@ -1,0 +1,11 @@
+**
+!renderer/
+!renderer/Dockerfile
+!renderer/capture.cjs
+!editor/
+!editor/package.json
+!editor/package-lock.json
+!editor/index.js
+!editor/editor.css
+!preview/
+!preview/index.php
