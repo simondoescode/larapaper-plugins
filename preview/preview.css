@@ -57,10 +57,14 @@ button {
     cursor: pointer;
 }
 
+.field:not([hidden]),
 .greys {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+}
+
+.greys {
     margin-left: auto;
 }
 

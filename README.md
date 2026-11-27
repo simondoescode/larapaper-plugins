@@ -10,7 +10,7 @@ With Docker Desktop or Docker Compose running, open a terminal in this repo and 
 docker compose up
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Choose a sample, edit the corresponding `full.blade.php`, and refresh. Enable **4 greys** to see an approximation of the display's four shades. For the final crop and dithering, check the rendered image in LaraPaper on your device.
+Open [http://localhost:8080](http://localhost:8080). Choose a plugin and, when it has multiple samples, a state. Click **Preview**, then edit the corresponding `full.blade.php` and refresh to see your changes. Enable **4 greys** to see an approximation of the display's four shades. For the final crop and dithering, check the rendered image in LaraPaper on your device.
 
 With PHP 8.4+, the mbstring extension, and Composer installed, you can also run:
 
