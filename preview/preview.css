@@ -23,17 +23,13 @@ header,
     margin-bottom: 16px;
 }
 
-header {
-    justify-content: space-between;
-}
-
 h1 {
     margin: 0;
     font-size: 28px;
     letter-spacing: -.025em;
 }
 
-header span {
+#dimensions {
     color: #535b55;
     font-variant-numeric: tabular-nums;
 }
@@ -114,7 +110,50 @@ button {
     }
 }
 
+.preview-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+}
+
+.preview-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 12px;
+}
+
+@media (min-width: 768px) {
+    main {
+        max-width: 1440px;
+    }
+
+    .preview-workspace {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template-areas: "setup display";
+        align-items: start;
+    }
+
+    .widget-setup {
+        grid-area: setup;
+    }
+
+    .preview-pane {
+        grid-area: display;
+    }
+}
+
+@media (min-width: 768px) and (min-height: 560px) {
+    .preview-pane {
+        position: sticky;
+        top: 16px;
+    }
+}
+
 .screen {
+    margin-inline: auto;
     position: relative;
     overflow: hidden;
     outline: 1px solid #606762;
@@ -128,13 +167,14 @@ button {
     transform-origin: top left;
 }
 
-.widget-setup {
-    margin-top: 28px;
+.preview-heading h2,
+.widget-setup h2 {
+    margin: 0;
+    font-size: 20px;
 }
 
 .widget-setup h2 {
-    margin: 0 0 12px;
-    font-size: 20px;
+    margin-bottom: 12px;
 }
 
 .widget-setup details {

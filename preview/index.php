@@ -178,7 +178,6 @@ $sourceIndex = 0;
     <main>
         <header>
             <h1>LaraPaper preview</h1>
-            <span id="dimensions"><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
         </header>
         <form method="get" id="preview-settings">
             <div class="field">
@@ -229,36 +228,44 @@ $sourceIndex = 0;
                 TRMNL OG (2-bit)
             </label>
         </form>
-        <div class="screen" style="max-width: <?= $layout['width'] ?>px; aspect-ratio: <?= $layout['width'] ?> / <?= $layout['height'] ?>">
-            <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
-                    width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
-        </div>
-        <section class="widget-setup" aria-labelledby="widget-setup-title">
-            <h2 id="widget-setup-title">Widget setup</h2>
-            <?php foreach ($sourceSections as $title => $section): ?>
-                <details open>
-                    <summary><?= htmlspecialchars($title) ?></summary>
-                    <?php if (!empty($section['note'])): ?>
-                        <p><?= htmlspecialchars($section['note']) ?></p>
-                    <?php endif ?>
-                    <?php foreach ($section['files'] as $filename => $source): ?>
-                        <?php $sourceId = 'source-' . ++$sourceIndex; ?>
-                        <div class="source-file">
-                            <code><?= htmlspecialchars($filename) ?></code>
-                            <?php if ($source !== false): ?>
-                                <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
-                                <span role="status"></span>
-                            <?php endif ?>
-                        </div>
-                        <?php if ($source === false): ?>
-                            <p>Could not read this file.</p>
-                        <?php else: ?>
-                            <pre tabindex="0" aria-label="<?= htmlspecialchars($filename) ?>"><code id="<?= $sourceId ?>"><?= htmlspecialchars($source) ?></code></pre>
+        <div class="preview-workspace">
+            <section class="preview-pane" aria-labelledby="preview-title">
+                <div class="preview-heading">
+                    <h2 id="preview-title">Display</h2>
+                    <span id="dimensions"><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
+                </div>
+                <div class="screen" style="max-width: <?= $layout['width'] ?>px; aspect-ratio: <?= $layout['width'] ?> / <?= $layout['height'] ?>">
+                    <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
+                            width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
+                </div>
+            </section>
+            <section class="widget-setup" aria-labelledby="widget-setup-title">
+                <h2 id="widget-setup-title">Widget setup</h2>
+                <?php foreach ($sourceSections as $title => $section): ?>
+                    <details open>
+                        <summary><?= htmlspecialchars($title) ?></summary>
+                        <?php if (!empty($section['note'])): ?>
+                            <p><?= htmlspecialchars($section['note']) ?></p>
                         <?php endif ?>
-                    <?php endforeach ?>
-                </details>
-            <?php endforeach ?>
-        </section>
+                        <?php foreach ($section['files'] as $filename => $source): ?>
+                            <?php $sourceId = 'source-' . ++$sourceIndex; ?>
+                            <div class="source-file">
+                                <code><?= htmlspecialchars($filename) ?></code>
+                                <?php if ($source !== false): ?>
+                                    <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
+                                    <span role="status"></span>
+                                <?php endif ?>
+                            </div>
+                            <?php if ($source === false): ?>
+                                <p>Could not read this file.</p>
+                            <?php else: ?>
+                                <pre tabindex="0" aria-label="<?= htmlspecialchars($filename) ?>"><code id="<?= $sourceId ?>"><?= htmlspecialchars($source) ?></code></pre>
+                            <?php endif ?>
+                        <?php endforeach ?>
+                    </details>
+                <?php endforeach ?>
+            </section>
+        </div>
     </main>
     <script>
         const form = document.querySelector('#preview-settings');
