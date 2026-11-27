@@ -44,10 +44,15 @@ To try a template on the NUC, paste its Blade into the matching layout of a test
 
 ### Family Calendar on LaraPaper
 
-The calendar supports **Full** and **Half vertical**. The full layout shows today and upcoming events. Half vertical shows today and the hourly forecast.
+| Layout | Calendar content |
+| --- | --- |
+| Full | Today’s events, hourly forecast, and upcoming events. |
+| Half vertical | Today’s events above the hourly forecast. |
+| Half horizontal | Today’s events beside the hourly forecast. |
+| Quadrant | Up to two of today’s events, a count of additional events, and the hourly forecast. |
 
 - **Import as a new recipe.** Zip `settings.yml` and `full.blade.php` from `plugins/family-calendar/` together at the root of the ZIP and import it into LaraPaper. Enter your Google Calendar **Secret address in iCal format** in the recipe’s **Google Calendar iCal URL** field. [Find the address in Google Calendar](https://support.google.com/calendar/answer/37648?hl=en)
-- **Update an existing recipe.** Use **Blade** markup with the template in **Full** and leave **Half vertical** empty. Set **Data Strategy** to **Polling** with **GET**. In **Polling URL**, use your secret calendar URL on the first line and the Open-Meteo URL from `settings.yml` on the second. Turn on **Remove bleed margin** and leave **Dark Mode** off.
+- **Update an existing recipe.** Use **Blade** markup with the template in **Full** and leave the other layout tabs empty. Set **Data Strategy** to **Polling** with **GET**. In **Polling URL**, use your secret calendar URL on the first line and the Open-Meteo URL from `settings.yml` on the second. Turn on **Remove bleed margin** and leave **Dark Mode** off.
 
 The local **Busy Week** and **Empty Week** samples use synthetic calendar and weather data. The preview clock is fixed to 27 November 2026 so the same events and forecast stay visible as time passes. LaraPaper uses the live render date.
 

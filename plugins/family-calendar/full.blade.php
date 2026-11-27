@@ -1,8 +1,8 @@
 @php
 /*
- * FAMILY CALENDAR v26 — LaraPaper / TRMNL OG 2-bit
- * Blade, Full and Half Vertical layouts, Remove bleed margin ON, Dark Mode OFF.
- * Paste into Full markup. Leave Half Vertical markup empty to use this template.
+ * FAMILY CALENDAR — LaraPaper / TRMNL OG 2-bit
+ * Blade, Remove bleed margin ON, Dark Mode OFF.
+ * Paste into Full markup. Leave the other layout tabs empty to use this template.
  * Polling URL #1: existing private Google Calendar .ics
  * Polling URL #2: replace the old Open-Meteo daily URL with this hourly URL:
  * https://api.open-meteo.com/v1/forecast?latitude=51.1091&longitude=-0.1872&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Europe%2FLondon&forecast_days=1
@@ -10,7 +10,11 @@
  *
  * One PHP block avoids cross-scope Blade compilation errors.
  */
-$renderFamilyCalendar = static function (array $payload, array $trmnlContext, bool $todayOnly): void {
+$renderFamilyCalendar = static function (array $payload, array $trmnlContext, string $layout): void {
+    $layout = match ($layout) {
+        'half_horizontal', 'half_vertical', 'quadrant' => $layout,
+        default => 'full',
+    };
     $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     // Always use Crawley's UK timezone; avoids an account's UTC timezone
     // shifting UK all-day events into the wrong calendar day.
@@ -82,9 +86,11 @@ $renderFamilyCalendar = static function (array $payload, array $trmnlContext, bo
     $todayEvents = $forDay($today);
     $allDay = array_values(array_filter($todayEvents, static fn ($ev) => $ev['all_day']));
     $timed = array_values(array_filter($todayEvents, static fn ($ev) => !$ev['all_day']));
-    // Keep weather visible even on busy days. Allow at most 4 event rows;
-    // on busier days use three rows and a visible overflow count.
-    $maxVisible = count($todayEvents) > 4 ? 3 : 4;
+    // Reserve room for the overflow count on busy days and the compact forecast in a quadrant.
+    $maxVisible = match ($layout) {
+        'quadrant' => 2,
+        default => count($todayEvents) > 4 ? 3 : 4,
+    };
     $visibleAllDay = array_slice($allDay, 0, min(2, $maxVisible));
     $visibleTimed = array_slice($timed, 0, max(0, $maxVisible - count($visibleAllDay)));
     $hidden = count($todayEvents) - count($visibleAllDay) - count($visibleTimed);
@@ -193,7 +199,7 @@ $renderFamilyCalendar = static function (array $payload, array $trmnlContext, bo
 
     echo <<<'HTML'
 <style>
-/* Family Calendar v26 — size the calendar to its LaraPaper view. */
+/* Size the calendar to its LaraPaper view. */
 .fc, .fc * { box-sizing:border-box!important; }
 .fc { display:flex!important; position:relative!important; container:family-calendar / inline-size; width:100%!important; max-width:800px!important; height:480px!important; max-height:100%!important; overflow:hidden!important; margin:0!important; padding:0!important; color:#000!important; background:#fff!important; font-family:Arial,Helvetica,sans-serif!important; }
 .fc-main {
@@ -267,11 +273,74 @@ $renderFamilyCalendar = static function (array $payload, array $trmnlContext, bo
     }
     .fc-side { display:none!important; }
 }
+/* Both shallow slots use the title and date on one line. */
+.fc--half_horizontal .fc-main,
+.fc--quadrant .fc-main {
+    --fc-header-height:50px;
+    --fc-event-inset:12px;
+    --fc-event-top-gap:6px;
+}
+.fc--half_horizontal .fc-today-head,
+.fc--quadrant .fc-today-head {
+    display:flex!important;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:0 var(--fc-event-inset);
+}
+.fc--half_horizontal .fc-title,
+.fc--quadrant .fc-title {
+    position:static!important;
+    font-size:30px!important;
+    line-height:1.1!important;
+    letter-spacing:-.5px;
+}
+.fc--half_horizontal .fc-date,
+.fc--quadrant .fc-date { position:static!important; font-size:13px; line-height:17px; }
+
+/* Use the width of a horizontal slot to keep today's events beside the forecast. */
+.fc--half_horizontal .fc-main { --fc-weather-width:42%; }
+.fc--half_horizontal .fc-events { right:calc(var(--fc-weather-width) + 2 * var(--fc-event-inset)); bottom:10px; }
+.fc--half_horizontal .fc-event { height:32px; padding-block:1px; }
+.fc--half_horizontal .fc-event--all { margin-bottom:2px; }
+.fc--half_horizontal .fc-event-title { font-size:17px; line-height:21px; }
+.fc--half_horizontal .fc-hourly {
+    top:calc(var(--fc-header-height) + var(--fc-event-top-gap));
+    right:var(--fc-event-inset);
+    bottom:10px;
+    left:auto;
+    width:var(--fc-weather-width);
+    height:auto;
+}
+.fc--half_horizontal .fc-hourly-grid { margin-top:12px; }
+
+/* Reserve space for two event rows, their overflow count, and all five weather hours. */
+.fc--quadrant .fc-main { --fc-weather-inset:10px; --fc-weather-height:88px; }
+.fc--quadrant .fc-events { bottom:calc(var(--fc-weather-height) + 13px); }
+.fc--quadrant .fc-event { gap:7px; height:24px; padding:2px 5px; }
+.fc--quadrant .fc-event--all { margin-bottom:2px; border-left-width:4px; border-radius:4px; }
+.fc--quadrant .fc-event-time { flex-basis:59px; width:59px; font-size:11px; line-height:14px; }
+.fc--quadrant .fc-event-time span { display:none; }
+.fc--quadrant .fc-event-title { font-size:14px; line-height:18px; }
+.fc--quadrant .fc-overflow { margin-top:2px; font-size:11px; line-height:14px; }
+.fc--quadrant .fc-empty { padding:7px 1px; }
+.fc--quadrant .fc-empty-title { font-size:16px; line-height:21px; }
+.fc--quadrant .fc-empty-text { margin-top:3px; font-size:12px; line-height:16px; }
+.fc--quadrant .fc-hourly { bottom:8px; border-radius:6px; }
+.fc--quadrant .fc-hourly-head { height:19px; padding:0 7px; }
+.fc--quadrant .fc-hourly-title { font-size:10px; line-height:13px; }
+.fc--quadrant .fc-hourly-key { font-size:9px; line-height:12px; }
+.fc--quadrant .fc-hourly-grid { margin-top:2px; padding:0 4px; }
+.fc--quadrant .fc-hour { gap:1px; }
+.fc--quadrant .fc-hour-time,
+.fc--quadrant .fc-hour-rain { font-size:10px; line-height:12px; }
+.fc--quadrant .fc-icon,
+.fc--quadrant .fc-hour-missing { width:18px; height:18px; line-height:18px; }
+.fc--quadrant .fc-hour-temp { font-size:14px; line-height:16px; }
 </style>
 HTML;
-    $viewSize = $todayOnly ? 'half_vertical' : 'full';
-    echo '<div class="view view--'.$viewSize.'" style="width:100%;height:100%;padding:0!important;margin:0!important;overflow:hidden!important">';
-    echo '<div class="fc"><main class="fc-main">';
+    echo '<div class="view view--'.$layout.'" style="width:100%;height:100%;padding:0!important;margin:0!important;overflow:hidden!important">';
+    echo '<div class="fc fc--'.$layout.'"><main class="fc-main">';
     echo '<header class="fc-today-head"><h1 class="fc-title">Today</h1><div class="fc-date">'.$e($today->format('l j F Y')).'</div></header>';
     echo '<div class="fc-events">';
     foreach ($visibleAllDay as $event) {
@@ -288,7 +357,6 @@ HTML;
     }
     if ($hidden > 0) { echo '<span class="fc-overflow">+'.$hidden.' more events today</span>'; }
     echo '</div>';
-    // Pin today's forecast to the bottom of the Today panel.
     echo '<section class="fc-hourly"><div class="fc-hourly-head"><span class="fc-hourly-title">Today’s weather</span>'
         .'<span class="fc-hourly-key">Crawley · rain chance</span></div><div class="fc-hourly-grid">';
     foreach ($weatherHours as $hour) {
@@ -308,7 +376,7 @@ HTML;
     }
     echo '</div></section></main>';
 
-    if ($todayOnly) {
+    if ($layout !== 'full') {
         echo '</div></div>';
         return;
     }
@@ -352,6 +420,6 @@ HTML;
 $renderFamilyCalendar(
     is_array($data ?? null) ? $data : [],
     is_array($trmnl ?? null) ? $trmnl : [],
-    ($size ?? 'full') === 'half_vertical',
+    $size ?? 'full',
 );
 @endphp
