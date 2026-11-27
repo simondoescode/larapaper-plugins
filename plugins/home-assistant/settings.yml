@@ -11,4 +11,4 @@
 - keyname: home_assistant_entities
   name: Entity IDs
   field_type: text
-  help_text: Enter up to four entity IDs, one per line. Add " | Display label" after an ID to rename it.
+  help_text: Enter entity IDs in display order, one per line. Add " | Display label" after an ID to rename it.

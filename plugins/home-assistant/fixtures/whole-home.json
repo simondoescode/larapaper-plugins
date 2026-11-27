@@ -1,0 +1,20 @@
+{
+    "sensors": [
+        { "label": "House average", "value": "19.4 °C" },
+        { "label": "Kids’ room temp", "value": "19.2 °C" },
+        { "label": "Kids’ room humidity", "value": "52%" },
+        { "label": "Main bedroom temp", "value": "18.9 °C" },
+        { "label": "Main bedroom humidity", "value": "55%" },
+        { "label": "Dining room temp", "value": "20.1 °C" },
+        { "label": "Dining room humidity", "value": "48%" },
+        { "label": "Office temp", "value": "20.3 °C" },
+        { "label": "Office humidity", "value": "47%" },
+        { "label": "Heating target", "value": "20 °C" },
+        { "label": "Heating status", "value": "off" },
+        { "label": "Live electricity", "value": "346 W" },
+        { "label": "Electricity used", "value": "5.8 kWh" },
+        { "label": "Electricity cost", "value": "1.71 GBP" },
+        { "label": "Gas used", "value": "9.2 kWh" },
+        { "label": "Gas cost", "value": "0.59 GBP" }
+    ]
+}

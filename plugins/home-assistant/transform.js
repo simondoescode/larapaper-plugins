@@ -15,8 +15,8 @@ async function run(input) {
     throw new Error("Set the Home Assistant access token in the recipe settings.");
   }
 
-  if (lines.length < 1 || lines.length > 4) {
-    throw new Error("Enter one to four Home Assistant entity IDs, one per line.");
+  if (lines.length === 0) {
+    throw new Error("Enter at least one Home Assistant entity ID, one per line.");
   }
 
   const entities = lines.map(line => {
@@ -29,18 +29,19 @@ async function run(input) {
   });
 
   const headers = { Authorization: "Bearer " + token, Accept: "application/json" };
-  const sensors = await Promise.all(entities.map(async ({ id, label }) => {
-    const response = await fetch(baseUrl + "/api/states/" + id, { headers });
+  const response = await fetch(baseUrl + "/api/states", { headers });
+  if (!response.ok) {
+    throw new Error("Home Assistant HTTP " + response.status + " while fetching entity states.");
+  }
 
-    if (response.status === 404) {
-      return { label: label || id, value: null };
-    }
+  const states = await response.json();
+  if (!Array.isArray(states)) {
+    throw new Error("Home Assistant did not return an entity state list.");
+  }
 
-    if (!response.ok) {
-      throw new Error("Home Assistant HTTP " + response.status + " for " + id + ".");
-    }
-
-    const { state, attributes } = await response.json();
+  const statesById = new Map(states.map(entry => [entry.entity_id, entry]));
+  const sensors = entities.map(({ id, label }) => {
+    const { state, attributes } = statesById.get(id) ?? {};
     const name = label || attributes?.friendly_name || id;
     if (typeof state !== "string" || !state || state === "unknown" || state === "unavailable") {
       return { label: name, value: null };
@@ -49,7 +50,7 @@ async function run(input) {
     const unit = attributes?.unit_of_measurement;
     const value = unit === "%" ? state + "%" : unit ? state + " " + unit : state;
     return { label: name, value };
-  }));
+  });
 
   return { sensors };
 }

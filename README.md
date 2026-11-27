@@ -73,9 +73,9 @@ Sample photo by Ansel Adams, public domain. [U.S. Geological Survey](https://www
 2. Paste `plugins/home-assistant/settings.yml` into the recipe’s custom fields YAML editor and save.
 3. Enter the Home Assistant URL reachable from LaraPaper. Use the NUC’s LAN address and Home Assistant port when both services run on the same NUC in separate containers.
 4. In Home Assistant, open your profile’s **Security** tab and create a **Long-Lived Access Token** named `LaraPaper`. Paste it into the access token field in the live LaraPaper recipe.
-5. In Home Assistant, open **Developer tools → States** to find the entity IDs. Enter up to four, one per line, in the order to display them. To override an entity’s display name, use `sensor.example_temperature | Living room`.
+5. In Home Assistant, open **Developer tools → States** to find the entity IDs. Enter one entity ID per line in display order. To override an entity’s display name, use `sensor.example_temperature | Living room`.
 6. With `TRANSFORM_PROVIDER=local` configured on LaraPaper, add a **JavaScript** transform, paste `plugins/home-assistant/transform.js`, and save. Select **Run transform now** and check the recipe preview.
 
-The transform reads each selected entity’s current state and unit from Home Assistant. Missing or unavailable entities appear as **Unavailable**. If the transform reports HTTP 401 or 403, check the token and its Home Assistant account. If the request times out, check that the LAN address is reachable from the LaraPaper container.
+The transform fetches the Home Assistant state list in one request and returns only the selected readings, in order. Missing or unavailable entities appear as **Unavailable**. The template shows up to 20 readings on a full screen, up to 12 in either half, and up to 8 in a quadrant. Extra readings are counted below the grid. If the transform reports HTTP 401 or 403, check the token and its Home Assistant account. If the request times out, check that the LAN address is reachable from the LaraPaper container.
 
 Keep the token in your live LaraPaper recipe. The repository and preview use sample values. [Home Assistant authentication](https://www.home-assistant.io/docs/authentication/)
