@@ -1,0 +1,26 @@
+{
+    "days": [
+        {
+            "label": "Fri 27 Nov",
+            "events": [
+                { "time": "09:00", "title": "School assembly" },
+                { "time": "15:30", "title": "Library after school" },
+                { "time": "18:00", "title": "Family film night" }
+            ]
+        },
+        {
+            "label": "Sat 28 Nov",
+            "events": [
+                { "time": "10:30", "title": "Swimming lesson" },
+                { "time": "14:00", "title": "Birthday party at the community centre" }
+            ]
+        },
+        {
+            "label": "Mon 30 Nov",
+            "events": [
+                { "title": "School inset day" },
+                { "time": "11:00", "title": "Pick up a parcel" }
+            ]
+        }
+    ]
+}

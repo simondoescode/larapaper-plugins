@@ -1,0 +1,8 @@
+{
+    "sensors": [
+        { "label": "Average house temperature", "value": "19.4 °C" },
+        { "label": "Bedroom humidity", "value": "52%" },
+        { "label": "Living room temperature", "value": "20.1 °C" },
+        { "label": "Outside temperature", "value": null }
+    ]
+}

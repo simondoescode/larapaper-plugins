@@ -1,0 +1,16 @@
+{
+    "name": "simondoescode/larapaper-plugins",
+    "description": "LaraPaper plugin templates and local display preview.",
+    "require": {
+        "php": "^8.4",
+        "ext-mbstring": "*",
+        "illuminate/events": "^13.0",
+        "illuminate/view": "^13.0"
+    },
+    "config": {
+        "platform": {
+            "php": "8.4.0"
+        },
+        "sort-packages": true
+    }
+}
