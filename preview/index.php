@@ -268,6 +268,7 @@ $sourceIndex = 0;
         </div>
     </main>
     <script>
+        const toolbar = document.querySelector('.preview-toolbar');
         const form = document.querySelector('#preview-settings');
         const plugin = document.querySelector('#plugin');
         const stateField = document.querySelector('#state-field');
@@ -339,6 +340,9 @@ $sourceIndex = 0;
         });
 
         new ResizeObserver(scaleFrame).observe(screen);
+        new ResizeObserver(() => {
+            document.documentElement.style.setProperty('--toolbar-height', `${toolbar.getBoundingClientRect().height}px`);
+        }).observe(toolbar);
 
         setup.addEventListener('click', async event => {
             const button = event.target.closest('[data-copy]');

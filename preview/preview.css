@@ -1,4 +1,6 @@
 :root {
+    --toolbar-height: 43px;
+    scroll-padding-top: calc(var(--toolbar-height) + 12px);
     color: #1b211e;
     background: #edece6;
     font: 16px/1.5 system-ui, sans-serif;
@@ -15,11 +17,17 @@ main {
 }
 
 .preview-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-bottom: 14px;
+    margin: 0 -8px 14px;
+    padding: 4px 8px;
+    border-bottom: 1px solid #bac9bb;
+    background: #dce7dd;
 }
 
 .preview-toolbar h1 {
@@ -175,7 +183,7 @@ button {
 @media (min-width: 768px) and (min-height: 560px) {
     .preview-pane {
         position: sticky;
-        top: 16px;
+        top: calc(var(--toolbar-height) + 12px);
     }
 }
 
