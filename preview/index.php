@@ -78,8 +78,12 @@ if (!is_string($size) || !isset($layouts[$size])) {
 $layout = $layouts[$size];
 
 $pluginDirectory = dirname($plugin['template']);
-$variant = $pluginDirectory . '/' . $size . '.blade.php';
-$template = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
+$templates = [];
+foreach ($layouts as $key => $option) {
+    $variant = $pluginDirectory . '/' . $key . '.blade.php';
+    $templates[$key] = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
+}
+$template = $templates[$size];
 $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
 $greys = ($_GET['greys'] ?? '') === '1';
 if (($_GET['screen'] ?? '') === '1') {
@@ -184,16 +188,12 @@ if (($_GET['screen'] ?? '') === '1') {
     exit;
 }
 
-$screenQuery = ['sample' => $selected, 'size' => $size, 'screen' => '1'];
+$compare = ($_GET['compare'] ?? '') === '1';
+$visibleLayouts = $compare ? $layouts : [$size => $layout];
+$screenQuery = ['sample' => $selected, 'screen' => '1'];
 if ($greys) {
     $screenQuery['greys'] = '1';
 }
-$screenUrl = '?' . http_build_query($screenQuery);
-$emptySlots = match ($size) {
-    'full' => 0,
-    'quadrant' => 3,
-    default => 1,
-};
 $transforms = [];
 foreach (['js', 'php', 'py', 'rb'] as $extension) {
     $filename = 'transform.' . $extension;
@@ -295,6 +295,10 @@ $sourceIndex = 0;
                         <?php endforeach ?>
                     </select>
                 </div>
+                <label class="compare-control">
+                    <input type="checkbox" name="compare" value="1" <?= $compare ? 'checked' : '' ?>>
+                    Compare sizes
+                </label>
                 <noscript><button type="submit">Preview</button></noscript>
                 <label class="greys">
                     <input type="checkbox" id="four-greys" name="greys" value="1" <?= $greys ? 'checked' : '' ?>>
@@ -307,22 +311,44 @@ $sourceIndex = 0;
             <section class="preview-pane" aria-labelledby="preview-title">
                 <div class="preview-heading">
                     <h2 id="preview-title">Display</h2>
-                    <span id="dimensions"><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
+                    <span id="dimensions" <?= $compare ? 'hidden' : '' ?>><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
                 </div>
-                <div class="device-stage">
-                    <div class="device-frame">
-                        <div class="device-display">
-                            <div class="device-slots" data-size="<?= $size ?>">
-                                <div class="screen">
-                                    <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
-                                            width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
+                <div class="preview-displays<?= $compare ? ' is-comparing' : '' ?>">
+                    <?php foreach ($visibleLayouts as $key => $option): ?>
+                        <?php
+                        $screenUrl = '?' . http_build_query($screenQuery + ['size' => $key]);
+                        $emptySlots = match ($key) {
+                            'full' => 0,
+                            'quadrant' => 3,
+                            default => 1,
+                        };
+                        ?>
+                        <figure class="preview-tile">
+                            <?php if ($compare): ?>
+                                <figcaption class="preview-tile-heading" id="preview-<?= $key ?>" <?= $key === $size ? 'aria-current="true"' : '' ?>>
+                                    <span class="preview-tile-name"><?= $option['label'] ?></span>
+                                    <span class="preview-tile-dimensions"><?= $option['width'] ?> × <?= $option['height'] ?></span>
+                                </figcaption>
+                            <?php endif ?>
+                            <div class="device-stage">
+                                <div class="device-frame">
+                                    <div class="device-display">
+                                        <div class="device-slots" data-size="<?= $key ?>">
+                                            <div class="screen">
+                                                <iframe src="<?= htmlspecialchars($screenUrl) ?>"
+                                                        title="<?= htmlspecialchars($sampleLabel . ' · ' . $option['label']) ?>"
+                                                        data-template="<?= htmlspecialchars($pluginKey . '/' . basename($templates[$key])) ?>"
+                                                        width="<?= $option['width'] ?>" height="<?= $option['height'] ?>"></iframe>
+                                            </div>
+                                            <?php for ($slot = 0; $slot < $emptySlots; $slot++): ?>
+                                                <div class="empty-slot" aria-hidden="true"></div>
+                                            <?php endfor ?>
+                                        </div>
+                                    </div>
                                 </div>
-                                <?php for ($slot = 0; $slot < $emptySlots; $slot++): ?>
-                                    <div class="empty-slot" aria-hidden="true"></div>
-                                <?php endfor ?>
                             </div>
-                        </div>
-                    </div>
+                        </figure>
+                    <?php endforeach ?>
                 </div>
             </section>
             <div class="workspace-divider" role="separator" tabindex="0" aria-label="Code pane width"
@@ -396,7 +422,7 @@ $sourceIndex = 0;
         const stateField = document.querySelector('#state-field');
         const state = stateField.querySelector('select');
         const dimensions = document.querySelector('#dimensions');
-        const display = document.querySelector('.device-display');
+        const displays = document.querySelector('.preview-displays');
         const setup = document.querySelector('.widget-setup');
         const files = setup.querySelector('.editor-files');
         const draftStatus = document.querySelector('#draft-status');
@@ -406,7 +432,7 @@ $sourceIndex = 0;
         let previewRequest;
         let draftRequest;
         let draftTimer;
-        let draftImage;
+        const renderedDrafts = new Map();
 
         function settingsUrl() {
             const url = new URL(window.location.href);
@@ -414,15 +440,25 @@ $sourceIndex = 0;
             return url;
         }
 
-        function scaleFrame() {
-            const screen = display.querySelector('.screen');
-            const frame = screen.querySelector('iframe');
-            frame.style.transform = `scale(${screen.getBoundingClientRect().width / frame.width})`;
+        function scaleFrames() {
+            displays.querySelectorAll('.screen iframe').forEach(frame => {
+                const width = frame.parentElement.getBoundingClientRect().width;
+                frame.style.transform = `scale(${width / frame.width})`;
+            });
         }
 
-        function releaseDraftImage() {
-            if (draftImage) URL.revokeObjectURL(draftImage);
-            draftImage = undefined;
+        const frameObserver = new ResizeObserver(scaleFrames);
+
+        function observeFrames() {
+            frameObserver.disconnect();
+            displays.querySelectorAll('.screen').forEach(screen => frameObserver.observe(screen));
+            scaleFrames();
+        }
+
+        function releaseDraft(frame) {
+            const image = renderedDrafts.get(frame)?.image;
+            if (image) URL.revokeObjectURL(image);
+            renderedDrafts.delete(frame);
         }
 
         function showStatus(message, error = false) {
@@ -435,49 +471,57 @@ $sourceIndex = 0;
             button.hidden = editor.value === editor.defaultValue;
         }
 
-        async function renderDraft() {
-            const frame = display.querySelector('iframe');
-            const edits = {};
-            setup.querySelectorAll('textarea[data-editor]').forEach(editor => {
-                if (drafts.has(editor.dataset.file)) {
-                    edits[editor.dataset.editor] = drafts.get(editor.dataset.file);
-                }
-            });
-            if (Object.keys(edits).length === 0) {
+        async function renderFrame(frame, body, signal) {
+            if (body === renderedDrafts.get(frame)?.body) return;
+            if (body === undefined) {
                 frame.removeAttribute('srcdoc');
-                releaseDraftImage();
-                showStatus('Preview up to date');
+                releaseDraft(frame);
                 return;
             }
 
+            const response = await fetch(frame.getAttribute('src'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body,
+                signal,
+            });
+            if (!response.ok) throw new Error((await response.json()).error);
+
+            const raster = response.headers.get('Content-Type') === 'image/png';
+            const output = raster ? await response.blob() : await response.text();
+            if (signal.aborted) return;
+
+            releaseDraft(frame);
+            const image = raster ? URL.createObjectURL(output) : undefined;
+            renderedDrafts.set(frame, { body, image });
+            frame.srcdoc = raster
+                ? `<!doctype html><meta charset="utf-8"><body style="margin:0"><img src="${image}" alt="Rendered widget" style="display:block"></body>`
+                : output;
+        }
+
+        async function renderDraft() {
+            const dataEditor = setup.querySelector('textarea[data-editor="data"]');
+            const data = dataEditor ? drafts.get(dataEditor.dataset.file) : undefined;
             const request = new AbortController();
             draftRequest = request;
             showStatus('Rendering…');
-            try {
-                const response = await fetch(frame.getAttribute('src'), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(edits),
-                    signal: request.signal,
-                });
-                if (!response.ok) throw new Error((await response.json()).error);
+            const frames = Array.from(displays.querySelectorAll('iframe'));
+            const results = await Promise.allSettled(frames.map(frame => {
+                const blade = drafts.get(frame.dataset.template);
+                const body = blade === undefined && data === undefined ? undefined : JSON.stringify({ blade, data });
+                return renderFrame(frame, body, request.signal);
+            }));
+            if (draftRequest !== request) return;
+            draftRequest = undefined;
+            if (request.signal.aborted) return;
 
-                const raster = response.headers.get('Content-Type') === 'image/png';
-                const output = raster ? await response.blob() : await response.text();
-                if (request.signal.aborted) return;
-
-                releaseDraftImage();
-                if (raster) {
-                    draftImage = URL.createObjectURL(output);
-                    frame.srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:0"><img src="${draftImage}" alt="Rendered widget" style="display:block"></body>`;
-                } else {
-                    frame.srcdoc = output;
-                }
+            const failure = results.findIndex(result => result.status === 'rejected');
+            if (failure === -1) {
                 showStatus('Preview up to date');
-            } catch (error) {
-                if (!request.signal.aborted) showStatus(error.message || 'Preview could not render.', true);
-            } finally {
-                if (draftRequest === request) draftRequest = undefined;
+            } else {
+                const message = results[failure].reason.message || 'Preview could not render.';
+                const label = frames[failure].closest('.preview-tile').querySelector('.preview-tile-name')?.textContent;
+                showStatus(label ? `${label}: ${message}` : message, true);
             }
         }
 
@@ -500,7 +544,7 @@ $sourceIndex = 0;
             previewRequest?.abort();
             const request = new AbortController();
             previewRequest = request;
-            display.setAttribute('aria-busy', 'true');
+            displays.setAttribute('aria-busy', 'true');
             showStatus('Rendering…');
 
             try {
@@ -510,12 +554,29 @@ $sourceIndex = 0;
                 if (request.signal.aborted) return;
 
                 const page = new DOMParser().parseFromString(markup, 'text/html');
-                const nextDisplay = page.querySelector('.device-display');
+                const nextDisplays = page.querySelector('.preview-displays');
+                const nextDimensions = page.querySelector('#dimensions');
                 const nextFiles = page.querySelector('.editor-files');
-                dimensions.textContent = page.querySelector('#dimensions').textContent;
-                display.replaceChildren(...nextDisplay.childNodes);
-                releaseDraftImage();
-                scaleFrame();
+                dimensions.textContent = nextDimensions.textContent;
+                dimensions.hidden = nextDimensions.hidden;
+
+                const currentFrames = Array.from(displays.querySelectorAll('iframe'));
+                const nextFrames = Array.from(nextDisplays.querySelectorAll('iframe'));
+                const sameFrames = currentFrames.length === nextFrames.length
+                    && currentFrames.every((frame, index) =>
+                        frame.getAttribute('src') === nextFrames[index].getAttribute('src')
+                        && frame.dataset.template === nextFrames[index].dataset.template
+                    );
+                if (sameFrames) {
+                    displays.querySelector('[aria-current]')?.removeAttribute('aria-current');
+                    const activeId = nextDisplays.querySelector('[aria-current]')?.id;
+                    if (activeId) displays.querySelector('#' + activeId).setAttribute('aria-current', 'true');
+                } else {
+                    displays.className = nextDisplays.className;
+                    displays.replaceChildren(...nextDisplays.childNodes);
+                    currentFrames.forEach(releaseDraft);
+                    observeFrames();
+                }
 
                 codeEditor?.detach();
                 nextFiles.querySelectorAll('textarea[data-editor]').forEach(editor => {
@@ -531,7 +592,7 @@ $sourceIndex = 0;
             } finally {
                 if (previewRequest === request) {
                     previewRequest = undefined;
-                    display.removeAttribute('aria-busy');
+                    displays.removeAttribute('aria-busy');
                 }
             }
         }
@@ -550,7 +611,7 @@ $sourceIndex = 0;
             refreshPreview();
         });
 
-        new ResizeObserver(scaleFrame).observe(display);
+        observeFrames();
 
         setup.addEventListener('click', async event => {
             const reset = event.target.closest('[data-reset]');
