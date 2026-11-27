@@ -1,0 +1,14 @@
+# Use Blade markup, the Static data strategy and a local JavaScript transform.
+# Paste this list into the recipe's custom fields YAML editor.
+- keyname: home_assistant_url
+  name: Home Assistant URL
+  field_type: string
+  help_text: Enter the local Home Assistant address, including the port if needed.
+- keyname: home_assistant_token
+  name: Home Assistant access token
+  field_type: password
+  help_text: Create a Long-Lived Access Token in your Home Assistant profile.
+- keyname: home_assistant_entities
+  name: Entity IDs
+  field_type: text
+  help_text: Enter up to four entity IDs, one per line. Add " | Display label" after an ID to rename it.
