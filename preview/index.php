@@ -124,7 +124,7 @@ if (($_GET['screen'] ?? '') === '1') {
         http_response_code(503);
         echo '<!doctype html><meta charset="utf-8"><p>'
             . htmlspecialchars($error->getMessage())
-            . ' Run <code>docker compose up --build</code> or switch off TRMNL OG (2-bit).</p>';
+            . ' From the repo folder, rebuild the preview with <code>docker compose up -d --build --force-recreate preview</code>.</p>';
     }
     exit;
 }

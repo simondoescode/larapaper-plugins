@@ -21,6 +21,12 @@ Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if
 
 The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
 
+If the preview reports that Node.js could not start, rebuild and replace the running preview container from the repo folder.
+
+```sh
+docker compose up -d --build --force-recreate preview
+```
+
 Docker includes the renderer. For the standard HTML preview, you can also run with PHP 8.4+, mbstring, and Composer:
 
 ```sh
