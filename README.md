@@ -7,10 +7,10 @@ Blade templates for a rolling family calendar, Google Photos, and Home Assistant
 With Docker Desktop or Docker Compose running, open a terminal in this repo and run:
 
 ```sh
-docker compose up
+docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Refresh after editing a template file. Enable **4 greys** to see an approximation of the display's four shades. For the final crop and dithering, check the rendered image in LaraPaper on your device.
+Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Refresh after editing a template file. Enable **TRMNL OG (2-bit)** to see a four-shade PNG captured at the selected viewport size. It uses LaraPaper’s four-grey palette and Floyd–Steinberg dithering for photos marked `image-dither` or `image--dither`. The preview uses local markup and fixtures. Check exact device and mashup settings in LaraPaper.
 
 | Size | Preview area |
 | --- | --- |
@@ -21,7 +21,7 @@ Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if
 
 The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
 
-With PHP 8.4+, the mbstring extension, and Composer installed, you can also run:
+Docker includes the renderer. For the standard HTML preview, you can also run with PHP 8.4+, mbstring, and Composer:
 
 ```sh
 composer install

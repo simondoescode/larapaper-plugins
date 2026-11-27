@@ -1,6 +1,6 @@
 services:
   preview:
-    image: composer:2
+    build: ./renderer
     working_dir: /app
     environment:
       COMPOSER_VENDOR_DIR: /dependencies

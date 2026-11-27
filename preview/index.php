@@ -66,6 +66,7 @@ $pluginDirectory = dirname($plugin['template']);
 $variant = $pluginDirectory . '/' . $size . '.blade.php';
 $template = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
 $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
+$greys = ($_GET['greys'] ?? '') === '1';
 if (($_GET['screen'] ?? '') === '1') {
     try {
         $vendor = getenv('COMPOSER_VENDOR_DIR') ?: $root . '/vendor';
@@ -88,6 +89,7 @@ if (($_GET['screen'] ?? '') === '1') {
         http_response_code(500);
         $markup = '<pre style="white-space: pre-wrap">' . htmlspecialchars($error->getMessage()) . '</pre>';
     }
+    ob_start();
     ?>
     <!doctype html>
     <html lang="en">
@@ -106,10 +108,32 @@ if (($_GET['screen'] ?? '') === '1') {
     <body><?= $markup ?></body>
     </html>
     <?php
+    $document = ob_get_clean();
+    if (!$greys || http_response_code() === 500) {
+        echo $document;
+        exit;
+    }
+
+    try {
+        require $root . '/renderer/render.php';
+        $png = renderOgPreview($document, $layout['width'], $layout['height']);
+        header('Content-Type: image/png');
+        header('Cache-Control: no-store');
+        echo $png;
+    } catch (Throwable $error) {
+        http_response_code(503);
+        echo '<!doctype html><meta charset="utf-8"><p>'
+            . htmlspecialchars($error->getMessage())
+            . ' Run <code>docker compose up --build</code> or switch off TRMNL OG (2-bit).</p>';
+    }
     exit;
 }
 
-$screenUrl = '?' . http_build_query(['sample' => $selected, 'size' => $size, 'screen' => '1']);
+$screenQuery = ['sample' => $selected, 'size' => $size, 'screen' => '1'];
+if ($greys) {
+    $screenQuery['greys'] = '1';
+}
+$screenUrl = '?' . http_build_query($screenQuery);
 $transforms = [];
 foreach (['js', 'php', 'py', 'rb'] as $extension) {
     $filename = 'transform.' . $extension;
@@ -200,9 +224,9 @@ $sourceIndex = 0;
             </div>
             <noscript><button type="submit">Preview</button></noscript>
             <label class="greys">
-                <input type="checkbox" id="four-greys" name="greys" value="1" <?= ($_GET['greys'] ?? '') === '1' ? 'checked' : '' ?>>
+                <input type="checkbox" id="four-greys" name="greys" value="1" <?= $greys ? 'checked' : '' ?>>
                 <span class="grey-swatches" aria-hidden="true"></span>
-                4 greys
+                TRMNL OG (2-bit)
             </label>
         </form>
         <div class="screen" style="max-width: <?= $layout['width'] ?>px; aspect-ratio: <?= $layout['width'] ?> / <?= $layout['height'] ?>">
@@ -236,22 +260,11 @@ $sourceIndex = 0;
             <?php endforeach ?>
         </section>
     </main>
-    <svg class="filters" width="0" height="0" aria-hidden="true">
-        <filter id="four-shades" color-interpolation-filters="sRGB">
-            <feColorMatrix type="saturate" values="0"/>
-            <feComponentTransfer>
-                <feFuncR type="discrete" tableValues="0 .333 .667 1"/>
-                <feFuncG type="discrete" tableValues="0 .333 .667 1"/>
-                <feFuncB type="discrete" tableValues="0 .333 .667 1"/>
-            </feComponentTransfer>
-        </filter>
-    </svg>
     <script>
         const form = document.querySelector('#preview-settings');
         const plugin = document.querySelector('#plugin');
         const stateField = document.querySelector('#state-field');
         const state = stateField.querySelector('select');
-        const greys = document.querySelector('#four-greys');
         const dimensions = document.querySelector('#dimensions');
         const screen = document.querySelector('.screen');
         const setup = document.querySelector('.widget-setup');
@@ -309,13 +322,6 @@ $sourceIndex = 0;
                 const states = Object.entries(JSON.parse(plugin.selectedOptions[0].dataset.states));
                 state.replaceChildren(...states.map(([key, label]) => new Option(label, `${plugin.value}/${key}`)));
                 stateField.hidden = states.length < 2;
-            }
-            if (event.target === greys) {
-                const url = new URL(window.location.href);
-                if (greys.checked) url.searchParams.set('greys', '1');
-                else url.searchParams.delete('greys');
-                history.replaceState(null, '', url);
-                return;
             }
             refreshPreview();
         });

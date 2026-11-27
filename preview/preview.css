@@ -128,14 +128,6 @@ button {
     transform-origin: top left;
 }
 
-main:has(#four-greys:checked) iframe {
-    filter: url(#four-shades);
-}
-
-.filters {
-    position: absolute;
-}
-
 .widget-setup {
     margin-top: 28px;
 }
