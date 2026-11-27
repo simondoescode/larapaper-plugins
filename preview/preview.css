@@ -177,6 +177,13 @@ button {
 
     .preview-pane {
         grid-area: display;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(100dvh - var(--toolbar-height) - 26px);
+    }
+
+    .device-stage {
+        margin-block: auto;
     }
 }
 

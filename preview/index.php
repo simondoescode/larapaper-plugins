@@ -286,20 +286,22 @@ $sourceIndex = 0;
                     <h2 id="preview-title">Display</h2>
                     <span id="dimensions"><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
                 </div>
-                <div class="device-frame">
-                    <div class="device-display">
-                        <div class="device-slots" data-size="<?= $size ?>">
-                            <div class="screen">
-                                <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
-                                        width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
+                <div class="device-stage">
+                    <div class="device-frame">
+                        <div class="device-display">
+                            <div class="device-slots" data-size="<?= $size ?>">
+                                <div class="screen">
+                                    <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
+                                            width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
+                                </div>
+                                <?php for ($slot = 0; $slot < $emptySlots; $slot++): ?>
+                                    <div class="empty-slot" aria-hidden="true"></div>
+                                <?php endfor ?>
                             </div>
-                            <?php for ($slot = 0; $slot < $emptySlots; $slot++): ?>
-                                <div class="empty-slot" aria-hidden="true"></div>
-                            <?php endfor ?>
                         </div>
                     </div>
+                    <p class="draft-status" id="draft-status" role="status"></p>
                 </div>
-                <p class="draft-status" id="draft-status" role="status"></p>
             </section>
             <section class="widget-setup" aria-labelledby="widget-setup-title">
                 <h2 id="widget-setup-title">Widget setup</h2>
