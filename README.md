@@ -34,7 +34,7 @@ php -S 127.0.0.1:8080 -t preview
 | --- | --- |
 | `plugins/family-calendar/` | A busy and an empty calendar using `IDX_0.ical` for parsed Google Calendar events and `IDX_1.hourly` for Open-Meteo. |
 | `plugins/google-photos/` | A sample image and an empty album. `photo_url` points to the image. |
-| `plugins/home-assistant/` | Example room readings. `sensors` contains a `label` and formatted `value` for each reading. |
+| `plugins/home-assistant/` | Example room readings. The transform produces the same `sensors` list from selected Home Assistant entities. |
 
 Each plugin has a `full.blade.php` and a `fixtures/` directory. Add `half_vertical.blade.php`, `half_horizontal.blade.php`, or `quadrant.blade.php` alongside it for a dedicated layout. The preview falls back to `full.blade.php` when a size-specific file is missing or empty. Templates receive the selected fixture as `$data`, an empty `$config`, and the selected layout key as `$size`. Use plain Blade, HTML, and CSS in the preview. Check LaraPaper-specific components, polling, transforms, and the final rendering pipeline in LaraPaper.
 
@@ -66,3 +66,16 @@ The local **Busy Week** and **Empty Week** samples use synthetic calendar and we
 The local Google Photos preview uses a sample image and an empty album fixture.
 
 Sample photo by Ansel Adams, public domain. [U.S. Geological Survey](https://www.usgs.gov/media/images/ansel-adams-photo-snake-river-and-teton-range)
+
+### Home Assistant on LaraPaper
+
+1. Create a recipe with **Blade** markup and the **Static** data strategy. Paste `plugins/home-assistant/full.blade.php` into the full layout.
+2. Paste `plugins/home-assistant/settings.yml` into the recipe’s custom fields YAML editor and save.
+3. Enter the Home Assistant URL reachable from LaraPaper. Use the NUC’s LAN address and Home Assistant port when both services run on the same NUC in separate containers.
+4. In Home Assistant, open your profile’s **Security** tab and create a **Long-Lived Access Token** named `LaraPaper`. Paste it into the access token field in the live LaraPaper recipe.
+5. In Home Assistant, open **Developer tools → States** to find the entity IDs. Enter up to four, one per line, in the order to display them. To override an entity’s display name, use `sensor.example_temperature | Living room`.
+6. With `TRANSFORM_PROVIDER=local` configured on LaraPaper, add a **JavaScript** transform, paste `plugins/home-assistant/transform.js`, and save. Select **Run transform now** and check the recipe preview.
+
+The transform reads each selected entity’s current state and unit from Home Assistant. Missing or unavailable entities appear as **Unavailable**. If the transform reports HTTP 401 or 403, check the token and its Home Assistant account. If the request times out, check that the LAN address is reachable from the LaraPaper container.
+
+Keep the token in your live LaraPaper recipe. The repository and preview use sample values. [Home Assistant authentication](https://www.home-assistant.io/docs/authentication/)
