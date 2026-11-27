@@ -292,3 +292,33 @@ button {
     overflow: auto;
     background: #eeeee7;
 }
+
+.widget-setup .draft-note {
+    margin: -6px 0 12px;
+    color: #535b55;
+    font-size: 14px;
+}
+
+.draft-editor {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 80px;
+    margin-top: 6px;
+    padding: 10px;
+    border: 1px solid #b0b5ab;
+    border-radius: 4px;
+    background: #fff;
+    color: inherit;
+    font: 13px/1.5 ui-monospace, monospace;
+    resize: vertical;
+}
+
+.draft-status {
+    margin: 8px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.draft-status:empty {
+    display: none;
+}

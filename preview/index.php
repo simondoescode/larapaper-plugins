@@ -68,6 +68,14 @@ $template = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['te
 $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
 $greys = ($_GET['greys'] ?? '') === '1';
 if (($_GET['screen'] ?? '') === '1') {
+    $editing = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+    $draft = [];
+    if ($editing) {
+        require $root . '/renderer/draft.php';
+        $draft = readPreviewDraft();
+    }
+
+    $draftDirectory = null;
     try {
         $vendor = getenv('COMPOSER_VENDOR_DIR') ?: $root . '/vendor';
         if (!is_file($vendor . '/autoload.php')) {
@@ -75,19 +83,48 @@ if (($_GET['screen'] ?? '') === '1') {
         }
         require $vendor . '/autoload.php';
 
-        $data = json_decode(file_get_contents($state['fixture']), true, 512, JSON_THROW_ON_ERROR);
+        try {
+            $data = json_decode($draft['data'] ?? file_get_contents($state['fixture']), true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            throw new RuntimeException('Sample JSON: ' . $error->getMessage(), previous: $error);
+        }
+        if (!is_array($data)) {
+            throw new RuntimeException('Sample JSON must contain an object or array.');
+        }
         $trmnl = $data['_preview']['trmnl'] ?? [];
         unset($data['_preview']);
         $files = new Filesystem();
         $cache = sys_get_temp_dir() . '/larapaper-preview-' . hash('sha256', $root);
+        if (isset($draft['blade'])) {
+            $draftDirectory = sys_get_temp_dir() . '/larapaper-draft-' . bin2hex(random_bytes(16));
+            if (!@mkdir($draftDirectory, 0700)) {
+                throw new RuntimeException('Could not open temporary workspace for the draft.');
+            }
+            $template = $draftDirectory . '/draft.blade.php';
+            if (@file_put_contents($template, $draft['blade']) !== strlen($draft['blade'])) {
+                throw new RuntimeException('Could not prepare the draft template.');
+            }
+            $cache = $draftDirectory;
+        }
         $compiler = new BladeCompiler($files, $cache);
         $engines = new EngineResolver();
         $engines->register('blade', fn () => new CompilerEngine($compiler, $files));
         $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
         $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size, 'trmnl' => $trmnl])->render();
     } catch (Throwable $error) {
+        $renderError = $error->getMessage();
+    } finally {
+        if ($draftDirectory !== null) {
+            $files->deleteDirectory($draftDirectory);
+        }
+    }
+
+    if (isset($renderError)) {
+        if ($editing) {
+            draftError($renderError, 422);
+        }
         http_response_code(500);
-        $markup = '<pre style="white-space: pre-wrap">' . htmlspecialchars($error->getMessage()) . '</pre>';
+        $markup = '<pre style="white-space: pre-wrap">' . htmlspecialchars($renderError) . '</pre>';
     }
     ob_start();
     ?>
@@ -121,6 +158,9 @@ if (($_GET['screen'] ?? '') === '1') {
         header('Cache-Control: no-store');
         echo $png;
     } catch (Throwable $error) {
+        if ($editing) {
+            draftError($error->getMessage(), 503);
+        }
         http_response_code(503);
         echo '<!doctype html><meta charset="utf-8"><p>'
             . htmlspecialchars($error->getMessage())
@@ -162,12 +202,19 @@ if (is_file($settingsPath)) {
 $settingsFiles[basename($state['fixture'])] = file_get_contents($state['fixture']);
 
 $sourceSections = [
-    'Blade template' => ['files' => [basename($template) => file_get_contents($template)]],
+    'Blade template' => [
+        'files' => [basename($template) => file_get_contents($template)],
+        'editors' => [basename($template) => 'blade'],
+    ],
     'Transform' => [
         'files' => $transforms,
         'note' => $transforms === [] ? 'No transform file is configured for this widget.' : null,
     ],
-    'Settings and data' => ['files' => $settingsFiles, 'note' => $settingsNote],
+    'Settings and data' => [
+        'files' => $settingsFiles,
+        'note' => $settingsNote,
+        'editors' => [basename($state['fixture']) => 'data'],
+    ],
 ];
 $sourceIndex = 0;
 ?>
@@ -252,9 +299,11 @@ $sourceIndex = 0;
                         </div>
                     </div>
                 </div>
+                <p class="draft-status" id="draft-status" role="status"></p>
             </section>
             <section class="widget-setup" aria-labelledby="widget-setup-title">
                 <h2 id="widget-setup-title">Widget setup</h2>
+                <p class="draft-note">Edit Blade or sample JSON to preview changes. Reloading discards edits.</p>
                 <?php foreach ($sourceSections as $title => $section): ?>
                     <details open>
                         <summary><?= htmlspecialchars($title) ?></summary>
@@ -262,7 +311,10 @@ $sourceIndex = 0;
                             <p><?= htmlspecialchars($section['note']) ?></p>
                         <?php endif ?>
                         <?php foreach ($section['files'] as $filename => $source): ?>
-                            <?php $sourceId = 'source-' . ++$sourceIndex; ?>
+                            <?php
+                            $sourceId = 'source-' . ++$sourceIndex;
+                            $editor = $section['editors'][$filename] ?? null;
+                            ?>
                             <div class="source-file">
                                 <code><?= htmlspecialchars($filename) ?></code>
                                 <?php if ($source !== false): ?>
@@ -272,6 +324,12 @@ $sourceIndex = 0;
                             </div>
                             <?php if ($source === false): ?>
                                 <p>Could not read this file.</p>
+                            <?php elseif ($editor !== null): ?>
+                                <textarea id="<?= $sourceId ?>" class="draft-editor" rows="<?= $editor === 'blade' ? 14 : 8 ?>"
+                                          aria-label="<?= htmlspecialchars($filename) ?>" spellcheck="false" autocomplete="off" wrap="off"
+                                          data-editor="<?= $editor ?>" data-file="<?= htmlspecialchars($pluginKey . '/' . $filename) ?>"><?=
+                                    "\n" . htmlspecialchars($source)
+                                ?></textarea>
                             <?php else: ?>
                                 <pre tabindex="0" aria-label="<?= htmlspecialchars($filename) ?>"><code id="<?= $sourceId ?>"><?= htmlspecialchars($source) ?></code></pre>
                             <?php endif ?>
@@ -290,7 +348,12 @@ $sourceIndex = 0;
         const dimensions = document.querySelector('#dimensions');
         const display = document.querySelector('.device-display');
         const setup = document.querySelector('.widget-setup');
+        const draftStatus = document.querySelector('#draft-status');
+        const drafts = new Map();
         let previewRequest;
+        let draftRequest;
+        let draftTimer;
+        let draftImage;
 
         function settingsUrl() {
             const url = new URL(window.location.href);
@@ -304,7 +367,72 @@ $sourceIndex = 0;
             frame.style.transform = `scale(${screen.getBoundingClientRect().width / frame.width})`;
         }
 
+        function releaseDraftImage() {
+            if (draftImage) URL.revokeObjectURL(draftImage);
+            draftImage = undefined;
+        }
+
+        async function renderDraft() {
+            const frame = display.querySelector('iframe');
+            const edits = {};
+            setup.querySelectorAll('textarea[data-editor]').forEach(editor => {
+                if (drafts.has(editor.dataset.file)) {
+                    edits[editor.dataset.editor] = drafts.get(editor.dataset.file);
+                }
+            });
+            if (Object.keys(edits).length === 0) {
+                frame.removeAttribute('srcdoc');
+                releaseDraftImage();
+                draftStatus.textContent = '';
+                return;
+            }
+
+            const request = new AbortController();
+            draftRequest = request;
+            draftStatus.textContent = 'Rendering draft…';
+            try {
+                const response = await fetch(frame.getAttribute('src'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(edits),
+                    signal: request.signal,
+                });
+                if (!response.ok) throw new Error((await response.json()).error);
+
+                const raster = response.headers.get('Content-Type') === 'image/png';
+                const output = raster ? await response.blob() : await response.text();
+                if (request.signal.aborted) return;
+
+                releaseDraftImage();
+                if (raster) {
+                    draftImage = URL.createObjectURL(output);
+                    frame.srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:0"><img src="${draftImage}" alt="Rendered widget" style="display:block"></body>`;
+                } else {
+                    frame.srcdoc = output;
+                }
+                draftStatus.textContent = '';
+            } catch (error) {
+                if (!request.signal.aborted) draftStatus.textContent = error.message;
+            } finally {
+                if (draftRequest === request) draftRequest = undefined;
+            }
+        }
+
+        setup.addEventListener('input', event => {
+            const editor = event.target;
+            if (!editor.matches('textarea[data-editor]')) return;
+
+            if (editor.value === editor.defaultValue) drafts.delete(editor.dataset.file);
+            else drafts.set(editor.dataset.file, editor.value);
+
+            clearTimeout(draftTimer);
+            draftRequest?.abort();
+            if (!previewRequest) draftTimer = setTimeout(renderDraft, 400);
+        });
+
         async function refreshPreview() {
+            clearTimeout(draftTimer);
+            draftRequest?.abort();
             previewRequest?.abort();
             const request = new AbortController();
             previewRequest = request;
@@ -321,14 +449,19 @@ $sourceIndex = 0;
                 const nextSetup = page.querySelector('.widget-setup');
                 dimensions.textContent = page.querySelector('#dimensions').textContent;
                 display.replaceChildren(...nextDisplay.childNodes);
+                releaseDraftImage();
                 scaleFrame();
 
                 const openSections = [...setup.querySelectorAll('details')].map(section => section.open);
                 nextSetup.querySelectorAll('details').forEach((section, index) => {
                     section.open = openSections[index];
                 });
+                nextSetup.querySelectorAll('textarea[data-editor]').forEach(editor => {
+                    editor.value = drafts.get(editor.dataset.file) ?? editor.defaultValue;
+                });
                 setup.replaceChildren(...nextSetup.childNodes);
                 history.replaceState(null, '', settingsUrl());
+                renderDraft();
             } catch {
                 if (!request.signal.aborted) window.location.assign(settingsUrl());
             } finally {
@@ -365,14 +498,20 @@ $sourceIndex = 0;
             const code = document.getElementById(button.dataset.copy);
             const status = button.parentElement.querySelector('[role="status"]');
             try {
-                await navigator.clipboard.writeText(code.textContent);
+                const source = code instanceof HTMLTextAreaElement ? code.value : code.textContent;
+                await navigator.clipboard.writeText(source);
                 status.textContent = 'Copied';
             } catch {
-                const range = document.createRange();
-                range.selectNodeContents(code);
-                const selection = window.getSelection();
-                selection.removeAllRanges();
-                selection.addRange(range);
+                if (code instanceof HTMLTextAreaElement) {
+                    code.focus();
+                    code.select();
+                } else {
+                    const range = document.createRange();
+                    range.selectNodeContents(code);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }
                 status.textContent = 'Code selected. Press Ctrl+C or ⌘C to copy.';
             }
         });
