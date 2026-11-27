@@ -70,7 +70,6 @@ button {
 
 .screen {
     position: relative;
-    aspect-ratio: 800 / 480;
     overflow: hidden;
     outline: 1px solid #606762;
     background: #fff;

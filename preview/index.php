@@ -49,6 +49,19 @@ if ($state === null) {
     exit('Preview sample not found.');
 }
 
+$layouts = [
+    'full' => ['label' => 'Full screen', 'width' => 800, 'height' => 480],
+    'half_vertical' => ['label' => 'Half vertical (left/right)', 'width' => 385, 'height' => 460],
+    'half_horizontal' => ['label' => 'Half horizontal (top/bottom)', 'width' => 780, 'height' => 225],
+    'quadrant' => ['label' => 'Quadrant', 'width' => 385, 'height' => 225],
+];
+$size = $_GET['size'] ?? 'full';
+if (!is_string($size) || !isset($layouts[$size])) {
+    http_response_code(404);
+    exit('Preview size not found.');
+}
+$layout = $layouts[$size];
+
 $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
 if (($_GET['screen'] ?? '') === '1') {
     try {
@@ -65,7 +78,9 @@ if (($_GET['screen'] ?? '') === '1') {
         $engines = new EngineResolver();
         $engines->register('blade', fn () => new CompilerEngine($compiler, $files));
         $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
-        $markup = $views->file($plugin['template'], ['data' => $data, 'config' => [], 'size' => 'full'])->render();
+        $variant = dirname($plugin['template']) . '/' . $size . '.blade.php';
+        $template = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
+        $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size])->render();
     } catch (Throwable $error) {
         http_response_code(500);
         $markup = '<pre style="white-space: pre-wrap">' . htmlspecialchars($error->getMessage()) . '</pre>';
@@ -91,7 +106,7 @@ if (($_GET['screen'] ?? '') === '1') {
     exit;
 }
 
-$screenUrl = '?' . http_build_query(['sample' => $selected, 'screen' => '1']);
+$screenUrl = '?' . http_build_query(['sample' => $selected, 'size' => $size, 'screen' => '1']);
 ?>
 <!doctype html>
 <html lang="en">
@@ -105,7 +120,7 @@ $screenUrl = '?' . http_build_query(['sample' => $selected, 'screen' => '1']);
     <main>
         <header>
             <h1>LaraPaper preview</h1>
-            <span>800 × 480</span>
+            <span><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
         </header>
         <form method="get">
             <div class="field">
@@ -130,15 +145,25 @@ $screenUrl = '?' . http_build_query(['sample' => $selected, 'screen' => '1']);
                     <?php endforeach ?>
                 </select>
             </div>
+            <div class="field">
+                <label for="size">Size</label>
+                <select name="size" id="size">
+                    <?php foreach ($layouts as $key => $option): ?>
+                        <option value="<?= $key ?>" <?= $key === $size ? 'selected' : '' ?>>
+                            <?= $option['label'] ?>
+                        </option>
+                    <?php endforeach ?>
+                </select>
+            </div>
             <button type="submit">Preview</button>
             <label class="greys">
                 <input type="checkbox" id="four-greys" name="greys" value="1" <?= ($_GET['greys'] ?? '') === '1' ? 'checked' : '' ?>>
                 4 greys
             </label>
         </form>
-        <div class="screen">
+        <div class="screen" style="max-width: <?= $layout['width'] ?>px; aspect-ratio: <?= $layout['width'] ?> / <?= $layout['height'] ?>">
             <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
-                    width="800" height="480"></iframe>
+                    width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
         </div>
     </main>
     <svg class="filters" width="0" height="0" aria-hidden="true">
