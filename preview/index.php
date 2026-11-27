@@ -62,6 +62,9 @@ if (!is_string($size) || !isset($layouts[$size])) {
 }
 $layout = $layouts[$size];
 
+$pluginDirectory = dirname($plugin['template']);
+$variant = $pluginDirectory . '/' . $size . '.blade.php';
+$template = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
 $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
 if (($_GET['screen'] ?? '') === '1') {
     try {
@@ -78,8 +81,6 @@ if (($_GET['screen'] ?? '') === '1') {
         $engines = new EngineResolver();
         $engines->register('blade', fn () => new CompilerEngine($compiler, $files));
         $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
-        $variant = dirname($plugin['template']) . '/' . $size . '.blade.php';
-        $template = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
         $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size])->render();
     } catch (Throwable $error) {
         http_response_code(500);
@@ -107,6 +108,37 @@ if (($_GET['screen'] ?? '') === '1') {
 }
 
 $screenUrl = '?' . http_build_query(['sample' => $selected, 'size' => $size, 'screen' => '1']);
+$transforms = [];
+foreach (['js', 'php', 'py', 'rb'] as $extension) {
+    $filename = 'transform.' . $extension;
+    $path = $pluginDirectory . '/' . $filename;
+    if (is_file($path)) {
+        $transforms[$filename] = file_get_contents($path);
+    }
+}
+
+$settingsFiles = [];
+$settingsPath = $pluginDirectory . '/settings.yml';
+$settingsNote = 'The local preview uses the sample JSON below as its data payload.';
+if (is_file($settingsPath)) {
+    $settingsFiles['settings.yml'] = file_get_contents($settingsPath);
+} elseif ($transforms === []) {
+    $settingsFiles['Sample settings.yml'] = "strategy: static\n";
+    $settingsNote = 'In LaraPaper, choose Blade, set Data strategy to Static, and paste the sample JSON into Data Payload.';
+} else {
+    $settingsNote .= ' Add settings.yml to record the recipe’s data strategy.';
+}
+$settingsFiles[basename($state['fixture'])] = file_get_contents($state['fixture']);
+
+$sourceSections = [
+    'Blade template' => ['files' => [basename($template) => file_get_contents($template)]],
+    'Transform' => [
+        'files' => $transforms,
+        'note' => $transforms === [] ? 'No transform file is configured for this widget.' : null,
+    ],
+    'Settings and data' => ['files' => $settingsFiles, 'note' => $settingsNote],
+];
+$sourceIndex = 0;
 ?>
 <!doctype html>
 <html lang="en">
@@ -165,6 +197,32 @@ $screenUrl = '?' . http_build_query(['sample' => $selected, 'size' => $size, 'sc
             <iframe src="<?= htmlspecialchars($screenUrl) ?>" title="<?= htmlspecialchars($sampleLabel) ?>"
                     width="<?= $layout['width'] ?>" height="<?= $layout['height'] ?>"></iframe>
         </div>
+        <section class="widget-setup" aria-labelledby="widget-setup-title">
+            <h2 id="widget-setup-title">Widget setup</h2>
+            <?php foreach ($sourceSections as $title => $section): ?>
+                <details open>
+                    <summary><?= htmlspecialchars($title) ?></summary>
+                    <?php if (!empty($section['note'])): ?>
+                        <p><?= htmlspecialchars($section['note']) ?></p>
+                    <?php endif ?>
+                    <?php foreach ($section['files'] as $filename => $source): ?>
+                        <?php $sourceId = 'source-' . ++$sourceIndex; ?>
+                        <div class="source-file">
+                            <code><?= htmlspecialchars($filename) ?></code>
+                            <?php if ($source !== false): ?>
+                                <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
+                                <span role="status"></span>
+                            <?php endif ?>
+                        </div>
+                        <?php if ($source === false): ?>
+                            <p>Could not read this file.</p>
+                        <?php else: ?>
+                            <pre tabindex="0" aria-label="<?= htmlspecialchars($filename) ?>"><code id="<?= $sourceId ?>"><?= htmlspecialchars($source) ?></code></pre>
+                        <?php endif ?>
+                    <?php endforeach ?>
+                </details>
+            <?php endforeach ?>
+        </section>
     </main>
     <svg class="filters" width="0" height="0" aria-hidden="true">
         <filter id="four-shades" color-interpolation-filters="sRGB">
@@ -191,6 +249,24 @@ $screenUrl = '?' . http_build_query(['sample' => $selected, 'size' => $size, 'sc
         new ResizeObserver(([entry]) => {
             frame.style.transform = `scale(${entry.contentRect.width / frame.width})`;
         }).observe(screen);
+
+        document.querySelectorAll('[data-copy]').forEach(button => {
+            button.addEventListener('click', async () => {
+                const code = document.getElementById(button.dataset.copy);
+                const status = button.parentElement.querySelector('[role="status"]');
+                try {
+                    await navigator.clipboard.writeText(code.textContent);
+                    status.textContent = 'Copied';
+                } catch {
+                    const range = document.createRange();
+                    range.selectNodeContents(code);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    status.textContent = 'Code selected. Press Ctrl+C or ⌘C to copy.';
+                }
+            });
+        });
     </script>
 </body>
 </html>

@@ -89,3 +89,51 @@ main:has(#four-greys:checked) iframe {
 .filters {
     position: absolute;
 }
+
+.widget-setup {
+    margin-top: 28px;
+}
+
+.widget-setup h2 {
+    margin: 0 0 12px;
+    font-size: 20px;
+}
+
+.widget-setup details {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid #c6c9bf;
+    border-radius: 6px;
+    background: #faf9f5;
+}
+
+.widget-setup summary {
+    cursor: pointer;
+    font-weight: 650;
+}
+
+.widget-setup p {
+    margin: 8px 0 0;
+}
+
+.source-file {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 8px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.source-file button {
+    padding: 2px 8px;
+}
+
+.widget-setup pre {
+    max-height: 320px;
+    margin: 6px 0 0;
+    padding: 10px;
+    overflow: auto;
+    background: #eeeee7;
+}
