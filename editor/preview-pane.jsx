@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import {
-    Alert, Box, Button, Card, CardActionArea, FormControlLabel, LinearProgress, Stack, Switch, ToggleButton,
+    Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { route } from './workspace';
@@ -9,16 +9,14 @@ import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 
-function screenError(response, detail) {
+function screenError(detail) {
     if (detail?.error) return detail;
     return {
-        error: response.status === 503
-            ? 'The 2-bit renderer failed. Try the regular preview or rebuild the Docker image.'
-            : 'The preview could not render this layout.',
+        error: 'The preview could not render this layout.',
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onReport, report, compare }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, report, compare }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined;
@@ -36,12 +34,12 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
 
     useEffect(() => {
         const request = new AbortController();
-        onReport(key, { sample, greys, pending: true });
+        onReport(key, { sample, pending: true });
 
         async function render() {
             try {
-                const url = route({ screen: '1', sample, size: key, ...(greys && { greys: '1' }) });
-                const headers = { Accept: 'application/json, text/html, image/png' };
+                const url = route({ screen: '1', sample, size: key });
+                const headers = { Accept: 'application/json, text/html' };
                 const options = { cache: 'no-store', signal: request.signal, headers };
                 if (hasDraft) Object.assign(options, {
                     method: 'POST',
@@ -51,9 +49,9 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                 const response = await previewRequest(url, options);
                 const type = response.headers.get('Content-Type') ?? '';
                 if (!response.ok) {
-                    const detail = screenError(response, type.includes('application/json') ? await response.json() : null);
+                    const detail = screenError(type.includes('application/json') ? await response.json() : null);
                     if (!request.signal.aborted) onReport(key, {
-                        sample, greys, error: {
+                        sample, error: {
                             message: detail.error,
                             file: detail.editor === 'data' ? fixture.id : detail.editor === 'blade' ? template : null,
                             ...(detail.editor === 'data' && !detail.line && draftData !== undefined
@@ -63,14 +61,13 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                     return;
                 }
 
-                const raster = type.startsWith('image/png');
-                const body = raster ? await response.blob() : await response.text();
+                const body = await response.text();
                 if (request.signal.aborted) return;
-                setOutput(raster ? { image: body } : { html: body });
-                onReport(key, { sample, greys });
+                setOutput({ html: body });
+                onReport(key, { sample });
             } catch (error) {
                 if (!request.signal.aborted) onReport(key, {
-                    sample, greys, error: { message: isHosted ? error.message : 'Could not reach the preview server.' },
+                    sample, error: { message: isHosted ? error.message : 'Could not reach the preview server.' },
                 });
             }
         }
@@ -80,18 +77,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
             clearTimeout(timer);
             request.abort();
         };
-    }, [key, template, revision, sample, fixture.id, fixtureRevision, greys, draftBlade, draftData, hasDraft, onReport]);
-
-    const [image, setImage] = useState(null);
-    useEffect(() => {
-        if (!output?.image) {
-            setImage(null);
-            return;
-        }
-        const url = URL.createObjectURL(output.image);
-        setImage(url);
-        return () => URL.revokeObjectURL(url);
-    }, [output]);
+    }, [key, template, revision, sample, fixture.id, fixtureRevision, draftBlade, draftData, hasDraft, onReport]);
 
     const title = view.sampleLabel + ' · ' + label;
     const emptySlots = key === 'full' ? 0 : key === 'quadrant' ? 3 : 1;
@@ -105,7 +91,6 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
                             style={{ transform: 'scale(' + scale + ')' }} />}
-                        {output?.image && image && <img className="eink-image" src={image} alt={title} />}
                     </div>
                     {Array.from({ length: emptySlots }, (_, index) => <div key={index} className="empty-slot" aria-hidden="true" />)}
                 </div>
@@ -116,7 +101,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
 }
 
 export function PreviewPane({
-    view, layouts, compare, setCompare, greys, setGreys, chooseSize, states, chooseState, addState,
+    view, layouts, compare, setCompare, chooseSize, states, chooseState, addState,
     model, reports, onReport,
 }) {
     const fixture = view.sections.find(section => section.key === 'data').files[0];
@@ -136,14 +121,12 @@ export function PreviewPane({
             </ToggleButtonGroup>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
-            {!isHosted && <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0, whiteSpace: 'nowrap' }}
-                control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />}
         </Stack>
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(layout => {
                 const report = reports[layout.key];
-                const matching = report?.sample === view.sample && report.greys === greys ? report : null;
-                const frame = <DeviceFrame layout={layout} view={view} fixture={fixture} greys={greys}
+                const matching = report?.sample === view.sample ? report : null;
+                const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={model.drafts[fixture.id]?.text}
                     onReport={onReport} report={matching} compare={compare} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;

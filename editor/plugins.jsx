@@ -12,7 +12,7 @@ import {
     Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { hslToRgb, rgbToHex } from '@mui/material/styles';
-import { isHosted } from './transport';
+import { hosted, isHosted } from './transport';
 
 const drawerWidth = 272;
 const railWidth = 56;
@@ -47,6 +47,7 @@ export function WorkspaceMenu({ model }) {
     const [anchor, setAnchor] = useState(null);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
+    const [recent, setRecent] = useState([]);
 
     async function run(action) {
         setAnchor(null);
@@ -55,7 +56,7 @@ export function WorkspaceMenu({ model }) {
         try {
             await action();
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setPending(false);
         }
@@ -64,12 +65,25 @@ export function WorkspaceMenu({ model }) {
     const [choosingFile, setChoosingFile] = useState(false);
     return <Box sx={{ ml: 'auto', flexShrink: 0 }}>
         <Button size="small" endIcon={<MoreVertIcon />} disabled={pending}
-            aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={event => setAnchor(event.currentTarget)}>
-            {pending ? 'Working…' : 'Workspace'}
+            aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={event => {
+                setAnchor(event.currentTarget);
+                hosted?.readFolders?.().then(setRecent).catch(() => setRecent([]));
+            }}>
+            {pending ? 'Working…' : hosted?.activeFolder ? hosted.activeFolder.name : 'Workspace'}
         </Button>
         <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-            <MenuItem onClick={() => { setAnchor(null); setChoosingFile(true); }}>Import ZIP</MenuItem>
+            <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder()))}>Open folder</MenuItem>
+            <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder(null, true)))}>Create workspace folder</MenuItem>
+            {recent.length > 0 && <MenuItem disabled>Recent folders</MenuItem>}
+            {recent.map(item => <MenuItem key={item.id} sx={{ pl: 4 }}
+                onClick={() => run(() => model.switchFolder(() => hosted.openFolder(item)))}>{item.name}</MenuItem>)}
+            <Divider />
+            <MenuItem disabled={Boolean(hosted?.activeFolder?.single)} onClick={() => { setAnchor(null); setChoosingFile(true); }}>Import ZIP</MenuItem>
             <MenuItem onClick={() => run(model.backupWorkspace)}>Back up workspace</MenuItem>
+            {hosted?.activeFolder && <Divider />}
+            {hosted?.activeFolder && <MenuItem onClick={() => run(model.reloadFolder)}>Reload from disk</MenuItem>}
+            {hosted?.activeFolder && <MenuItem onClick={() => run(() => model.switchFolder(hosted.closeFolder))}>Close folder</MenuItem>}
+            {!hosted?.canOpenFolder && <MenuItem disabled>Folder access unavailable in this browser</MenuItem>}
         </Menu>
         <Dialog open={choosingFile} onClose={() => setChoosingFile(false)}
             aria-labelledby="import-zip-title" aria-describedby="import-zip-description" fullWidth maxWidth="xs">

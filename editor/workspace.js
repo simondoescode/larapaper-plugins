@@ -94,7 +94,7 @@ function reducer(state, action) {
         if (latest === text) delete nextDrafts[id];
         else nextDrafts[id] = { original: text, text: latest, revision };
         nextSaves[id] = {
-            message: (isHosted ? 'Saved in this browser' : 'Saved to repo') + (latest === text ? '' : '. You have newer edits.'),
+            message: (hosted?.activeFolder ? 'Saved to folder' : isHosted ? 'Saved in this browser' : 'Saved to repo') + (latest === text ? '' : '. You have newer edits.'),
         };
         return {
             workspace: replaceSavedFile(state.workspace, id, text, revision),
@@ -109,7 +109,7 @@ export function useWorkspace(initialSample, initialSize) {
     const [state, dispatch] = useReducer(reducer, { workspace: null, drafts: {}, saves: {} });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [notice, setNotice] = useState('');
+    const [notice, setNotice] = useState(hosted?.folderError ?? '');
     const [draftError, setDraftError] = useState('');
     const loadRequest = useRef(null);
     const requestedView = useRef([initialSample, initialSize]);
@@ -197,9 +197,23 @@ export function useWorkspace(initialSample, initialSize) {
         }
     }
 
+    async function reloadFolder() {
+        if (pendingSaves.current.size || pendingPlugin.current) throw new Error('Finish the current save or operation first.');
+        await requestJson(route({ hosted: 'reload-folder' }));
+        await load(...requestedView.current);
+    }
+
+    async function switchFolder(action) {
+        if (pendingSaves.current.size || pendingPlugin.current) throw new Error('Finish the current save or operation first.');
+        await action();
+    }
+
     async function discardConflict(id) {
         const { view } = state.workspace;
-        if (await load(view.sample, view.size)) dispatch({ type: 'discard', id });
+        try {
+            if (hosted?.activeFolder) await requestJson(route({ hosted: 'reload-folder' }));
+            if (await load(view.sample, view.size)) dispatch({ type: 'discard', id });
+        } catch (error) { setError(error.message); }
     }
 
     async function exportPlugin(key) {
@@ -256,6 +270,7 @@ export function useWorkspace(initialSample, initialSize) {
 
     return {
         ...state, loading, error, notice, draftError, load, save, manage, exportPlugin, importZip, backupWorkspace, discardConflict,
+        reloadFolder, switchFolder,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),
     };

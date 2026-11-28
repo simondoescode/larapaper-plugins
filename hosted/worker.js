@@ -3,6 +3,7 @@ import { strToU8, unzipSync } from 'fflate';
 import * as loader from './runtime/php_8_4.js';
 import { checkWorkspaceSize, firstFixture, mergeImport, readImport, workspaceBackup } from './archives.js';
 import { readWorkspace, writeWorkspace } from './store.js';
+import { commitFolder, readFolder } from './folders.js';
 
 const pluginRoot = '/app/plugins';
 const base = new URL('./', import.meta.url);
@@ -14,6 +15,17 @@ let renderRuntime;
 let renderedPlugin;
 let editorVersion = -1;
 let queue = Promise.resolve();
+let activeFolder;
+let folderCurrent;
+
+async function persist(current, files) {
+    if (!activeFolder) return writeWorkspace(current.version, files);
+    const save = () => commitFolder(activeFolder, current.files, files);
+    if (globalThis.navigator?.locks) await navigator.locks.request('larapaper-folder:' + activeFolder.id, save);
+    else await save();
+    folderCurrent = { version: current.version + 1, files };
+    return true;
+}
 
 async function loadArchive(name) {
     const response = await fetch(new URL(name, base));
@@ -55,6 +67,7 @@ function snapshotPlugins(php, directory = pluginRoot) {
 }
 
 async function getCurrent() {
+    if (activeFolder) return folderCurrent;
     const stored = await readWorkspace();
     if (stored) return stored;
     starterFiles ??= loadArchive('starters.zip').then(entries =>
@@ -123,10 +136,10 @@ async function importWorkspace(input, php, current) {
         }
         const { combined, sample } = mergeImport(current.files, items);
         checkWorkspaceSize(combined);
-        if (!await writeWorkspace(current.version, combined)) return workspaceConflict();
+        if (!await persist(current, combined)) return workspaceConflict();
         return json({ sample });
     } catch (error) {
-        return json({ error: error.message }, 422);
+        return json({ error: error.message }, error.status ?? 422);
     } finally {
         if (php.isFile('/tmp/recipe-settings.yml')) php.unlink('/tmp/recipe-settings.yml');
     }
@@ -138,7 +151,22 @@ function workspaceConflict() {
 
 async function request(input) {
     const params = new URLSearchParams(input.query);
+    if (input.folder && !activeFolder) {
+        const files = await readFolder(input.folder);
+        activeFolder = input.folder;
+        folderCurrent = { version: 0, files };
+    }
+    if (params.get('hosted') === 'reload-folder') {
+        if (!activeFolder) return json({ error: 'No local folder is open.' }, 400);
+        folderCurrent = { version: folderCurrent.version + 1, files: await readFolder(activeFolder) };
+        editorVersion = -1;
+        return json({ ok: true });
+    }
     const current = await getCurrent();
+    if (activeFolder?.single && (params.get('hosted') === 'import' || (params.has('plugins') &&
+        !['export', 'create-state'].includes(JSON.parse(input.body ?? '{}').action)))) {
+        return json({ error: 'Open the parent workspace to manage or import plugins.' }, 422);
+    }
     if (params.has('screen')) return render(input, params, current.files);
     if (params.get('hosted') === 'backup') {
         return {
@@ -161,8 +189,13 @@ async function request(input) {
         editorVersion = -1;
         const saved = snapshotPlugins(php);
         checkWorkspaceSize(saved);
-        if (!await writeWorkspace(current.version, saved)) return workspaceConflict();
+        if (!await persist(current, saved)) return workspaceConflict();
         editorVersion = current.version + 1;
+    }
+    if (activeFolder?.single && params.has('workspace') && response.httpStatusCode === 200) {
+        const workspace = JSON.parse(response.text);
+        workspace.canManage = false; // Single recipe: save files and add states, not sibling plugins.
+        return json(workspace);
     }
     return phpResult(response);
 }
@@ -173,7 +206,7 @@ self.addEventListener('message', ({ data }) => {
             self.postMessage({ id: data.id, ...await request(data) });
         } catch (error) {
             console.error(error);
-            self.postMessage({ id: data.id, ...json({ error: error.message || 'Browser PHP could not complete this request.' }, 500) });
+            self.postMessage({ id: data.id, ...json({ error: error.message || 'Browser PHP could not complete this request.' }, error.status ?? 500) });
         }
     });
 });

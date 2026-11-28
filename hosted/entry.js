@@ -1,10 +1,56 @@
-import { readDrafts, writeDrafts } from './store.js';
+import { readDrafts, writeDrafts, readFolders, writeFolders } from './store.js';
+import { describeFolder } from './folders.js';
+
+const folderKey = 'larapaper-folder:' + new URL('./', import.meta.url).pathname;
+const canOpenFolder = typeof window.showDirectoryPicker === 'function';
+let activeFolder = null;
+let folderError = '';
+let workerFailed = false;
+
+async function openFolder(recent, create = false) {
+    if (!canOpenFolder) throw new Error('This browser does not support local folder access. Use Import ZIP instead.');
+    // Permission requests and the picker must run directly from a click.
+    const handle = recent ? recent.handle : await window.showDirectoryPicker({ mode: 'readwrite' });
+    if (recent && await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Folder access was not granted.');
+    const folders = await readFolders();
+    let match = recent;
+    if (!match) {
+        for (const item of folders) if (await handle.isSameEntry(item.handle)) { match = item; break; }
+    }
+    const id = match?.id ?? crypto.randomUUID();
+    const description = await describeFolder(handle, id, create);
+    const record = { id, handle, name: description.name };
+    await writeFolders([record, ...folders.filter(item => item.id !== id)].slice(0, 12));
+    sessionStorage.setItem(folderKey, id);
+    location.reload();
+}
+
+function closeFolder() {
+    sessionStorage.removeItem(folderKey);
+    location.reload();
+}
+
+async function restoreFolder() {
+    const id = sessionStorage.getItem(folderKey);
+    if (!id) return;
+    try {
+        const record = (await readFolders()).find(item => item.id === id);
+        if (!record || await record.handle.queryPermission({ mode: 'readwrite' }) !== 'granted') {
+            throw new Error('Folder permission expired. Reopen it from Recent folders; the browser workspace is open instead.');
+        }
+        activeFolder = await describeFolder(record.handle, id);
+    } catch (error) {
+        folderError = error.message;
+        sessionStorage.removeItem(folderKey);
+    }
+}
 
 let worker;
 let nextId = 0;
 const pending = new Map();
 
 function stopWorker(error) {
+    if (activeFolder) workerFailed = true;
     worker?.terminate();
     worker = undefined;
     for (const task of pending.values()) task.finish(() => task.reject(error));
@@ -21,6 +67,7 @@ function openWorker() {
 }
 
 function request(url, options = {}) {
+    if (workerFailed) return Promise.reject(new Error('The folder renderer stopped. Reload the app before saving again.'));
     const { signal } = options;
     if (signal?.aborted) return Promise.reject(signal.reason);
     worker ??= openWorker();
@@ -40,13 +87,19 @@ function request(url, options = {}) {
         });
         signal?.addEventListener('abort', onAbort, { once: true });
         worker.postMessage({
-            id, query: url.search, method: options.method ?? 'GET',
+            id, folder: activeFolder, query: url.search, method: options.method ?? 'GET',
             headers: Object.fromEntries(new Headers(options.headers)), body: options.body,
         });
     });
 }
 
-globalThis.larapaperHosted = { request, readDrafts, writeDrafts };
+await restoreFolder();
+const draftScope = activeFolder ? 'drafts:' + activeFolder.id : 'drafts';
+globalThis.larapaperHosted = {
+    request, readDrafts: () => readDrafts(draftScope), writeDrafts: changes => writeDrafts(changes, draftScope),
+    canOpenFolder, activeFolder: activeFolder && { name: activeFolder.name, single: Boolean(activeFolder.single) },
+    folderError, openFolder, closeFolder, readFolders,
+};
 
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register(new URL('./sw.js', import.meta.url)).catch(console.error);
