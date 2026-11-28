@@ -37,7 +37,7 @@ If the preview reports that Node.js could not start, rebuild and replace the run
 docker compose up -d --build --force-recreate preview
 ```
 
-If `npm ci` fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, the editor build is missing a trusted CA for the npm registry connection. On a network that inspects HTTPS, use the verified CA certificate for that network in PEM format. In PowerShell, set its path and include the Compose override for the build.
+The editor build installs Debian's system CA certificates. If `npm ci` still reports `UNABLE_TO_VERIFY_LEAF_SIGNATURE` on a network that inspects HTTPS, use the verified CA certificate for that network in PEM format. In PowerShell, set its path and include the Compose override for the build.
 
 ```powershell
 $env:LARAPAPER_REGISTRY_CA = 'C:\path\to\trusted-ca.pem'
