@@ -2,7 +2,11 @@ FROM node:24-bookworm-slim AS editor-build
 
 WORKDIR /opt/preview-editor/editor
 COPY editor/package.json editor/package-lock.json ./
-RUN npm ci --no-audit --no-fund --fetch-timeout=30000 --loglevel=http
+RUN --mount=type=secret,id=npm_registry_ca \
+    if [ -s /run/secrets/npm_registry_ca ]; then \
+        export NODE_EXTRA_CA_CERTS=/run/secrets/npm_registry_ca; \
+    fi; \
+    NODE_USE_SYSTEM_CA=1 npm ci --no-audit --no-fund --fetch-timeout=30000 --loglevel=http
 COPY editor/index.js editor/editor.css ./
 COPY preview/index.php /opt/preview-editor/preview/index.php
 RUN npm run build

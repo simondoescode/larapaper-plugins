@@ -1,0 +1,9 @@
+services:
+  preview:
+    build:
+      secrets:
+        - npm_registry_ca
+
+secrets:
+  npm_registry_ca:
+    file: ${LARAPAPER_REGISTRY_CA:?Set LARAPAPER_REGISTRY_CA to your trusted CA PEM file}

@@ -31,6 +31,15 @@ If the preview reports that Node.js could not start, rebuild and replace the run
 docker compose up -d --build --force-recreate preview
 ```
 
+If `npm ci` fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, the editor build is missing a trusted CA for the npm registry connection. On a network that inspects HTTPS, use the verified CA certificate for that network in PEM format. In PowerShell, set its path and include the Compose override for the build.
+
+```powershell
+$env:LARAPAPER_REGISTRY_CA = 'C:\path\to\trusted-ca.pem'
+docker compose -f compose.yaml -f compose.registry-ca.yaml up -d --build preview
+```
+
+Compose makes the CA available during the editor dependency install. npm verifies HTTPS using its standard trust store plus the supplied CA. The build leaves the certificate out of the preview image.
+
 Docker includes the renderer and builds the editor. For the HTML preview outside Docker, use PHP 8.4+, mbstring, Composer, and Node.js 20+:
 
 ```sh
