@@ -5,6 +5,7 @@ import {
     ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { route } from './workspace';
+import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 
@@ -47,7 +48,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                     headers: { ...headers, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ blade: draftBlade, data: draftData }),
                 });
-                const response = await fetch(url, options);
+                const response = await previewRequest(url, options);
                 const type = response.headers.get('Content-Type') ?? '';
                 if (!response.ok) {
                     const detail = screenError(response, type.includes('application/json') ? await response.json() : null);
@@ -67,8 +68,10 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                 if (request.signal.aborted) return;
                 setOutput(raster ? { image: body } : { html: body });
                 onReport(key, { sample, greys });
-            } catch {
-                if (!request.signal.aborted) onReport(key, { sample, greys, error: { message: 'Could not reach the preview server.' } });
+            } catch (error) {
+                if (!request.signal.aborted) onReport(key, {
+                    sample, greys, error: { message: isHosted ? error.message : 'Could not reach the preview server.' },
+                });
             }
         }
 
@@ -99,6 +102,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                 <div className="device-slots" data-size={key}>
                     <div className="screen" ref={screen}>
                         {output?.html !== undefined && <iframe title={title} srcDoc={output.html} width={width} height={height}
+                            sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
                             style={{ transform: 'scale(' + scale + ')' }} />}
                         {output?.image && image && <img className="eink-image" src={image} alt={title} />}
@@ -132,8 +136,8 @@ export function PreviewPane({
             </ToggleButtonGroup>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
-            <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0, whiteSpace: 'nowrap' }}
-                control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />
+            {!isHosted && <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0, whiteSpace: 'nowrap' }}
+                control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />}
         </Stack>
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(layout => {

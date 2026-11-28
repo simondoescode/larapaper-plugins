@@ -5,3 +5,5 @@
 /editor/node_modules/
 /editor/dist/
 /plugins/.larapaper-*/
+/hosted/node_modules/
+/hosted/dist/
