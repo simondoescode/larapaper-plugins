@@ -18,7 +18,7 @@ The gutter marks edited lines and errors. **Show changes** compares the draft wi
 
 Use **Save to repo** in an edited tab to write that file to the local checkout. It works with existing Blade, sample JSON, JavaScript transform, and YAML settings files when you open the preview on localhost. Docker Compose gives the editor write access to `plugins/`. Review the saved edits with `git diff`, then commit and push them when ready. If the file has changed on disk since you started editing, use **Copy** to keep your draft, then select **Discard draft and reload** to open the current file.
 
-Use **Plugins** in the toolbar to open or collapse the sidebar. Select a plugin to open it, or use its **⋯** menu to rename or delete it. The sidebar marks the current plugin and any plugins with unsaved drafts. **New plugin** creates a Blade template, sample JSON, a JavaScript transform and YAML settings. Renames and deletions change the checkout under `plugins/`, so you can review them with Git.
+Use **Open plugins** on the left rail or next to **Display** on narrow screens to open the sidebar. Select a plugin to open it, or use its **⋯** menu to rename or delete it. The sidebar marks the current plugin and any plugins with unsaved drafts. The theme control is at the bottom. **New plugin** creates a Blade template, sample JSON, a JavaScript transform and YAML settings. Renames and deletions change the checkout under `plugins/`, so you can review them with Git.
 
 Use **State** in the Display toolbar to select a sample for the current plugin. **Add state** creates a fixture under the plugin’s `fixtures/` folder. Copy a saved state or start with blank JSON, then edit the new fixture in **Sample JSON**.
 

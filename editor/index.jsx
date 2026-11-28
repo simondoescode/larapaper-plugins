@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import MenuIcon from '@mui/icons-material/Menu';
 import {
-    Alert, AppBar, Box, Button, CircularProgress, CssBaseline, IconButton, LinearProgress, Stack, Toolbar, Tooltip,
-    Typography, useMediaQuery,
+    Alert, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Typography, useMediaQuery,
 } from '@mui/material';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
-import { PluginDialog, PluginSidebar } from './plugins';
+import { PluginDialog, PluginSidebar, SidebarToggle } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
-import { Divider, Picker } from './ui';
+import { Divider } from './ui';
 import { route, useWorkspace } from './workspace';
 import '@fontsource/roboto/latin-300.css';
 import '@fontsource/roboto/latin-400.css';
@@ -56,7 +52,7 @@ function App() {
     const [reports, setReports] = useState({});
     const [share, setShare] = useState(40);
     const docked = useMediaQuery('(min-width:1100px)');
-    const [dockOpen, setDockOpen] = useState(() => storage(sidebarKey) === 'true');
+    const [dockOpen, setDockOpen] = useState(() => storage(sidebarKey) !== 'false');
     const [mobileOpen, setMobileOpen] = useState(false);
     const sidebarOpen = docked ? dockOpen : mobileOpen;
     const [operation, setOperation] = useState(null);
@@ -112,39 +108,20 @@ function App() {
     const sourceReport = applicableReports.find(report => report.error?.line)
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
+    const mobileMenu = !docked && <SidebarToggle open={mobileOpen} onClick={toggleSidebar} />;
 
     return <Box className="app-shell">
-        <AppBar position="static" color="default">
-            <Toolbar sx={{ flexWrap: 'wrap', gap: 1.5, px: { xs: 1, sm: 2 }, py: 1 }}>
-                {workspace && (catalog.length || workspace.canManage) ? <Tooltip title="Plugins">
-                    <IconButton color="inherit" aria-label="Plugins" aria-expanded={sidebarOpen}
-                        aria-controls={sidebarOpen ? 'plugin-sidebar' : undefined} onClick={toggleSidebar}>
-                        <MenuIcon />
-                    </IconButton>
-                </Tooltip> : null}
-                <Typography component="h1" variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>LaraPaper preview</Typography>
-                {active && <Box sx={{ order: { xs: 1, sm: 0 }, flexBasis: { xs: '100%', sm: 'auto' } }}>
-                    <Picker label="Plugin" id="plugin" value={active.key} onChange={key => openPlugin(catalog.find(plugin => plugin.key === key))}
-                        options={catalog.map(plugin => ({ value: plugin.key, label: plugin.label }))}
-                        sx={{ width: { xs: '100%', sm: 180 } }} />
-                </Box>}
-                <Tooltip title={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
-                    <IconButton color="inherit" aria-label="Dark mode" aria-pressed={dark}
-                        onClick={() => setMode(dark ? 'light' : 'dark')}>
-                        {dark ? <LightModeIcon /> : <DarkModeIcon />}
-                    </IconButton>
-                </Tooltip>
-            </Toolbar>
-            {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
-        </AppBar>
-        {model.error && <Alert severity="error" action={<Button color="inherit" onClick={model.retry}>Retry</Button>}>
-            {model.error}
-        </Alert>}
-        {model.notice && <Alert severity="warning">{model.notice}</Alert>}
+        <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
+            dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
+            active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
+            onOpen={openPlugin} onManage={manage} />
         <Box component="main" className="workspace-body">
-            {workspace && <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)}
-                catalog={catalog} active={view?.plugin} canManage={workspace.canManage} drafts={model.drafts}
-                onOpen={openPlugin} onManage={manage} />}
+            {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: '0 0 auto' }} />}
+            {!view && mobileMenu && <Box sx={{ px: 1, pt: 1 }}>{mobileMenu}</Box>}
+            {model.error && <Alert severity="error" action={<Button color="inherit" onClick={model.retry}>Retry</Button>}>
+                {model.error}
+            </Alert>}
+            {model.notice && <Alert severity="warning">{model.notice}</Alert>}
             {!workspace && loading && <Box className="empty-content"><CircularProgress size={26} aria-label="Loading preview" /></Box>}
             {workspace && !view && <Stack className="empty-content" spacing={1.5} sx={{ alignItems: 'center' }}>
                 <Typography component="h2" variant="h6">No plugins yet</Typography>
@@ -157,7 +134,7 @@ function App() {
                     report={sourceReport} jump={jump} setJump={setJump} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare} greys={greys}
-                    setGreys={setGreys} chooseSize={chooseSize} states={active.states}
+                    setGreys={setGreys} chooseSize={chooseSize} states={active.states} pluginName={active.label} menu={mobileMenu}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
                     model={model} reports={reports} onReport={onReport} />
             </Box>}

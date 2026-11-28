@@ -1,13 +1,29 @@
 import { useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import CloseIcon from '@mui/icons-material/Close';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
+import MenuIcon from '@mui/icons-material/Menu';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
     Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
     FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem,
-    Radio, RadioGroup, Stack, TextField, Toolbar, Typography,
+    Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
 
 const drawerWidth = 272;
+const railWidth = 56;
+
+export function SidebarToggle({ open, docked, onClick }) {
+    const label = !open ? 'Open plugins' : docked ? 'Collapse plugins' : 'Close plugins';
+    return <Tooltip title={label}>
+        <IconButton aria-label={label} aria-expanded={open}
+            aria-controls={open || docked ? 'plugin-sidebar' : undefined} onClick={onClick}>
+            {!open ? <MenuIcon /> : docked ? <ChevronLeftIcon /> : <CloseIcon />}
+        </IconButton>
+    </Tooltip>;
+}
 
 function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
     const [menu, setMenu] = useState(null);
@@ -20,11 +36,10 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
     }
 
     return <>
-        <Toolbar sx={{ justifyContent: 'space-between', gap: 1 }}>
-            <Typography variant="h6" component="h2">Plugins</Typography>
+        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
+            <Typography variant="subtitle2" component="h2">Plugins</Typography>
             {canManage && <Button size="small" startIcon={<AddIcon />} onClick={() => onManage('create')}>New plugin</Button>}
-        </Toolbar>
-        <Divider />
+        </Stack>
         <List aria-label="Plugins">
             {catalog.map(plugin => {
                 const unsaved = ids.some(id => id.startsWith(plugin.key + '/'));
@@ -48,14 +63,36 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
     </>;
 }
 
-export function PluginSidebar({ open, docked, onClose, ...props }) {
-    return <Drawer variant={docked ? 'persistent' : 'temporary'} open={open} onClose={onClose}
-        sx={docked ? { width: open ? drawerWidth : 0, flexShrink: 0, overflow: 'hidden' } : undefined}
+export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, ...props }) {
+    const width = docked && !open ? railWidth : drawerWidth;
+    return <Drawer variant={docked ? 'permanent' : 'temporary'} open={open} onClose={onClose}
+        sx={docked ? { width, flexShrink: 0 } : undefined}
         slotProps={{ paper: {
             id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Plugins',
-            sx: { width: drawerWidth, ...(docked && { position: 'relative' }) },
+            sx: { width, height: '100%', overflow: 'hidden', ...(docked && { position: 'relative' }) },
         } }}>
-        <PluginList {...props} />
+        <Stack direction="row" sx={{
+            minHeight: 56, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
+            px: open ? 1.5 : 0, gap: 1,
+        }}>
+            {open && <Typography variant="subtitle1" component="h1" noWrap>LaraPaper preview</Typography>}
+            <SidebarToggle open={open} docked={docked} onClick={onToggle} />
+        </Stack>
+        <Divider />
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            {open && <PluginList {...props} />}
+        </Box>
+        <Divider />
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 1 }}>
+            {open ? <FormControlLabel label="Dark mode" labelPlacement="start"
+                sx={{ m: 0, px: 1, width: '100%', justifyContent: 'space-between' }}
+                control={<Switch checked={dark} onChange={onToggleTheme} />} />
+                : <Tooltip title={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
+                    <IconButton aria-label="Dark mode" aria-pressed={dark} onClick={onToggleTheme}>
+                        {dark ? <LightModeIcon /> : <DarkModeIcon />}
+                    </IconButton>
+                </Tooltip>}
+        </Box>
     </Drawer>;
 }
 
