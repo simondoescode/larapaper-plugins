@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { downloadZip, hosted, isHosted, previewRequest } from './transport';
 
 export function route(parameters) {
     const url = new URL(window.location.pathname, window.location.origin);
@@ -7,7 +8,7 @@ export function route(parameters) {
 }
 
 async function requestJson(url, options) {
-    const response = await fetch(url, options);
+    const response = await previewRequest(url, options);
     const result = await response.json().catch(() => null);
     if (!response.ok || !result) {
         throw Object.assign(new Error(result?.error ?? 'The preview server could not complete the request.'), {
@@ -62,6 +63,7 @@ function changePluginKeys(entries, type, key, sample) {
 function reducer(state, action) {
     const { drafts, saves } = state;
     if (action.type === 'loaded') return { ...state, workspace: action.workspace };
+    if (action.type === 'draftsLoaded') return { ...state, drafts: action.drafts };
     if (action.type === 'plugin') {
         return {
             ...state,
@@ -92,7 +94,7 @@ function reducer(state, action) {
         if (latest === text) delete nextDrafts[id];
         else nextDrafts[id] = { original: text, text: latest, revision };
         nextSaves[id] = {
-            message: latest === text ? 'Saved to repo' : 'Saved to repo. You have newer edits.',
+            message: (isHosted ? 'Saved in this browser' : 'Saved to repo') + (latest === text ? '' : '. You have newer edits.'),
         };
         return {
             workspace: replaceSavedFile(state.workspace, id, text, revision),
@@ -108,11 +110,13 @@ export function useWorkspace(initialSample, initialSize) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [draftError, setDraftError] = useState('');
     const loadRequest = useRef(null);
     const requestedView = useRef([initialSample, initialSize]);
     const saveCount = useRef(0);
     const pendingSaves = useRef(new Set());
     const pendingPlugin = useRef(false);
+    const persistedDrafts = useRef(null);
 
     async function load(sample = initialSample, size = initialSize) {
         requestedView.current = [sample, size];
@@ -142,9 +146,36 @@ export function useWorkspace(initialSample, initialSize) {
     }
 
     useEffect(() => {
-        load();
-        return () => loadRequest.current?.abort();
+        let cancelled = false;
+        async function initialize() {
+            if (hosted) {
+                try {
+                    const drafts = await hosted.readDrafts();
+                    if (cancelled) return;
+                    persistedDrafts.current = drafts;
+                    dispatch({ type: 'draftsLoaded', drafts });
+                } catch {
+                    setDraftError('Could not load browser drafts.');
+                }
+            }
+            if (!cancelled) load();
+        }
+        initialize();
+        return () => {
+            cancelled = true;
+            loadRequest.current?.abort();
+        };
     }, []);
+
+    useEffect(() => {
+        const previous = persistedDrafts.current;
+        const next = state.drafts;
+        if (!hosted || !previous || previous === next) return;
+        const ids = new Set([...Object.keys(previous), ...Object.keys(next)]);
+        const changes = Array.from(ids).filter(id => previous[id] !== next[id]).map(id => [id, next[id]]);
+        persistedDrafts.current = next;
+        if (changes.length) hosted.writeDrafts(changes).catch(() => setDraftError('Could not save browser drafts.'));
+    }, [state.drafts]);
 
     async function save(file) {
         const { view } = state.workspace;
@@ -174,7 +205,7 @@ export function useWorkspace(initialSample, initialSize) {
     async function exportPlugin(key) {
         if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
         const view = state.workspace.view;
-        const response = await fetch(route({ plugins: '1' }), {
+        const response = await previewRequest(route({ plugins: '1' }), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -182,16 +213,23 @@ export function useWorkspace(initialSample, initialSize) {
                 state: view?.plugin === key ? view.sample.split('/')[1] : undefined,
             }),
         });
-        if (!response.ok || response.headers.get('Content-Type') !== 'application/zip') {
-            const result = await response.json().catch(() => null);
-            throw new Error(result?.error ?? 'The preview server could not export this plugin.');
-        }
-        const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? 'plugin.zip';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        await downloadZip(response);
+    }
+
+    async function importZip(file) {
+        if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
+        if (file.size > 32 * 1024 * 1024) throw new Error('Choose a ZIP file under 32 MB.');
+        const result = await requestJson(route({ hosted: 'import' }), {
+            method: 'POST',
+            headers: { 'X-Filename': encodeURIComponent(file.name) },
+            body: new Uint8Array(await file.arrayBuffer()),
+        });
+        await load(result.sample, state.workspace?.view?.size ?? 'full');
+    }
+
+    async function backupWorkspace() {
+        if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
+        await downloadZip(await previewRequest(route({ hosted: 'backup' })));
     }
 
     async function manage(operation, key, slug, fromState) {
@@ -217,7 +255,7 @@ export function useWorkspace(initialSample, initialSize) {
     }
 
     return {
-        ...state, loading, error, notice, load, save, manage, exportPlugin, discardConflict,
+        ...state, loading, error, notice, draftError, load, save, manage, exportPlugin, importZip, backupWorkspace, discardConflict,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),
     };

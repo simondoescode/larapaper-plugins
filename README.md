@@ -2,6 +2,25 @@
 
 Blade templates for a rolling family calendar, Google Photos, and Home Assistant, with a browser preview for the TRMNL OG display and its mashup slots.
 
+## Hosted editor
+
+GitHub Pages can serve the editor as an installable web app. Select **GitHub Actions** under the repository’s **Settings → Pages**, then run the **LaraPaper preview on Pages** workflow on `main`. The hosted editor runs PHP 8.4 and Laravel Blade in a browser worker, using the same sample data and display layouts as the Docker preview.
+
+The first visit downloads the PHP runtime and starter plugins. After the offline cache is ready, the app and bundled sample images work without an internet connection. A recipe that references an external image still needs a connection to fetch it.
+
+**Save in browser**, drafts, duplicates and states stay in this browser profile. From **Workspace**, use **Import ZIP** to add a LaraPaper Blade recipe or load the plugins from a workspace backup. If a name already exists, the imported plugin gets a numbered suffix. **Back up workspace** includes saved files and all sample states. The plugin menu’s **Export ZIP** produces a LaraPaper recipe. Save drafts you want to include, and keep a workspace backup when switching browsers or clearing site data. The Docker preview supports **Save to repo** and four-shade PNG capture.
+
+To build and try the hosted app locally:
+
+```sh
+composer install
+npm ci --prefix editor
+npm run build --prefix editor
+npm ci --prefix hosted
+npm run build --prefix hosted
+python -m http.server 8080 --directory hosted/dist
+```
+
 ## Start the preview
 
 With Docker Desktop or Docker Compose running, open a terminal in this repo and run:

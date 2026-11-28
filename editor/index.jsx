@@ -4,11 +4,12 @@ import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
-import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle } from './plugins';
+import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
 import { Divider } from './ui';
 import { route, useWorkspace } from './workspace';
+import { isHosted } from './transport';
 import '@fontsource/roboto/latin-300.css';
 import '@fontsource/roboto/latin-400.css';
 import '@fontsource/roboto/latin-500.css';
@@ -67,7 +68,7 @@ function App() {
     const { mode, systemMode, setMode } = useColorScheme();
     const dark = (mode === 'system' ? systemMode : mode) === 'dark';
     const [compare, setCompare] = useState(query.get('compare') === '1');
-    const [greys, setGreys] = useState(query.get('greys') === '1');
+    const [greys, setGreys] = useState(!isHosted && query.get('greys') === '1');
     const [tab, setTab] = useState('blade');
     const [jump, setJump] = useState(null);
     const [reports, setReports] = useState({});
@@ -143,6 +144,7 @@ function App() {
                     <Typography variant="h6" component="h1" fontWeight={600} noWrap>
                         {active?.label ?? 'Plugins'}
                     </Typography>
+                    {isHosted && <WorkspaceMenu model={model} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
             </AppBar>
@@ -150,6 +152,7 @@ function App() {
                 {model.error}
             </Alert>}
             {model.notice && <Alert severity="warning">{model.notice}</Alert>}
+            {model.draftError && <Alert severity="warning">{model.draftError}</Alert>}
             {!workspace && loading && <Box className="empty-content"><CircularProgress size={26} aria-label="Loading preview" /></Box>}
             {workspace && !view && <Stack className="empty-content" spacing={1.5} sx={{ alignItems: 'center' }}>
                 <Typography component="h2" variant="h6">No plugins yet</Typography>

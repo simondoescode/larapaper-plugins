@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import CloseIcon from '@mui/icons-material/Close';
@@ -12,6 +12,7 @@ import {
     Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { hslToRgb, rgbToHex } from '@mui/material/styles';
+import { isHosted } from './transport';
 
 const drawerWidth = 272;
 const railWidth = 56;
@@ -39,6 +40,63 @@ export function SidebarToggle({ open, docked, onClick }) {
             {!open ? <MenuIcon /> : docked ? <ChevronLeftIcon /> : <CloseIcon />}
         </IconButton>
     </Tooltip>;
+}
+
+export function WorkspaceMenu({ model }) {
+    const input = useRef(null);
+    const [anchor, setAnchor] = useState(null);
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState('');
+
+    async function run(action) {
+        setAnchor(null);
+        setPending(true);
+        setError('');
+        try {
+            await action();
+        } catch (failure) {
+            setError(failure.message);
+        } finally {
+            setPending(false);
+        }
+    }
+
+    const [choosingFile, setChoosingFile] = useState(false);
+    return <Box sx={{ ml: 'auto', flexShrink: 0 }}>
+        <Button size="small" endIcon={<MoreVertIcon />} disabled={pending}
+            aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={event => setAnchor(event.currentTarget)}>
+            {pending ? 'Working…' : 'Workspace'}
+        </Button>
+        <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+            <MenuItem onClick={() => { setAnchor(null); setChoosingFile(true); }}>Import ZIP</MenuItem>
+            <MenuItem onClick={() => run(model.backupWorkspace)}>Back up workspace</MenuItem>
+        </Menu>
+        <Dialog open={choosingFile} onClose={() => setChoosingFile(false)}
+            aria-labelledby="import-zip-title" aria-describedby="import-zip-description" fullWidth maxWidth="xs">
+            <DialogTitle id="import-zip-title">Import ZIP</DialogTitle>
+            <DialogContent>
+                <DialogContentText id="import-zip-description">
+                    Add a LaraPaper Blade recipe or workspace backup. Import Blade templates you trust.
+                </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={() => setChoosingFile(false)}>Cancel</Button>
+                <Button variant="contained" onClick={() => input.current.click()}>Choose ZIP</Button>
+            </DialogActions>
+        </Dialog>
+        <input ref={input} type="file" accept=".zip,application/zip" aria-label="ZIP archive" hidden onChange={event => {
+            const [file] = event.target.files;
+            event.target.value = '';
+            if (!file) return;
+            setChoosingFile(false);
+            run(() => model.importZip(file));
+        }} />
+        <Dialog open={Boolean(error)} onClose={() => setError('')} aria-labelledby="workspace-error-title" fullWidth maxWidth="xs">
+            <DialogTitle id="workspace-error-title">Workspace</DialogTitle>
+            <DialogContent><Alert severity="error">{error}</Alert></DialogContent>
+            <DialogActions><Button onClick={() => setError('')}>Close</Button></DialogActions>
+        </Dialog>
+    </Box>;
 }
 
 function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage }) {
@@ -149,7 +207,9 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
         rename: ['Rename ' + label, 'Rename plugin', 'Renaming moves the plugin’s folder and keeps its files and drafts.'],
         duplicate: ['Duplicate ' + label, 'Duplicate plugin', 'Make a copy of the saved plugin folder, including all sample states.'],
         export: ['Export ' + label, 'Download ZIP', 'Download the saved templates, settings and transform as a LaraPaper recipe ZIP.'],
-        delete: ['Delete ' + label + '?', 'Delete plugin', 'This removes plugins/' + plugin?.key + '/ and all its files from the local checkout.'],
+        delete: ['Delete ' + label + '?', 'Delete plugin', isHosted
+            ? 'This removes the plugin and all its saved files from this browser.'
+            : 'This removes plugins/' + plugin?.key + '/ and all its files from the local checkout.'],
         'create-state': ['Add state', 'Create state', 'Create a sample JSON fixture for ' + label + '.'],
     }[mode];
     const needsName = !deleting && !exporting;
