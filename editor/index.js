@@ -3,7 +3,7 @@ import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonLanguage, jsonParseLinter } from '@codemirror/lang-json';
 import { php } from '@codemirror/lang-php';
 import { yaml } from '@codemirror/lang-yaml';
-import { defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
+import { defaultHighlightStyle, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { lintGutter, linter, setDiagnostics } from '@codemirror/lint';
 import { Chunk, unifiedMergeView } from '@codemirror/merge';
 import { searchKeymap } from '@codemirror/search';
@@ -12,6 +12,35 @@ import {
     Decoration, EditorView, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter, keymap,
     lineNumbers, MatchDecorator, ViewPlugin,
 } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+
+const darkTheme = EditorView.theme({
+    '&': { color: '#e6eee8', backgroundColor: '#19211e' },
+    '&.cm-focused': { outline: '1px solid #6d897a' },
+    '.cm-content': { caretColor: '#e6eee8' },
+    '.cm-cursor': { borderLeftColor: '#e6eee8' },
+    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#28342e' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+        backgroundColor: '#395e4b',
+    },
+    '.cm-panels, .cm-tooltip': { backgroundColor: '#26312c', borderColor: '#435047' },
+    '.cm-searchMatch': { backgroundColor: '#4d482d' },
+    '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: '#635521' },
+}, { dark: true });
+
+const darkHighlightStyle = HighlightStyle.define([
+    { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: '#d1b7ef' },
+    { tag: [tags.string, tags.regexp], color: '#b5d69b' },
+    { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.escape], color: '#edbc87' },
+    { tag: [tags.propertyName, tags.attributeName, tags.function(tags.variableName)], color: '#a4d5e7' },
+    { tag: [tags.tagName, tags.typeName, tags.className], color: '#9bd2bd' },
+    { tag: [tags.comment, tags.meta], color: '#a5b7ac', fontStyle: 'italic' },
+    { tag: tags.invalid, color: '#ffa9a2' },
+]);
+
+function themeExtension(dark) {
+    return dark ? [darkTheme, syntaxHighlighting(darkHighlightStyle)] : syntaxHighlighting(defaultHighlightStyle);
+}
 
 const bladeDirectives = new MatchDecorator({
     regexp: /(?<![\w@])@(?:end)?(?:unless|isset|foreach|forelse|for|while|if|elseif|else|empty|switch|case|default|break|continue|php|include|extends|section|yield|push|stack|class|style|json|verbatim)\b|\{\{|\}\}|\{!!|!!\}/g,
@@ -122,7 +151,9 @@ window.createPreviewEditor = (setup, divider) => {
     const views = new Map();
     const comparing = new Set();
     const diffMode = new Compartment();
+    const themeMode = new Compartment();
     let activeTab = 'blade';
+    let darkMode = document.documentElement.dataset.theme === 'dark';
 
     function diffExtension(textarea) {
         const original = Text.of(textarea.defaultValue.split('\n'));
@@ -159,7 +190,7 @@ window.createPreviewEditor = (setup, divider) => {
             highlightActiveLineGutter(),
             history(),
             indentOnInput(),
-            syntaxHighlighting(defaultHighlightStyle),
+            themeMode.of(themeExtension(darkMode)),
             keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap]),
             EditorView.contentAttributes.of({
                 'aria-label': textarea.getAttribute('aria-label'),
@@ -231,6 +262,14 @@ window.createPreviewEditor = (setup, divider) => {
     enableDivider(divider, setup.parentElement);
 
     return {
+        setDarkMode(dark) {
+            if (darkMode === dark) return;
+            darkMode = dark;
+            const extension = themeExtension(dark);
+            for (const view of views.values()) {
+                view.dispatch({ effects: themeMode.reconfigure(extension) });
+            }
+        },
         activate() {
             setup.classList.add('editor-enhanced');
             setup.querySelector('[role="tablist"]').hidden = false;

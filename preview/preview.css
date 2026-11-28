@@ -1,7 +1,19 @@
 :root {
-    color: #1b211e;
-    background: #edece6;
+    color-scheme: light;
+    --muted: light-dark(#535b55, #b8c4bd);
+    --accent: light-dark(#233d32, #a9d7bc);
+    --icon: light-dark(#435c51, #9bbdab);
+    --button: light-dark(#233d32, #365b4c);
+    --toolbar: light-dark(#dce7dd, #26312c);
+    --surface: light-dark(#fff, #19211e);
+    --divider: light-dark(#c6c9bf, #435047);
+    color: light-dark(#1b211e, #e6eee8);
+    background: light-dark(#edece6, #151b18);
     font: 16px/1.5 system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
 }
 
 html,
@@ -23,8 +35,8 @@ main {
     flex-wrap: wrap;
     gap: 8px 16px;
     padding: 4px 12px;
-    border-bottom: 1px solid #bac9bb;
-    background: #dce7dd;
+    border-bottom: 1px solid light-dark(#bac9bb, #435047);
+    background: var(--toolbar);
 }
 
 .preview-toolbar h1 {
@@ -35,7 +47,7 @@ main {
 }
 
 #dimensions {
-    color: #535b55;
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
 }
 
@@ -43,18 +55,19 @@ select,
 button {
     max-width: 100%;
     padding: 5px 9px;
-    border: 1px solid #606762;
+    border: 1px solid light-dark(#606762, #697b70);
     border-radius: 4px;
     font: inherit;
 }
 
 select {
-    background: #fff;
+    color: inherit;
+    background: var(--surface);
 }
 
 button {
     color: #fff;
-    background: #233d32;
+    background: var(--button);
     cursor: pointer;
 }
 
@@ -83,6 +96,19 @@ button {
     padding: 3px 6px;
 }
 
+.preview-toolbar .theme-toggle {
+    padding-inline: 9px;
+    font-size: 14px;
+    white-space: nowrap;
+    background: transparent;
+    color: inherit;
+}
+
+.preview-toolbar .theme-toggle[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--accent);
+}
+
 .field:not([hidden]),
 .field label,
 .compare-control,
@@ -101,7 +127,7 @@ button {
 .control-icon {
     width: 13px;
     height: 13px;
-    color: #435c51;
+    color: var(--icon);
     flex: none;
 }
 
@@ -117,18 +143,22 @@ button {
 .compare-control input,
 .greys input {
     margin: 0;
-    accent-color: #233d32;
+    accent-color: var(--accent);
 }
 
 .grey-swatches {
     width: 22px;
     height: 12px;
-    border: 1px solid #606762;
+    border: 1px solid light-dark(#606762, #697b70);
     border-radius: 2px;
     background: linear-gradient(to right, #000 25%, #555 25% 50%, #aaa 50% 75%, #fff 75%);
 }
 
 @media (max-width: 560px) {
+    .theme-toggle {
+        margin-inline-start: auto;
+    }
+
     #preview-settings,
     .display-controls {
         flex-basis: 100%;
@@ -206,13 +236,13 @@ button {
 }
 
 .preview-tile-heading[aria-current="true"] {
-    color: #233d32;
+    color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
 
 .preview-tile-dimensions {
-    color: #535b55;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
@@ -331,6 +361,7 @@ button {
     position: relative;
     isolation: isolate;
     aspect-ratio: 800 / 480;
+    color-scheme: only light;
     background: #f7f4ec;
 }
 
@@ -417,18 +448,33 @@ button {
     display: none;
 }
 
+.editor-shell {
+    border-color: var(--divider);
+    background: light-dark(#fafaf9, #212a26);
+}
+
+.editor-tabs {
+    border-color: var(--divider);
+    background: light-dark(#f5f5f4, #202824);
+}
+
+.editor-status {
+    border-color: var(--divider);
+    color: var(--muted);
+}
+
 .widget-setup .editor-tabs button {
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: #535b55;
+    color: var(--muted);
     font-size: 14px;
 }
 
 .widget-setup .editor-tabs button[aria-selected="true"] {
-    box-shadow: inset 0 -2px #233d32;
-    background: #fff;
-    color: #233d32;
+    box-shadow: inset 0 -2px var(--accent);
+    background: var(--surface);
+    color: var(--accent);
 }
 
 .editor-fallback-heading {
@@ -446,6 +492,7 @@ button {
 
 .editor-panel p {
     margin: 0 0 8px;
+    color: var(--muted);
 }
 
 .source-file {
@@ -457,12 +504,12 @@ button {
 }
 
 .source-file [data-diff] {
-    color: #233d32;
+    color: var(--accent);
     background: transparent;
 }
 
 .source-file [data-diff][aria-pressed="true"] {
-    background: #dce7dd;
+    background: var(--toolbar);
 }
 
 .widget-setup pre {
@@ -470,13 +517,13 @@ button {
     margin: 6px 0 0;
     padding: 10px;
     overflow: auto;
-    background: #eeeee7;
+    background: light-dark(#eeeee7, #1b231f);
 }
 
 .code-editor {
     overflow: hidden;
-    border: 1px solid #deded5;
-    background: #fff;
+    border: 1px solid light-dark(#deded5, #435047);
+    background: var(--surface);
     font: 13px/1.6 ui-monospace, monospace;
 }
 
@@ -489,13 +536,14 @@ button {
 }
 
 .code-editor .cm-editor .blade-directive {
-    color: #875014;
+    color: light-dark(#875014, #edbc87);
     font-weight: 600;
 }
 
 .code-editor .cm-gutters {
-    border-color: #deded5;
-    background: #f5f5f0;
+    border-color: light-dark(#deded5, #435047);
+    background: light-dark(#f5f5f0, #202924);
+    color: var(--muted);
 }
 
 .code-editor .cm-draft-gutter .cm-gutterElement {
@@ -503,11 +551,11 @@ button {
 }
 
 .code-editor .draft-line-changed {
-    background: #44806a;
+    background: light-dark(#44806a, #76ba9b);
 }
 
 .code-editor .cm-panel button {
-    background: #233d32;
+    background: var(--button);
     color: #fff;
 }
 
@@ -518,9 +566,9 @@ button {
     min-height: 80px;
     margin-top: 6px;
     padding: 10px;
-    border: 1px solid #b0b5ab;
+    border: 1px solid light-dark(#b0b5ab, #56675d);
     border-radius: 4px;
-    background: #fff;
+    background: var(--surface);
     color: inherit;
     font: 13px/1.5 ui-monospace, monospace;
     resize: vertical;
@@ -531,7 +579,7 @@ button {
 }
 
 #draft-status.draft-error {
-    color: #a12e24;
+    color: light-dark(#a12e24, #ffa9a2);
 }
 
 #draft-status button {
@@ -566,12 +614,12 @@ button {
 
     .workspace-divider::before {
         width: 1px;
-        background: #c6c9bf;
+        background: var(--divider);
         content: '';
     }
 
     .workspace-divider:is(:hover, :focus-visible)::before {
         width: 2px;
-        background: #435c51;
+        background: var(--icon);
     }
 }

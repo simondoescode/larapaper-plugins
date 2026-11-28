@@ -168,6 +168,7 @@ if (($_GET['screen'] ?? '') === '1') {
             margin: 0;
             overflow: hidden;
             color: #000;
+            color-scheme: only light;
             background: #fff;
         }
     </style>
@@ -254,6 +255,16 @@ $sourceIndex = 0;
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>LaraPaper preview</title>
+    <script>
+        const themeStorageKey = 'larapaper-theme';
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+        let savedTheme;
+        try {
+            savedTheme = localStorage.getItem(themeStorageKey);
+        } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].includes(savedTheme)
+            ? savedTheme : (systemTheme.matches ? 'dark' : 'light');
+    </script>
     <link rel="stylesheet" href="/preview.css">
     <?php if ($hasEditorAssets): ?>
         <link rel="stylesheet" href="?asset=editor.css&amp;v=<?= $editorVersion ?>">
@@ -263,6 +274,7 @@ $sourceIndex = 0;
     <main>
         <header class="preview-toolbar">
             <h1>LaraPaper preview</h1>
+            <button type="button" class="theme-toggle" aria-pressed="false" hidden>Dark mode</button>
             <form method="get" id="preview-settings">
                 <div class="field">
                     <label for="plugin">
@@ -368,13 +380,13 @@ $sourceIndex = 0;
                  aria-valuemax="65" aria-valuenow="40" hidden></div>
             <section class="widget-setup min-w-0" id="code-pane" aria-labelledby="widget-setup-title">
                 <h2 id="widget-setup-title">Widget setup</h2>
-                <div class="editor-shell rounded-lg border border-stone-300 bg-stone-50">
+                <div class="editor-shell rounded-lg border">
                     <div class="editor-files">
-                        <div role="tablist" aria-label="Widget files" class="editor-tabs flex overflow-x-auto border-b border-stone-300 bg-stone-100" hidden>
+                        <div role="tablist" aria-label="Widget files" class="editor-tabs flex overflow-x-auto border-b" hidden>
                             <?php foreach ($sourceSections as $key => $section): ?>
                                 <button type="button" role="tab" id="tab-<?= $key ?>" aria-controls="panel-<?= $key ?>"
                                         aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"
-                                        class="shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium aria-selected:bg-white aria-selected:text-teal-950">
+                                        class="shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium">
                                     <?= htmlspecialchars($section['label']) ?>
                                 </button>
                             <?php endforeach ?>
@@ -383,7 +395,7 @@ $sourceIndex = 0;
                             <section class="editor-panel p-2" id="panel-<?= $key ?>" role="tabpanel" aria-labelledby="tab-<?= $key ?>" tabindex="0">
                                 <h3 class="editor-fallback-heading"><?= htmlspecialchars($section['label']) ?></h3>
                                 <?php if (!empty($section['note'])): ?>
-                                    <p class="text-sm text-stone-600"><?= htmlspecialchars($section['note']) ?></p>
+                                    <p class="text-sm"><?= htmlspecialchars($section['note']) ?></p>
                                 <?php endif ?>
                                 <?php foreach ($section['files'] as $filename => $source): ?>
                                     <?php
@@ -422,7 +434,7 @@ $sourceIndex = 0;
                             </section>
                         <?php endforeach ?>
                     </div>
-                    <footer class="editor-status flex flex-wrap items-baseline justify-between gap-x-3 border-t border-stone-300 px-3 py-2 text-xs text-stone-600">
+                    <footer class="editor-status flex flex-wrap items-baseline justify-between gap-x-3 border-t px-3 py-2 text-xs">
                         <span id="draft-status" role="status">Preview up to date</span>
                         <span>Reload clears drafts</span>
                     </footer>
@@ -462,7 +474,7 @@ $sourceIndex = 0;
                 // Older editor bundles apply JSON linting to every non-Blade file.
                 editor.removeAttribute('data-editor');
                 const note = document.createElement('p');
-                note.className = 'text-sm text-stone-600';
+                note.className = 'text-sm';
                 note.textContent = 'Rebuild the preview container to enable syntax highlighting and Show changes for this file.';
                 editor.before(note);
             });
@@ -470,6 +482,27 @@ $sourceIndex = 0;
 
         prepareDraftFields(files);
         codeEditor?.activate();
+
+        const themeToggle = document.querySelector('.theme-toggle');
+        function applyTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+            const dark = theme === 'dark';
+            themeToggle.setAttribute('aria-pressed', String(dark));
+            codeEditor?.setDarkMode?.(dark);
+        }
+
+        applyTheme(document.documentElement.dataset.theme);
+        themeToggle.hidden = false;
+        themeToggle.addEventListener('click', () => {
+            savedTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            try {
+                localStorage.setItem(themeStorageKey, savedTheme);
+            } catch {}
+            applyTheme(savedTheme);
+        });
+        systemTheme.addEventListener('change', event => {
+            if (!['light', 'dark'].includes(savedTheme)) applyTheme(event.matches ? 'dark' : 'light');
+        });
 
         function settingsUrl() {
             const url = new URL(window.location.href);
