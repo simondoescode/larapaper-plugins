@@ -388,7 +388,11 @@ $sourceIndex = 0;
                                 <?php foreach ($section['files'] as $filename => $source): ?>
                                     <?php
                                     $sourceId = 'source-' . ++$sourceIndex;
-                                    $editor = $section['editor'] ?? null;
+                                    $editor = match ($filename) {
+                                        'transform.js' => 'transform',
+                                        'settings.yml', 'Sample settings.yml' => 'settings',
+                                        default => $section['editor'] ?? null,
+                                    };
                                     ?>
                                     <div class="source-file flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-2 text-sm">
                                         <code><?= htmlspecialchars($filename) ?></code>
@@ -626,6 +630,8 @@ $sourceIndex = 0;
             updateReset(editor);
             if (editor.value === editor.defaultValue) drafts.delete(editor.dataset.file);
             else drafts.set(editor.dataset.file, editor.value);
+
+            if (editor.dataset.editor !== 'blade' && editor.dataset.editor !== 'data') return;
 
             clearTimeout(draftTimer);
             draftRequest?.abort();

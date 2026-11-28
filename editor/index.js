@@ -1,6 +1,8 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonLanguage, jsonParseLinter } from '@codemirror/lang-json';
 import { php } from '@codemirror/lang-php';
+import { yaml } from '@codemirror/lang-yaml';
 import { defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { lintGutter, linter, setDiagnostics } from '@codemirror/lint';
 import { Chunk, unifiedMergeView } from '@codemirror/merge';
@@ -49,6 +51,13 @@ function sampleDiagnostics(view) {
         return [error];
     }
 }
+
+const editorLanguages = {
+    blade: () => [php(), bladeHighlight],
+    data: () => [json(), linter(sampleDiagnostics)],
+    transform: javascript,
+    settings: yaml,
+};
 
 const changedLine = new class extends GutterMarker {
     elementClass = 'draft-line-changed';
@@ -145,6 +154,7 @@ window.createPreviewEditor = (setup, divider) => {
             lineNumbers(),
             lintGutter(),
             diffMode.of(diffExtension(textarea)),
+            editorLanguages[textarea.dataset.editor](),
             highlightActiveLine(),
             highlightActiveLineGutter(),
             history(),
@@ -162,12 +172,6 @@ window.createPreviewEditor = (setup, divider) => {
                 textarea.dispatchEvent(new Event('input', { bubbles: true }));
             }),
         ];
-        if (textarea.dataset.editor === 'blade') {
-            extensions.push(php(), bladeHighlight);
-        } else {
-            extensions.push(json(), linter(sampleDiagnostics));
-        }
-
         const previous = snapshots.get(textarea.dataset.file);
         const reuse = previous?.text === textarea.value;
         const host = document.createElement('div');
