@@ -73,7 +73,7 @@ function exportPreviewPlugin(string $directory, array $plugin, string $state): n
         require_once $vendor . '/autoload.php';
     }
     if (!class_exists(Yaml::class)) {
-        draftError('Run composer install or restart the Docker preview to install the ZIP export dependencies.', 503);
+        draftError('Run composer install to install the ZIP export dependencies.', 503);
     }
 
     try {
