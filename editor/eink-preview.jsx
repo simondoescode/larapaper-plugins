@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, LinearProgress, Stack } from '@mui/material';
+import { Download } from 'lucide-react';
 import { toCanvas } from 'html-to-image';
 import { ditherRgba } from './eink.mjs';
 
@@ -108,7 +109,7 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
         {error && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 0', zIndex: 1, fontSize: '0.75rem' }}>{error}</Alert>}
         {result && !compare && <Stack sx={{ position: 'absolute', inset: 'auto 4px 4px auto', zIndex: 1 }}>
             <Button component="a" href={result} download={'trmnl-' + width + 'x' + height + '.png'}
-                size="small" variant="contained" sx={{ opacity: 0.9 }}>PNG</Button>
+                size="small" variant="contained" startIcon={<Download size={16} aria-hidden="true" />} sx={{ opacity: 0.9 }}>PNG</Button>
         </Stack>}
     </>;
 }
