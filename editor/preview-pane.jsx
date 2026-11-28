@@ -8,6 +8,7 @@ import { route } from './workspace';
 import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
+import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
     if (detail?.error) return detail;
@@ -16,7 +17,7 @@ function screenError(detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, report, compare }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, report, compare, eink }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined;
@@ -87,10 +88,12 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
             <div className="device-display" aria-busy={pending}>
                 <div className="device-slots" data-size={key}>
                     <div className="screen" ref={screen}>
-                        {output?.html !== undefined && <iframe title={title} srcDoc={output.html} width={width} height={height}
+                        {output?.html !== undefined && (eink
+                            ? <EinkPreview key={output.html} html={output.html} title={title} width={width} height={height} scale={scale} compare={compare} />
+                            : <iframe title={title} srcDoc={output.html} width={width} height={height}
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
-                            style={{ transform: 'scale(' + scale + ')' }} />}
+                            style={{ transform: 'scale(' + scale + ')' }} />)}
                     </div>
                     {Array.from({ length: emptySlots }, (_, index) => <div key={index} className="empty-slot" aria-hidden="true" />)}
                 </div>
@@ -104,6 +107,7 @@ export function PreviewPane({
     view, layouts, compare, setCompare, chooseSize, states, chooseState, addState,
     model, reports, onReport,
 }) {
+    const [eink, setEink] = useState(false);
     const fixture = view.sections.find(section => section.key === 'data').files[0];
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
@@ -119,6 +123,8 @@ export function PreviewPane({
                 <ToggleButton value="single">Single</ToggleButton>
                 <ToggleButton value="compare">Compare</ToggleButton>
             </ToggleButtonGroup>
+            <ToggleButton size="small" value="eink" selected={eink} onChange={() => setEink(value => !value)}
+                aria-label="TRMNL OG (2-bit)" color="primary">TRMNL OG (2-bit)</ToggleButton>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
@@ -128,7 +134,7 @@ export function PreviewPane({
                 const matching = report?.sample === view.sample ? report : null;
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={model.drafts[fixture.id]?.text}
-                    onReport={onReport} report={matching} compare={compare} />;
+                    onReport={onReport} report={matching} compare={compare} eink={eink} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;
                 if (compare) return <Card key={layout.key} component="figure" className="preview-tile" data-layout={layout.key}

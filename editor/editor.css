@@ -214,7 +214,8 @@
     overflow: hidden;
 }
 
-.screen iframe {
+.screen iframe,
+.screen .eink-image {
     position: absolute;
     inset: 0 auto auto 0;
     border: 0;
