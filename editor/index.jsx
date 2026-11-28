@@ -68,7 +68,6 @@ function App() {
     const { mode, systemMode, setMode } = useColorScheme();
     const dark = (mode === 'system' ? systemMode : mode) === 'dark';
     const [compare, setCompare] = useState(query.get('compare') === '1');
-    const [greys, setGreys] = useState(!isHosted && query.get('greys') === '1');
     const [tab, setTab] = useState('blade');
     const [jump, setJump] = useState(null);
     const [reports, setReports] = useState({});
@@ -83,9 +82,8 @@ function App() {
         if (!workspace) return;
         const parameters = view ? { sample: view.sample, size: view.size } : {};
         if (compare) parameters.compare = '1';
-        if (greys) parameters.greys = '1';
         history.replaceState(null, '', route(parameters));
-    }, [workspace, view, compare, greys]);
+    }, [workspace, view, compare]);
 
     const onReport = useCallback((key, report) => {
         setReports(previous => ({ ...previous, [key]: report }));
@@ -126,7 +124,7 @@ function App() {
     }
 
     const layouts = view?.layouts.filter(layout => compare || layout.key === view.size) ?? [];
-    const applicableReports = layouts.map(layout => reports[layout.key]).filter(report => report?.sample === view?.sample && report.greys === greys);
+    const applicableReports = layouts.map(layout => reports[layout.key]).filter(report => report?.sample === view?.sample);
     const sourceReport = applicableReports.find(report => report.error?.line)
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
@@ -164,8 +162,8 @@ function App() {
                 <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
                     report={sourceReport} jump={jump} setJump={setJump} />
                 <Divider share={share} setShare={setShare} />
-                <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare} greys={greys}
-                    setGreys={setGreys} chooseSize={chooseSize} states={active.states}
+                <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
+                    chooseSize={chooseSize} states={active.states}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
                     model={model} reports={reports} onReport={onReport} />
             </Box>}

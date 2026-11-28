@@ -101,7 +101,6 @@ if ($isSave) {
     savePreviewFile($root, $savePaths);
 }
 if ($isScreen) {
-    $greys = ($_GET['greys'] ?? '') === '1';
     $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
     $editing = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
     $jsonErrors = str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
@@ -190,27 +189,7 @@ if ($isScreen) {
     <body><?= $markup ?></body>
     </html>
     <?php
-    $document = ob_get_clean();
-    if (!$greys || http_response_code() === 500) {
-        echo $document;
-        exit;
-    }
-
-    try {
-        require $root . '/renderer/render.php';
-        $png = renderOgPreview($document, $layout['width'], $layout['height']);
-        header('Content-Type: image/png');
-        header('Cache-Control: no-store');
-        echo $png;
-    } catch (Throwable $error) {
-        if ($editing || $jsonErrors) {
-            draftError($error->getMessage(), 503);
-        }
-        http_response_code(503);
-        echo '<!doctype html><meta charset="utf-8"><p>'
-            . htmlspecialchars($error->getMessage())
-            . ' From the repo folder, rebuild the preview with <code>docker compose up -d --build --force-recreate preview</code>.</p>';
-    }
+    echo ob_get_clean();
     exit;
 }
 
@@ -247,10 +226,8 @@ header('Cache-Control: no-cache');
     <?php else: ?>
         <main>
             <h1>LaraPaper preview</h1>
-            <p>The editor needs a new build. From the checkout, run
-                <code>docker compose up -d --build --force-recreate preview</code>.</p>
-            <p>For a local PHP server, run <code>npm ci --prefix editor</code> followed by
-                <code>npm run build --prefix editor</code>.</p>
+            <p>The editor needs a new build. Run <code>npm ci --prefix editor</code> followed by
+                <code>npm run build --prefix editor</code>, or open the hosted app.</p>
         </main>
     <?php endif ?>
 </body>
