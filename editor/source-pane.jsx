@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle } from 'lucide-react';
 import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
 import { fileDraft } from './workspace';
@@ -37,12 +38,12 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
         <Stack direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
             {draft.text !== null && <>
-                {file.language && (changed || compared) && <Button size="small" aria-pressed={compared} onClick={toggleDiff}>
+                {file.language && (changed || compared) && <Button size="small" startIcon={compared ? <EyeOff size={16} aria-hidden="true" /> : <GitCompare size={16} aria-hidden="true" />} aria-pressed={compared} onClick={toggleDiff}>
                     {compared ? 'Hide changes' : 'Show changes'}
                 </Button>}
-                {file.language && changed && <Button size="small" onClick={reset}>Reset</Button>}
-                <Button size="small" onClick={copy}>Copy</Button>
-                {file.writable && <Button size="small" variant="contained" disabled={!changed || saveStatus?.pending || saveStatus?.conflict}
+                {file.language && changed && <Button size="small" startIcon={<RotateCcw size={16} aria-hidden="true" />} onClick={reset}>Reset</Button>}
+                <Button size="small" startIcon={<Copy size={16} aria-hidden="true" />} onClick={copy}>Copy</Button>
+                {file.writable && <Button size="small" variant="contained" startIcon={<Save size={16} aria-hidden="true" />} disabled={!changed || saveStatus?.pending || saveStatus?.conflict}
                     onClick={() => save(file)}>
                     {saveStatus?.pending ? 'Saving…' : hosted?.activeFolder ? 'Save to folder' : isHosted ? 'Save in browser' : 'Save to repo'}
                 </Button>}
@@ -51,7 +52,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
         {copyStatus && <Typography role="status" variant="caption">{copyStatus}</Typography>}
         {saveStatus?.message && <Typography role="status" variant="caption" color="text.secondary">{saveStatus.message}</Typography>}
         {saveStatus?.error && <Alert severity="error" action={saveStatus.conflict &&
-            <Button color="inherit" size="small" onClick={() => discardConflict(file.id)}>Discard draft and reload</Button>}>
+            <Button color="inherit" size="small" startIcon={<RotateCcw size={16} aria-hidden="true" />} onClick={() => discardConflict(file.id)}>Discard draft and reload</Button>}>
             {saveStatus.error}
         </Alert>}
         {draft.text === null || draft.text === undefined ? <Alert severity="error">Could not read this file.</Alert>
@@ -95,7 +96,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
         <Stack className="source-status" direction="row" useFlexGap spacing={0.5}
             sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
             <Box role="status">
-                {issue ? issueSection && issue.line ? <Button size="small" color="error" onClick={jumpToIssue}
+                {issue ? issueSection && issue.line ? <Button size="small" color="error" startIcon={<AlertCircle size={16} aria-hidden="true" />} onClick={jumpToIssue}
                     sx={{ justifyContent: 'flex-start', textAlign: 'start' }}>
                     {issue.message} (line {issue.line})
                 </Button> : <Typography variant="caption" color="error">{issue.message}</Typography>
