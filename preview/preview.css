@@ -428,6 +428,15 @@ button {
     padding: 2px 8px;
 }
 
+.source-file [data-diff] {
+    color: #233d32;
+    background: transparent;
+}
+
+.source-file [data-diff][aria-pressed="true"] {
+    background: #dce7dd;
+}
+
 .widget-setup pre {
     max-height: 360px;
     margin: 6px 0 0;
@@ -461,6 +470,14 @@ button {
     background: #f5f5f0;
 }
 
+.code-editor .cm-draft-gutter .cm-gutterElement {
+    width: 4px;
+}
+
+.code-editor .draft-line-changed {
+    background: #44806a;
+}
+
 .code-editor .cm-panel button {
     background: #233d32;
     color: #fff;
@@ -487,6 +504,16 @@ button {
 
 #draft-status.draft-error {
     color: #a12e24;
+}
+
+#draft-status button {
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    text-align: left;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
 }
 
 .workspace-divider {

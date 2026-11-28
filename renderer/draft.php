@@ -2,12 +2,55 @@
 
 declare(strict_types=1);
 
-function draftError(string $message, int $status): never
+use Illuminate\View\Compilers\BladeCompiler;
+
+function draftError(string $message, int $status, array $location = []): never
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['error' => $message], JSON_INVALID_UTF8_SUBSTITUTE);
+    echo json_encode(['error' => $message] + $location, JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
+}
+
+/** Match only unambiguous source lines, since Blade adds and removes lines during compilation. */
+function draftBladeLine(Throwable $error, BladeCompiler $compiler, string $template): ?int
+{
+    $compiled = $compiler->getCompiledPath($template);
+    if ($error->getFile() !== $compiled || !is_file($compiled)) {
+        return null;
+    }
+
+    $compiledLines = file($compiled, FILE_IGNORE_NEW_LINES);
+    $failedLine = trim($compiledLines[$error->getLine() - 1] ?? '');
+    $footer = "<?php /**PATH {$template} ENDPATH**/ ?>";
+    if (str_ends_with($failedLine, $footer)) {
+        $failedLine = rtrim(substr($failedLine, 0, -strlen($footer)));
+    }
+    $sourceLines = file($template, FILE_IGNORE_NEW_LINES);
+    if ($failedLine === '' || $sourceLines === false) {
+        return null;
+    }
+
+    $match = null;
+    foreach ($sourceLines as $index => $source) {
+        $line = trim($source);
+        if (str_starts_with($line, '@') || str_contains($line, '{{') || str_contains($line, '{!!')) {
+            try {
+                $line = trim($compiler->compileString($line));
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        if ($line === $failedLine) {
+            if ($match !== null) {
+                return null;
+            }
+            $match = $index + 1;
+        }
+    }
+
+    return $match;
 }
 
 /** Accept draft Blade only from the browser page served on the local preview origin. */

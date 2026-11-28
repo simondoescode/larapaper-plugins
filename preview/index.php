@@ -8,6 +8,7 @@ use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Engines\CompilerEngine;
 use Illuminate\View\Engines\EngineResolver;
 use Illuminate\View\Factory;
+use Illuminate\View\ViewException;
 use Illuminate\View\FileViewFinder;
 
 header('Content-Type: text/html; charset=utf-8');
@@ -95,6 +96,7 @@ if (($_GET['screen'] ?? '') === '1') {
     }
 
     $draftDirectory = null;
+    $renderLocation = [];
     try {
         $vendor = getenv('COMPOSER_VENDOR_DIR') ?: $root . '/vendor';
         if (!is_file($vendor . '/autoload.php')) {
@@ -105,9 +107,11 @@ if (($_GET['screen'] ?? '') === '1') {
         try {
             $data = json_decode($draft['data'] ?? file_get_contents($state['fixture']), true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $error) {
+            $renderLocation = ['editor' => 'data'];
             throw new RuntimeException('Sample JSON: ' . $error->getMessage(), previous: $error);
         }
         if (!is_array($data)) {
+            $renderLocation = ['editor' => 'data', 'line' => 1];
             throw new RuntimeException('Sample JSON must contain an object or array.');
         }
         $trmnl = $data['_preview']['trmnl'] ?? [];
@@ -131,6 +135,12 @@ if (($_GET['screen'] ?? '') === '1') {
         $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
         $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size, 'trmnl' => $trmnl])->render();
     } catch (Throwable $error) {
+        if ($editing && isset($views)) {
+            while ($error instanceof ViewException && $error->getPrevious() !== null) {
+                $error = $error->getPrevious();
+            }
+            $renderLocation = ['editor' => 'blade', 'line' => draftBladeLine($error, $compiler, $template)];
+        }
         $renderError = $error->getMessage();
     } finally {
         if ($draftDirectory !== null) {
@@ -140,7 +150,7 @@ if (($_GET['screen'] ?? '') === '1') {
 
     if (isset($renderError)) {
         if ($editing) {
-            draftError($renderError, 422);
+            draftError($renderError, 422, $renderLocation);
         }
         http_response_code(500);
         $markup = '<pre style="white-space: pre-wrap">' . htmlspecialchars($renderError) . '</pre>';
@@ -385,6 +395,7 @@ $sourceIndex = 0;
                                         <?php if ($source !== false): ?>
                                             <div class="ml-auto flex flex-wrap items-center gap-2">
                                                 <?php if ($editor !== null): ?>
+                                                    <button type="button" data-diff aria-pressed="false" hidden>Show changes</button>
                                                     <button type="button" data-reset="<?= $sourceId ?>" aria-label="Reset <?= htmlspecialchars($filename) ?>" hidden>Reset</button>
                                                 <?php endif ?>
                                                 <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
@@ -463,9 +474,16 @@ $sourceIndex = 0;
             renderedDrafts.delete(frame);
         }
 
-        function showStatus(message, error = false) {
+        function showStatus(message, error = false, editor = null, location = null) {
             draftStatus.textContent = message;
             draftStatus.classList.toggle('draft-error', error);
+            if (!editor || !location?.line || !codeEditor) return;
+
+            const link = document.createElement('button');
+            link.type = 'button';
+            link.textContent = `${message} (line ${location.line})`;
+            link.addEventListener('click', () => codeEditor.jumpTo(editor, location));
+            draftStatus.replaceChildren(link);
         }
 
         function updateReset(editor) {
@@ -487,7 +505,10 @@ $sourceIndex = 0;
                 body,
                 signal,
             });
-            if (!response.ok) throw new Error((await response.json()).error);
+            if (!response.ok) {
+                const details = await response.json();
+                throw Object.assign(new Error(details.error), { editor: details.editor, line: details.line });
+            }
 
             const raster = response.headers.get('Content-Type') === 'image/png';
             const output = raster ? await response.blob() : await response.text();
@@ -503,7 +524,15 @@ $sourceIndex = 0;
 
         async function renderDraft() {
             const dataEditor = setup.querySelector('textarea[data-editor="data"]');
+            const bladeEditor = setup.querySelector('textarea[data-editor="blade"]');
             const data = dataEditor ? drafts.get(dataEditor.dataset.file) : undefined;
+            codeEditor?.markBladeError(bladeEditor);
+            const sampleError = data === undefined ? null : codeEditor?.checkSample(dataEditor);
+            if (sampleError) {
+                showStatus(sampleError.message, true, dataEditor, sampleError);
+                return;
+            }
+
             const request = new AbortController();
             draftRequest = request;
             showStatus('Rendering…');
@@ -517,14 +546,25 @@ $sourceIndex = 0;
             draftRequest = undefined;
             if (request.signal.aborted) return;
 
-            const failure = results.findIndex(result => result.status === 'rejected');
-            if (failure === -1) {
+            const failures = results.flatMap((result, index) => {
+                if (result.status !== 'rejected') return [];
+                const frame = frames[index];
+                const details = result.reason;
+                const editor = details.editor === 'data' ? dataEditor
+                    : details.editor === 'blade' && frame.dataset.template === bladeEditor?.dataset.file ? bladeEditor : null;
+                return [{ details, editor, frame }];
+            });
+            const failure = failures.find(item => item.editor && item.details.line) ?? failures[0];
+            if (!failure) {
                 showStatus('Preview up to date');
-            } else {
-                const message = results[failure].reason.message || 'Preview could not render.';
-                const label = frames[failure].closest('.preview-tile').querySelector('.preview-tile-name')?.textContent;
-                showStatus(label ? `${label}: ${message}` : message, true);
+                return;
             }
+
+            const { details, editor, frame } = failure;
+            const label = frame.closest('.preview-tile').querySelector('.preview-tile-name')?.textContent;
+            const message = details.message || 'Preview could not render.';
+            if (editor && editor === bladeEditor) codeEditor?.markBladeError(editor, details);
+            showStatus(label ? `${label}: ${message}` : message, true, editor, details);
         }
 
         setup.addEventListener('input', event => {

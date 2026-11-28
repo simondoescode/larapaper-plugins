@@ -1,12 +1,13 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
+import { json, jsonLanguage, jsonParseLinter } from '@codemirror/lang-json';
 import { php } from '@codemirror/lang-php';
 import { defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
-import { lintGutter, linter } from '@codemirror/lint';
+import { lintGutter, linter, setDiagnostics } from '@codemirror/lint';
+import { Chunk, unifiedMergeView } from '@codemirror/merge';
 import { searchKeymap } from '@codemirror/search';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState, StateField, Text } from '@codemirror/state';
 import {
-    Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap,
+    Decoration, EditorView, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter, keymap,
     lineNumbers, MatchDecorator, ViewPlugin,
 } from '@codemirror/view';
 
@@ -24,6 +25,56 @@ const bladeHighlight = ViewPlugin.fromClass(class {
         this.decorations = bladeDirectives.updateDeco(update, this.decorations);
     }
 }, { decorations: plugin => plugin.decorations });
+
+const lintJSON = jsonParseLinter();
+
+function sampleDiagnostics(view) {
+    const source = view.state.doc.toString();
+    try {
+        const data = JSON.parse(source);
+        if (data !== null && typeof data === 'object') return [];
+        return [{ from: 0, to: 0, severity: 'error', message: 'Expected an object or array.' }];
+    } catch {
+        const [error] = lintJSON(view);
+        if (error.message.includes('Unexpected end of JSON')) {
+            error.from = error.to = source.length;
+        } else if (error.from === 0) {
+            const cursor = jsonLanguage.parser.parse(source).cursor();
+            while (cursor.next()) {
+                if (!cursor.type.isError) continue;
+                error.from = error.to = cursor.from;
+                break;
+            }
+        }
+        return [error];
+    }
+}
+
+const changedLine = new class extends GutterMarker {
+    elementClass = 'draft-line-changed';
+};
+
+function draftGutter(original) {
+    const config = { scanLimit: 500 };
+    const changes = StateField.define({
+        create: state => Chunk.build(original, state.doc, config),
+        update: (chunks, tr) => tr.docChanged ? Chunk.updateB(chunks, original, tr.newDoc, tr.changes, config) : chunks,
+    });
+    return [changes, gutter({
+        class: 'cm-draft-gutter',
+        lineMarker(view, line) {
+            const { doc } = view.state;
+            const mark = view.state.field(changes).some(chunk => {
+                if (chunk.fromB === chunk.toB) {
+                    return doc.lineAt(Math.min(chunk.fromB, doc.length)).from === line.from;
+                }
+                return chunk.fromB <= line.from && line.from < chunk.toB;
+            });
+            return mark ? changedLine : null;
+        },
+        lineMarkerChange: update => update.docChanged,
+    })];
+}
 
 function enableDivider(divider, workspace) {
     function resize(share) {
@@ -60,14 +111,40 @@ function enableDivider(divider, workspace) {
 window.createPreviewEditor = (setup, divider) => {
     const snapshots = new Map();
     const views = new Map();
+    const comparing = new Set();
+    const diffMode = new Compartment();
     let activeTab = 'blade';
+
+    function diffExtension(textarea) {
+        const original = Text.of(textarea.defaultValue.split('\n'));
+        return comparing.has(textarea.dataset.file)
+            ? unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 3 } })
+            : draftGutter(original);
+    }
+
+    function syncDiffButton(textarea, button) {
+        const open = comparing.has(textarea.dataset.file);
+        button.hidden = !open && textarea.value === textarea.defaultValue;
+        button.setAttribute('aria-pressed', String(open));
+    }
+
+    function setDiff(textarea, open) {
+        if (open) comparing.add(textarea.dataset.file);
+        else comparing.delete(textarea.dataset.file);
+        views.get(textarea).dispatch({ effects: diffMode.reconfigure(diffExtension(textarea)) });
+        syncDiffButton(textarea, textarea.closest('.editor-panel').querySelector('[data-diff]'));
+    }
 
     function mount(panel) {
         const textarea = panel.querySelector('textarea[data-editor]');
-        if (!textarea || views.has(textarea)) return;
+        if (!textarea) return;
+        if (views.has(textarea)) return views.get(textarea);
 
+        const diffButton = panel.querySelector('[data-diff]');
         const extensions = [
             lineNumbers(),
+            lintGutter(),
+            diffMode.of(diffExtension(textarea)),
             highlightActiveLine(),
             highlightActiveLineGutter(),
             history(),
@@ -81,13 +158,14 @@ window.createPreviewEditor = (setup, divider) => {
             EditorView.updateListener.of(update => {
                 if (!update.docChanged) return;
                 textarea.value = update.state.doc.toString();
+                syncDiffButton(textarea, diffButton);
                 textarea.dispatchEvent(new Event('input', { bubbles: true }));
             }),
         ];
         if (textarea.dataset.editor === 'blade') {
             extensions.push(php(), bladeHighlight);
         } else {
-            extensions.push(json(), linter(jsonParseLinter()), lintGutter());
+            extensions.push(json(), linter(sampleDiagnostics));
         }
 
         const previous = snapshots.get(textarea.dataset.file);
@@ -105,10 +183,12 @@ window.createPreviewEditor = (setup, divider) => {
         });
         textarea.hidden = true;
         views.set(textarea, view);
+        syncDiffButton(textarea, diffButton);
         if (reuse) {
             view.scrollDOM.scrollTop = previous.top;
             view.scrollDOM.scrollLeft = previous.left;
         }
+        return view;
     }
 
     function select(tab, focus = false) {
@@ -127,6 +207,11 @@ window.createPreviewEditor = (setup, divider) => {
     setup.addEventListener('click', event => {
         const tab = event.target.closest('[data-tab]');
         if (tab) select(tab);
+
+        const button = event.target.closest('[data-diff]');
+        if (!button) return;
+        const textarea = button.closest('.editor-panel').querySelector('textarea[data-editor]');
+        setDiff(textarea, !comparing.has(textarea.dataset.file));
     });
     setup.addEventListener('keydown', event => {
         if (!event.target.matches('[data-tab]')) return;
@@ -157,9 +242,41 @@ window.createPreviewEditor = (setup, divider) => {
             }
             views.clear();
         },
+        checkSample(textarea) {
+            const view = mount(textarea.closest('.editor-panel'));
+            const diagnostics = sampleDiagnostics(view);
+            view.dispatch(setDiagnostics(view.state, diagnostics));
+            const [error] = diagnostics;
+            if (!error) return null;
+
+            const line = view.state.doc.lineAt(error.from);
+            return { message: 'Sample JSON: ' + error.message, line: line.number, column: error.from - line.from };
+        },
+        markBladeError(textarea, error) {
+            if (!textarea) return;
+            const view = error?.line ? mount(textarea.closest('.editor-panel')) : views.get(textarea);
+            if (!view) return;
+
+            const diagnostics = [];
+            if (error?.line && error.line <= view.state.doc.lines) {
+                const line = view.state.doc.line(error.line);
+                diagnostics.push({ from: line.from, to: line.to, severity: 'error', message: error.message });
+            }
+            view.dispatch(setDiagnostics(view.state, diagnostics));
+        },
+        jumpTo(textarea, { line, column = 0 }) {
+            select(setup.querySelector(`[data-tab="${textarea.dataset.editor}"]`));
+            if (comparing.has(textarea.dataset.file)) setDiff(textarea, false);
+            const view = views.get(textarea);
+            const target = view.state.doc.line(Math.min(line, view.state.doc.lines));
+            const anchor = Math.min(target.from + column, target.to);
+            view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'center' }) });
+            view.focus();
+        },
         reset(textarea) {
             const view = views.get(textarea);
             if (!view) return false;
+            if (comparing.has(textarea.dataset.file)) setDiff(textarea, false);
             view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: textarea.defaultValue } });
             view.focus();
             return true;
