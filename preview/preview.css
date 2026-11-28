@@ -181,6 +181,7 @@ button {
 }
 
 .preview-workspace {
+    container-type: size;
     display: grid;
     flex: 1;
     min-height: 0;
@@ -251,50 +252,6 @@ button {
         grid-area: setup;
         min-height: 0;
         overflow: auto;
-    }
-
-    .widget-setup.editor-enhanced {
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-    }
-
-    .editor-enhanced .editor-shell,
-    .editor-enhanced .editor-files,
-    .editor-enhanced .editor-panel:not([hidden]) {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        min-height: 0;
-    }
-
-    .editor-enhanced .editor-panel:not([hidden]) {
-        overflow: auto;
-    }
-
-    .editor-enhanced .editor-tabs,
-    .editor-enhanced .editor-status,
-    .editor-enhanced .source-file {
-        flex: none;
-    }
-
-    .editor-enhanced .editor-status {
-        max-height: 5rem;
-        overflow: auto;
-    }
-
-    .editor-enhanced .code-editor,
-    .editor-enhanced pre {
-        flex: 1;
-        min-height: 0;
-    }
-
-    .editor-enhanced pre {
-        max-height: none;
-    }
-
-    .editor-enhanced .code-editor .cm-editor {
-        height: 100%;
     }
 
     .preview-pane {
@@ -434,6 +391,62 @@ button {
     display: none;
 }
 
+.widget-setup.editor-enhanced {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+@media (max-width: 767px) {
+    .widget-setup.editor-enhanced {
+        height: 100cqh;
+    }
+}
+
+.editor-enhanced .editor-shell,
+.editor-enhanced .editor-files,
+.editor-enhanced .editor-panel:not([hidden]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.editor-enhanced .editor-panel:not([hidden]) {
+    overflow: auto;
+}
+
+.editor-enhanced .editor-tabs,
+.editor-enhanced .editor-status,
+.editor-enhanced .source-file {
+    flex: none;
+}
+
+.editor-enhanced .editor-status {
+    max-height: 5rem;
+    overflow: auto;
+}
+
+.editor-enhanced :is(.code-editor, pre, .draft-editor) {
+    flex: 1;
+    min-height: 0;
+}
+
+.editor-enhanced .draft-editor {
+    resize: none;
+}
+
+.widget-setup:not(.editor-enhanced) :is(#panel-transform, #panel-settings):has(pre, .draft-editor) {
+    display: flex;
+    flex-direction: column;
+    height: 100cqh;
+    overflow: auto;
+}
+
+.widget-setup:not(.editor-enhanced) :is(#panel-transform, #panel-settings) :is(pre, .draft-editor) {
+    flex: 1;
+}
+
 .editor-shell {
     border-color: var(--divider);
     background: light-dark(#fafaf9, #212a26);
@@ -499,7 +512,6 @@ button {
 }
 
 .widget-setup pre {
-    max-height: 360px;
     margin: 6px 0 0;
     padding: 10px;
     overflow: auto;
@@ -514,7 +526,7 @@ button {
 }
 
 .code-editor .cm-editor {
-    height: 360px;
+    height: 100%;
 }
 
 .code-editor .cm-scroller {
