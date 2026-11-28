@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import AddIcon from '@mui/icons-material/Add';
+import { Plus, Square, LayoutGrid, Monitor } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography,
@@ -116,15 +116,15 @@ export function PreviewPane({
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
                     options={states.map(state => ({ value: state.sample, label: state.label }))} />
-                {view.canAddState && <Button startIcon={<AddIcon />} size="small" onClick={addState}>Add state</Button>}
+                {view.canAddState && <Button startIcon={<Plus size={16} aria-hidden="true" />} size="small" onClick={addState}>Add state</Button>}
             </Stack>
             <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
                 aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
-                <ToggleButton value="single">Single</ToggleButton>
-                <ToggleButton value="compare">Compare</ToggleButton>
+                <ToggleButton value="single" sx={{ gap: 0.75 }}><Square size={16} aria-hidden="true" />Single</ToggleButton>
+                <ToggleButton value="compare" sx={{ gap: 0.75 }}><LayoutGrid size={16} aria-hidden="true" />Compare</ToggleButton>
             </ToggleButtonGroup>
             <ToggleButton size="small" value="eink" selected={eink} onChange={() => setEink(value => !value)}
-                aria-label="TRMNL OG (2-bit)" color="primary">TRMNL OG (2-bit)</ToggleButton>
+                aria-label="TRMNL OG (2-bit)" color="primary" sx={{ gap: 0.75 }}><Monitor size={16} aria-hidden="true" />TRMNL OG (2-bit)</ToggleButton>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
