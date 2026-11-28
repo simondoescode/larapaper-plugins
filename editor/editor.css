@@ -51,7 +51,7 @@
     flex-direction: column;
     gap: 8px;
     min-height: 0;
-    padding: 8px;
+    padding-block: 8px;
     overflow: auto;
 }
 
@@ -74,7 +74,7 @@
 
 .source-status {
     max-height: 90px;
-    padding: 4px 10px;
+    padding-block: 4px;
     overflow: auto;
     overflow-wrap: anywhere;
 }
@@ -82,14 +82,10 @@
 .code-editor,
 .read-only-code {
     margin: 0;
-    border: 1px solid var(--mui-palette-divider);
-    border-radius: 5px;
-    background: var(--mui-palette-background-default);
     font: 13px/1.6 var(--mono);
 }
 
 .read-only-code {
-    padding: 8px;
     overflow: auto;
 }
 
