@@ -43,7 +43,7 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
         <List aria-label="Plugins">
             {catalog.map(plugin => {
                 const unsaved = ids.some(id => id.startsWith(plugin.key + '/'));
-                return <ListItem key={plugin.key} disablePadding secondaryAction={canManage &&
+                return <ListItem key={plugin.key} disablePadding secondaryAction={
                     <IconButton edge="end" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
                         aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
                         <MoreVertIcon />
@@ -58,8 +58,10 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
             })}
         </List>
         <Menu anchorEl={menu?.anchor ?? null} open={Boolean(menu)} onClose={() => setMenu(null)}>
-            <MenuItem onClick={() => choose('rename')}>Rename</MenuItem>
-            <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}>Delete</MenuItem>
+            {canManage && <MenuItem onClick={() => choose('rename')}>Rename</MenuItem>}
+            {canManage && <MenuItem onClick={() => choose('duplicate')}>Duplicate</MenuItem>}
+            <MenuItem onClick={() => choose('export')}>Export ZIP</MenuItem>
+            {canManage && <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}>Delete</MenuItem>}
         </Menu>
     </>;
 }
@@ -104,20 +106,29 @@ function folderName(name) {
 
 export function PluginDialog({ operation, onClose, onStateCreated, model }) {
     const { mode, plugin } = operation;
-    const [name, setName] = useState(mode === 'rename' ? plugin.label : '');
+    const duplicating = mode === 'duplicate';
+    const exporting = mode === 'export';
+    const [name, setName] = useState(() => duplicating ? plugin.label.slice(0, 59).trimEnd() + ' Copy'
+        : mode === 'rename' ? plugin.label : '');
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
     const [startFrom, setStartFrom] = useState('saved');
     const slug = folderName(name);
     const deleting = mode === 'delete';
-    const create = mode === 'create';
     const addingState = mode === 'create-state';
     const selectedState = addingState ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
     const unsaved = plugin && Object.keys(model.drafts).some(id => id.startsWith(plugin.key + '/'));
-    const title = addingState ? 'Add state' : create ? 'New plugin'
-        : mode === 'rename' ? 'Rename ' + plugin.label : 'Delete ' + plugin.label + '?';
-    const submitLabel = addingState ? 'Create state' : create ? 'Create plugin' : mode === 'rename' ? 'Rename plugin' : 'Delete plugin';
-    const valid = deleting || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key));
+    const label = plugin?.label;
+    const [title, submitLabel, description] = {
+        create: ['New plugin', 'Create plugin', 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'],
+        rename: ['Rename ' + label, 'Rename plugin', 'Renaming moves the plugin’s folder and keeps its files and drafts.'],
+        duplicate: ['Duplicate ' + label, 'Duplicate plugin', 'Make a copy of the saved plugin folder, including all sample states.'],
+        export: ['Export ' + label, 'Download ZIP', 'Download the saved templates, settings and transform as a LaraPaper recipe ZIP.'],
+        delete: ['Delete ' + label + '?', 'Delete plugin', 'This removes plugins/' + plugin?.key + '/ and all its files from the local checkout.'],
+        'create-state': ['Add state', 'Create state', 'Create a sample JSON fixture for ' + label + '.'],
+    }[mode];
+    const needsName = !deleting && !exporting;
+    const valid = !needsName || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key));
 
     async function submit(event) {
         event.preventDefault();
@@ -126,7 +137,8 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
         setError('');
         try {
             const fromState = startFrom === 'saved' ? selectedState?.sample.split('/')[1] : undefined;
-            await model.manage(mode, plugin?.key, deleting ? undefined : slug, fromState);
+            if (exporting) await model.exportPlugin(plugin.key);
+            else await model.manage(mode, plugin?.key, needsName ? slug : undefined, fromState);
             if (addingState) onStateCreated();
             onClose();
         } catch (failure) {
@@ -143,14 +155,11 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
             <DialogContent>
                 <Stack spacing={2}>
                     <DialogContentText id="plugin-dialog-note">
-                        {deleting
-                            ? 'This removes plugins/' + plugin.key + '/ and all its files from the local checkout.'
-                                + (unsaved ? ' Unsaved drafts for this plugin will also be discarded.' : '')
-                            : addingState ? 'Create a sample JSON fixture for ' + plugin.label + '.'
-                                : create ? 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'
-                                : 'Renaming moves the plugin’s folder and keeps its files and drafts.'}
+                        {description}
+                        {unsaved && deleting && ' Unsaved drafts for this plugin will also be discarded.'}
+                        {unsaved && (duplicating || exporting) && ' Save any drafts you want to include before continuing.'}
                     </DialogContentText>
-                    {!deleting && <TextField label={addingState ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
+                    {needsName && <TextField label={addingState ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
                         slotProps={{ htmlInput: { maxLength: 100 } }}
                         helperText={slug ? (addingState ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
                         onChange={event => { setName(event.target.value); setError(''); }} />}
@@ -166,7 +175,7 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button type="button" onClick={onClose} autoFocus={deleting} disabled={pending}>Cancel</Button>
+                <Button type="button" onClick={onClose} autoFocus={!needsName} disabled={pending}>Cancel</Button>
                 <Button type="submit" variant="contained" color={deleting ? 'error' : 'primary'} disabled={!valid || pending}>
                     {pending ? 'Working…' : submitLabel}
                 </Button>

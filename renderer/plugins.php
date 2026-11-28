@@ -86,6 +86,34 @@ function createPreviewPlugin(string $stage, string $target, int $owner, int $gro
         && @rename($stage, $target);
 }
 
+function copyPreviewPlugin(string $source, string $destination, int $owner, int $group): bool
+{
+    try {
+        foreach (new FilesystemIterator($source, FilesystemIterator::SKIP_DOTS) as $entry) {
+            $from = $entry->getPathname();
+            $to = $destination . '/' . $entry->getFilename();
+            if ($entry->isLink()) {
+                return false;
+            }
+            $copied = $entry->isDir()
+                ? @mkdir($to) && copyPreviewPlugin($from, $to, $owner, $group)
+                : $entry->isFile() && @copy($from, $to);
+            if (!$copied || !setPluginOwnership($to, $owner, $group)) {
+                return false;
+            }
+        }
+        return true;
+    } catch (UnexpectedValueException) {
+        return false;
+    }
+}
+
+function previewPluginState(array $plugin, mixed $state): string
+{
+    $states = $plugin['states'];
+    return is_string($state) && isset($states[$state]) ? $state : (string) array_key_first($states);
+}
+
 function createPreviewState(string $pluginDirectory, array $states, string $slug, mixed $fromState): void
 {
     $fixtures = $pluginDirectory . '/fixtures';
@@ -138,25 +166,24 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         draftError('Send a POST request to manage plugins.', 405);
     }
     requireLocalEditorRequest();
-    if (!canManagePreviewPlugins($directory)) {
-        draftError('The plugins directory is read-only or unavailable.', 403);
-    }
-
     $body = file_get_contents('php://input', false, null, 0, 4097);
     $request = $body !== false && strlen($body) <= 4096 ? json_decode($body, true) : null;
     $action = $request['action'] ?? null;
     $key = $request['plugin'] ?? null;
     $slug = $request['slug'] ?? null;
-    if (!in_array($action, ['create', 'rename', 'delete', 'create-state'], true)) {
+    if (!in_array($action, ['create', 'duplicate', 'rename', 'delete', 'create-state', 'export'], true)) {
         draftError('Choose a plugin or state operation.', 400);
     }
 
-    if ($action !== 'delete') {
+    if ($action !== 'export' && !canManagePreviewPlugins($directory)) {
+        draftError('The plugins directory is read-only or unavailable.', 403);
+    }
+    if (!in_array($action, ['delete', 'export'], true)) {
         if (!is_string($slug) || strlen($slug) > 64 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug)) {
             draftError('Enter a name of up to 64 letters, numbers or hyphens.', 422);
         }
     }
-    if ($action === 'create' || $action === 'rename') {
+    if (in_array($action, ['create', 'duplicate', 'rename'], true)) {
         $target = $directory . '/' . $slug;
         if (is_dir($target) || file_exists($target) || is_link($target)) {
             draftError('A folder or file already uses this name.', 409);
@@ -173,6 +200,11 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         }
     }
 
+    if ($action === 'export') {
+        require_once __DIR__ . '/plugin-archive.php';
+        exportPreviewPlugin($source, $plugins[$key], previewPluginState($plugins[$key], $request['state'] ?? null));
+    }
+
     $result = [];
     if ($action === 'create-state') {
         createPreviewState($source, $plugins[$key]['states'], $slug, $request['fromState'] ?? null);
@@ -181,10 +213,7 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         if (!@rename($source, $target)) {
             draftError('Could not rename the plugin folder.', 500);
         }
-        $state = $request['state'] ?? null;
-        $states = $plugins[$key]['states'];
-        $selectedState = is_string($state) && isset($states[$state]) ? $state : array_key_first($states);
-        $result['sample'] = $slug . '/' . $selectedState;
+        $result['sample'] = $slug . '/' . previewPluginState($plugins[$key], $request['state'] ?? null);
     } else {
         $stage = $directory . '/.larapaper-' . bin2hex(random_bytes(12));
         if (!@mkdir($stage, 0700)) {
@@ -192,7 +221,7 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         }
         $owner = fileowner($stage) === 0 ? fileowner($directory) : fileowner($stage);
         $group = fileowner($stage) === 0 ? filegroup($directory) : filegroup($stage);
-        if (!setPluginOwnership($stage, $owner, $group)) {
+        if ($owner === false || $group === false || !setPluginOwnership($stage, $owner, $group)) {
             @rmdir($stage);
             draftError('Could not set permissions for the plugin folder.', 500);
         }
@@ -203,6 +232,19 @@ function updatePreviewPlugins(string $directory, array $plugins): never
                 draftError('Could not create the starter files in the plugins directory.', 500);
             }
             $result['sample'] = $slug . '/sample';
+        } elseif ($action === 'duplicate') {
+            if (!copyPreviewPlugin($source, $stage, $owner, $group) || !@chmod($stage, 0755)) {
+                removePluginDirectory($stage);
+                draftError('Could not copy the plugin folder. Check that its files are readable and do not use symbolic links.', 500);
+            }
+            if (file_exists($target) || is_link($target) || !@rename($stage, $target)) {
+                removePluginDirectory($stage);
+                if (file_exists($target) || is_link($target)) {
+                    draftError('A folder or file already uses this name.', 409);
+                }
+                draftError('Could not save the duplicate plugin folder.', 500);
+            }
+            $result['sample'] = $slug . '/' . previewPluginState($plugins[$key], $request['state'] ?? null);
         } else {
             if (!@rename($source, $stage . '/plugin')) {
                 @rmdir($stage);
