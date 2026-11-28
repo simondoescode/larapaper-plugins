@@ -97,6 +97,7 @@ button {
 }
 
 .preview-toolbar .theme-toggle {
+    margin-inline-start: auto;
     padding-inline: 9px;
     font-size: 14px;
     white-space: nowrap;
@@ -131,11 +132,7 @@ button {
     flex: none;
 }
 
-.greys {
-    margin-left: auto;
-    cursor: pointer;
-}
-
+.greys,
 .compare-control {
     cursor: pointer;
 }
@@ -155,16 +152,9 @@ button {
 }
 
 @media (max-width: 560px) {
-    .theme-toggle {
-        margin-inline-start: auto;
-    }
-
     #preview-settings,
     .display-controls {
         flex-basis: 100%;
-    }
-
-    .display-controls {
         order: 1;
     }
 
@@ -187,10 +177,6 @@ button {
     .field select {
         flex: 1;
         min-width: 0;
-    }
-
-    .greys {
-        margin-left: 0;
     }
 }
 

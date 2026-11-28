@@ -274,7 +274,6 @@ $sourceIndex = 0;
     <main>
         <header class="preview-toolbar">
             <h1>LaraPaper preview</h1>
-            <button type="button" class="theme-toggle" aria-pressed="false" hidden>Dark mode</button>
             <form method="get" id="preview-settings">
                 <div class="field">
                     <label for="plugin">
@@ -296,12 +295,8 @@ $sourceIndex = 0;
                     Compare sizes
                 </label>
                 <noscript><button type="submit">Preview</button></noscript>
-                <label class="greys">
-                    <input type="checkbox" id="four-greys" name="greys" value="1" <?= $greys ? 'checked' : '' ?>>
-                    <span class="grey-swatches" aria-hidden="true"></span>
-                    TRMNL OG (2-bit)
-                </label>
             </form>
+            <button type="button" class="theme-toggle" aria-pressed="false" hidden>Dark mode</button>
         </header>
         <div class="preview-workspace">
             <section class="preview-pane" aria-labelledby="preview-title">
@@ -334,6 +329,11 @@ $sourceIndex = 0;
                                 <?php endforeach ?>
                             </select>
                         </div>
+                        <label class="greys">
+                            <input type="checkbox" id="four-greys" name="greys" value="1" form="preview-settings" <?= $greys ? 'checked' : '' ?>>
+                            <span class="grey-swatches" aria-hidden="true"></span>
+                            TRMNL OG (2-bit)
+                        </label>
                     </div>
                     <span id="dimensions" <?= $compare ? 'hidden' : '' ?>><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
                 </div>
