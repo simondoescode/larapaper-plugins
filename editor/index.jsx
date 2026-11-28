@@ -19,7 +19,28 @@ const query = new URLSearchParams(window.location.search);
 const themeKey = 'larapaper-theme';
 const sidebarKey = 'larapaper-plugins-sidebar';
 const theme = createTheme({
-    colorSchemes: { dark: true },
+    colorSchemes: {
+        light: {
+            palette: {
+                primary: { main: '#2e6656', contrastText: '#fff' },
+                background: { default: '#fbfcfa', paper: '#fff' },
+                text: { primary: '#22302a', secondary: '#4e6157' },
+                divider: '#d8e3db',
+                action: { hover: 'rgba(46, 102, 86, 0.07)', selected: 'rgba(46, 102, 86, 0.13)' },
+                workspace: { sidebar: '#eff5ef', display: '#edf3ef' },
+            },
+        },
+        dark: {
+            palette: {
+                primary: { main: '#a5d7c2', contrastText: '#173429' },
+                background: { default: '#1b231f', paper: '#222d26' },
+                text: { primary: '#e8f0eb', secondary: '#b6c9be' },
+                divider: '#3b4b41',
+                action: { hover: 'rgba(165, 215, 194, 0.08)', selected: 'rgba(165, 215, 194, 0.15)' },
+                workspace: { sidebar: '#223029', display: '#263731' },
+            },
+        },
+    },
     cssVariables: { colorSchemeSelector: 'data' },
 });
 
