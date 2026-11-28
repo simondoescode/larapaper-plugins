@@ -88,6 +88,16 @@ function exportPreviewPlugin(string $directory, array $plugin, string $state): n
                 }
             }
         }
+        // Fixtures are preview-only: LaraPaper ignores these extra ZIP entries.
+        // Keep their original bytes and names so every state can be restored.
+        foreach ($plugin['states'] as $sample) {
+            $path = $sample['fixture'];
+            $name = basename($path);
+            if (dirname($path) !== $directory . '/fixtures' || !preg_match('/^[a-zA-Z0-9_-]+\.json$/D', $name)) {
+                throw new InvalidArgumentException('Rename the sample fixture to use letters, numbers, underscores or hyphens before exporting.');
+            }
+            $files['fixtures/' . $name] = readPluginArchiveFile($path);
+        }
         $files['settings.yml'] = pluginArchiveSettings($directory, $plugin, $state, $files);
     } catch (InvalidArgumentException | RuntimeException | JsonException $error) {
         draftError($error->getMessage(), 422);

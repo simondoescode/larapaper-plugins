@@ -8,7 +8,7 @@ GitHub Pages can serve the editor as an installable web app. Select **GitHub Act
 
 The first visit downloads the PHP runtime and starter plugins. After the offline cache is ready, the app and bundled sample images work without an internet connection. A recipe that references an external image still needs a connection to fetch it.
 
-**Save in browser**, drafts, duplicates and states stay in this browser profile. From **Workspace**, use **Import ZIP** to add a LaraPaper Blade recipe or load the plugins from a workspace backup. If a name already exists, the imported plugin gets a numbered suffix. **Back up workspace** includes saved files and all sample states. The plugin menu’s **Export ZIP** produces a LaraPaper recipe. Save drafts you want to include, and keep a workspace backup when switching browsers or clearing site data. The Docker preview supports **Save to repo** and four-shade PNG capture.
+**Save in browser**, drafts, duplicates and states stay in this browser profile. From **Workspace**, use **Import ZIP** to add a LaraPaper Blade recipe or load the plugins from a workspace backup. If a name already exists, the imported plugin gets a numbered suffix. **Back up workspace** includes saved files and all sample states. The plugin menu’s **Export ZIP** produces a LaraPaper recipe with all saved sample states, which can also be imported back into a workspace. Save drafts you want to include, and keep a workspace backup when switching browsers or clearing site data. The Docker preview supports **Save to repo** and four-shade PNG capture.
 
 To build and try the hosted app locally:
 
@@ -41,7 +41,7 @@ Use **Open plugins** on the left rail or in the page header on narrow screens to
 
 **Duplicate** opens a new copy of the saved plugin folder under `plugins/`, with all its sample states and files. Review the new folder with Git before committing.
 
-**Export ZIP** downloads the saved Blade layouts, settings and transform for importing as a new LaraPaper recipe. When exporting a static plugin without a transform or configured static data, the ZIP uses the current saved state or the first state for a plugin you haven't opened. Save your drafts before duplicating or exporting if you want to include those edits.
+**Export ZIP** downloads the saved Blade layouts, settings, transform and every saved JSON fixture under `fixtures/`. Import the ZIP into the hosted workspace to restore all sample states, including preview metadata. LaraPaper ignores the extra fixture files and uses its configured data strategy. Only include sample data that is safe to share. When exporting a static plugin without a transform or configured static data, the ZIP uses the current saved state or the first state for a plugin you haven't opened. Save your drafts before duplicating or exporting if you want to include those edits.
 
 Use **State** in the Display toolbar to select a sample for the current plugin. **Add state** creates a fixture under the plugin’s `fixtures/` folder. Copy a saved state or start with blank JSON, then edit the new fixture in **Sample JSON**.
 

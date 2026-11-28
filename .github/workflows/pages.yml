@@ -24,12 +24,12 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring
+          extensions: mbstring, zip
           tools: composer:v2
           coverage: none
       - run: composer install --no-dev --prefer-dist --no-interaction
       - run: npm ci --prefix editor && npm run build --prefix editor
-      - run: npm ci --prefix hosted && npm run build --prefix hosted
+      - run: npm ci --prefix hosted && npm test --prefix hosted && npm run build --prefix hosted
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
