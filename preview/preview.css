@@ -109,6 +109,97 @@ button {
     color: var(--accent);
 }
 
+.preview-toolbar [data-manage-plugins],
+#plugin-cancel,
+.plugin-danger-outline {
+    color: inherit;
+    background: transparent;
+}
+
+.plugins-empty {
+    align-self: center;
+    margin: auto;
+    padding: 24px;
+    text-align: center;
+}
+
+.plugins-empty h2,
+#plugin-manager h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+#plugin-manager {
+    width: min(420px, calc(100% - 56px));
+    padding: 16px;
+    border: 1px solid var(--divider);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+}
+
+#plugin-manager::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+#plugin-manager p {
+    margin: 8px 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+#plugin-name-field label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#plugin-name {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--divider);
+    border-radius: 4px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+}
+
+.plugin-actions:not([hidden]),
+.plugin-dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.plugin-dialog-footer {
+    justify-content: flex-end;
+}
+
+#plugin-manager button:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+#plugin-manager .plugin-danger-outline,
+#plugin-manager #plugin-feedback {
+    color: light-dark(#a12e24, #ffa9a2);
+}
+
+#plugin-manager .plugin-danger {
+    background: #a12e24;
+    border-color: #a12e24;
+}
+
+.plugin-notice {
+    margin: 0;
+    padding: 6px 12px;
+    background: var(--toolbar);
+    overflow-wrap: anywhere;
+}
+
 .field:not([hidden]),
 .field label,
 .greys {

@@ -34,36 +34,36 @@ if ($asset !== null) {
     exit;
 }
 $editorVersion = $hasEditorAssets ? filemtime($editorDirectory . '/editor.js') : null;
-$plugins = [];
-foreach (glob($root . '/plugins/*/fixtures/*.json') as $fixture) {
-    $pluginDirectory = dirname($fixture, 2);
-    $template = $pluginDirectory . '/full.blade.php';
-    if (!is_file($template)) {
-        continue;
-    }
-    $pluginKey = basename($pluginDirectory);
-    $stateKey = basename($fixture, '.json');
-    $plugins[$pluginKey] ??= [
-        'template' => $template,
-        'label' => ucwords(str_replace('-', ' ', $pluginKey)),
-        'states' => [],
-    ];
-    $plugins[$pluginKey]['states'][$stateKey] = [
-        'fixture' => $fixture,
-        'label' => ucwords(str_replace('-', ' ', $stateKey)),
-    ];
+require $root . '/renderer/plugins.php';
+require $root . '/renderer/save.php';
+$pluginsDirectory = $root . '/plugins';
+$plugins = previewPlugins($pluginsDirectory);
+$canManagePlugins = canManagePreviewPlugins($pluginsDirectory);
+if (($_GET['plugins'] ?? '') === '1') {
+    updatePreviewPlugins($pluginsDirectory, $plugins);
 }
 
 $defaultPlugin = array_key_first($plugins);
 $defaultState = array_key_first($plugins[$defaultPlugin]['states'] ?? []);
 $selected = $_GET['sample'] ?? ($defaultPlugin . '/' . $defaultState);
 [$pluginKey, $stateKey] = array_pad(explode('/', is_string($selected) ? $selected : '', 2), 2, '');
+$isSave = ($_GET['save'] ?? '') === '1';
+$isScreen = ($_GET['screen'] ?? '') === '1';
+if (!isset($plugins[$pluginKey]['states'][$stateKey])) {
+    if ($isSave) {
+        draftError('This plugin or sample is no longer available. Copy your draft before reloading.', 409);
+    }
+    if ($isScreen) {
+        http_response_code(404);
+        exit('Preview sample not found.');
+    }
+    $pluginKey = (string) $defaultPlugin;
+    $stateKey = (string) $defaultState;
+    $selected = $pluginKey . '/' . $stateKey;
+}
 $plugin = $plugins[$pluginKey] ?? null;
 $state = $plugin['states'][$stateKey] ?? null;
-if ($state === null) {
-    http_response_code(404);
-    exit('Preview sample not found.');
-}
+$hasPlugin = $state !== null;
 
 $layouts = [
     'full' => ['label' => 'Full screen', 'width' => 800, 'height' => 480],
@@ -78,27 +78,29 @@ if (!is_string($size) || !isset($layouts[$size])) {
 }
 $layout = $layouts[$size];
 
-$pluginDirectory = dirname($plugin['template']);
+$pluginDirectory = $hasPlugin ? dirname($plugin['template']) : null;
 $templates = [];
-foreach ($layouts as $key => $option) {
-    $variant = $pluginDirectory . '/' . $key . '.blade.php';
-    $templates[$key] = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
+$savePaths = [];
+if ($hasPlugin) {
+    foreach ($layouts as $key => $option) {
+        $variant = $pluginDirectory . '/' . $key . '.blade.php';
+        $templates[$key] = is_file($variant) && filesize($variant) > 0 ? $variant : $plugin['template'];
+    }
+    $template = $templates[$size];
+    $savePaths = [
+        basename($template) => $template,
+        basename($state['fixture']) => $state['fixture'],
+        'transform.js' => $pluginDirectory . '/transform.js',
+        'settings.yml' => $pluginDirectory . '/settings.yml',
+    ];
 }
-$template = $templates[$size];
-$sampleLabel = $plugin['label'] . ' · ' . $state['label'];
 $greys = ($_GET['greys'] ?? '') === '1';
-require $root . '/renderer/save.php';
-$savePaths = [
-    basename($template) => $template,
-    basename($state['fixture']) => $state['fixture'],
-    'transform.js' => $pluginDirectory . '/transform.js',
-    'settings.yml' => $pluginDirectory . '/settings.yml',
-];
 $saveUrl = '?' . http_build_query(['save' => '1', 'sample' => $selected, 'size' => $size]);
-if (($_GET['save'] ?? '') === '1') {
+if ($isSave) {
     savePreviewFile($root, $savePaths);
 }
-if (($_GET['screen'] ?? '') === '1') {
+if ($isScreen) {
+    $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
     $editing = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
     $draft = [];
     if ($editing) {
@@ -212,7 +214,7 @@ if (($_GET['screen'] ?? '') === '1') {
 $compare = ($_GET['compare'] ?? '') === '1';
 $visibleLayouts = $compare ? $layouts : [$size => $layout];
 $screenQuery = ['sample' => $selected, 'screen' => '1'];
-$fixtureRevision = substr(@hash_file('sha256', $state['fixture']) ?: '', 0, 12);
+$fixtureRevision = $hasPlugin ? substr(@hash_file('sha256', $state['fixture']) ?: '', 0, 12) : '';
 if ($greys) {
     $screenQuery['greys'] = '1';
 }
@@ -220,7 +222,7 @@ $transforms = [];
 foreach (['js', 'php', 'py', 'rb'] as $extension) {
     $filename = 'transform.' . $extension;
     $path = $pluginDirectory . '/' . $filename;
-    if (is_file($path)) {
+    if ($hasPlugin && is_file($path)) {
         $transforms[$filename] = file_get_contents($path);
     }
 }
@@ -228,7 +230,7 @@ foreach (['js', 'php', 'py', 'rb'] as $extension) {
 $settingsFiles = [];
 $settingsPath = $pluginDirectory . '/settings.yml';
 $settingsNote = 'The local preview uses the Sample JSON tab as its data payload.';
-if (is_file($settingsPath)) {
+if ($hasPlugin && is_file($settingsPath)) {
     $settingsFiles['settings.yml'] = file_get_contents($settingsPath);
 } elseif ($transforms === []) {
     $settingsFiles['Sample settings.yml'] = "strategy: static\n";
@@ -236,7 +238,7 @@ if (is_file($settingsPath)) {
 } else {
     $settingsNote .= ' Add settings.yml to record the recipe’s data strategy.';
 }
-$sourceSections = [
+$sourceSections = $hasPlugin ? [
     'blade' => [
         'label' => 'Blade',
         'files' => [basename($template) => file_get_contents($template)],
@@ -257,7 +259,7 @@ $sourceSections = [
         'files' => $settingsFiles,
         'note' => $settingsNote,
     ],
-];
+] : [];
 $sourceIndex = 0;
 ?>
 <!doctype html>
@@ -285,6 +287,7 @@ $sourceIndex = 0;
     <main>
         <header class="preview-toolbar">
             <h1>LaraPaper preview</h1>
+            <?php if ($hasPlugin): ?>
             <form method="get" id="preview-settings">
                 <div class="field">
                     <label for="plugin">
@@ -301,10 +304,28 @@ $sourceIndex = 0;
                         <?php endforeach ?>
                     </select>
                 </div>
+                <?php if ($canManagePlugins): ?>
+                    <button type="button" data-manage-plugins aria-haspopup="dialog" hidden>Manage plugins</button>
+                <?php endif ?>
                 <noscript><button type="submit">Preview</button></noscript>
             </form>
+            <?php endif ?>
             <button type="button" class="theme-toggle" aria-pressed="false" hidden>Dark mode</button>
         </header>
+        <?php if ($canManagePlugins): ?>
+            <p id="plugin-notice" class="plugin-notice" role="status" hidden></p>
+        <?php endif ?>
+        <?php if (!$hasPlugin): ?>
+            <section class="plugins-empty">
+                <h2>No plugins yet</h2>
+                <?php if ($canManagePlugins): ?>
+                    <p>Create a plugin to start editing its template and sample data.</p>
+                    <button type="button" data-manage-plugins aria-haspopup="dialog" hidden>New plugin</button>
+                <?php else: ?>
+                    <p>The plugins directory needs to be writable to create a plugin here.</p>
+                <?php endif ?>
+            </section>
+        <?php else: ?>
         <div class="preview-workspace">
             <section class="preview-pane" aria-labelledby="preview-title">
                 <div class="preview-heading">
@@ -388,7 +409,7 @@ $sourceIndex = 0;
                                         <div class="device-slots" data-size="<?= $key ?>">
                                             <div class="screen">
                                                 <iframe src="<?= htmlspecialchars($screenUrl) ?>"
-                                                        title="<?= htmlspecialchars($sampleLabel . ' · ' . $option['label']) ?>"
+                                                        title="<?= htmlspecialchars($plugin['label'] . ' · ' . $state['label'] . ' · ' . $option['label']) ?>"
                                                         data-template="<?= htmlspecialchars($pluginKey . '/' . basename($templates[$key])) ?>"
                                                         width="<?= $option['width'] ?>" height="<?= $option['height'] ?>"></iframe>
                                             </div>
@@ -482,11 +503,58 @@ $sourceIndex = 0;
                 </div>
             </section>
         </div>
+        <?php endif ?>
     </main>
-    <?php if ($hasEditorAssets): ?>
+    <?php if ($canManagePlugins): ?>
+        <dialog id="plugin-manager" aria-labelledby="plugin-dialog-title" aria-describedby="plugin-description">
+            <form id="plugin-operation">
+                <h2 id="plugin-dialog-title">Manage plugins</h2>
+                <p id="plugin-description"></p>
+                <div id="plugin-actions" class="plugin-actions">
+                    <button type="button" data-plugin-mode="create">New plugin</button>
+                    <button type="button" data-plugin-mode="rename">Rename</button>
+                    <button type="button" data-plugin-mode="delete" class="plugin-danger-outline">Delete</button>
+                </div>
+                <div id="plugin-name-field" hidden>
+                    <label for="plugin-name">Plugin name</label>
+                    <input id="plugin-name" maxlength="100" autocomplete="off" required>
+                    <p id="plugin-folder"></p>
+                </div>
+                <p id="plugin-feedback" role="status" hidden></p>
+                <div class="plugin-dialog-footer">
+                    <button type="button" id="plugin-cancel">Close</button>
+                    <button type="submit" id="plugin-submit" hidden></button>
+                </div>
+            </form>
+        </dialog>
+        <script src="/plugin-manager.js" defer></script>
+    <?php endif ?>
+    <?php if ($hasPlugin && $hasEditorAssets): ?>
         <script src="?asset=editor.js&amp;v=<?= $editorVersion ?>"></script>
     <?php endif ?>
     <script>
+        let codeEditor;
+        const themeToggle = document.querySelector('.theme-toggle');
+        function applyTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+            const dark = theme === 'dark';
+            themeToggle.setAttribute('aria-pressed', String(dark));
+            codeEditor?.setDarkMode?.(dark);
+        }
+
+        applyTheme(document.documentElement.dataset.theme);
+        themeToggle.hidden = false;
+        themeToggle.addEventListener('click', () => {
+            savedTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            try {
+                localStorage.setItem(themeStorageKey, savedTheme);
+            } catch {}
+            applyTheme(savedTheme);
+        });
+        systemTheme.addEventListener('change', event => {
+            if (!['light', 'dark'].includes(savedTheme)) applyTheme(event.matches ? 'dark' : 'light');
+        });
+        <?php if ($hasPlugin): ?>
         const form = document.querySelector('#preview-settings');
         const plugin = document.querySelector('#plugin');
         const stateField = document.querySelector('#state-field');
@@ -499,7 +567,7 @@ $sourceIndex = 0;
         const draftStatus = document.querySelector('#draft-status');
         const createEditor = window.createPreviewEditor;
         const supportedModes = createEditor?.supportedModes ?? ['blade', 'data'];
-        const codeEditor = createEditor?.(setup, document.querySelector('.workspace-divider'));
+        codeEditor = createEditor?.(setup, document.querySelector('.workspace-divider'));
         const drafts = new Map();
         const saves = new Map();
         let previewRequest;
@@ -532,27 +600,6 @@ $sourceIndex = 0;
 
         prepareDraftFields(files);
         codeEditor?.activate();
-
-        const themeToggle = document.querySelector('.theme-toggle');
-        function applyTheme(theme) {
-            document.documentElement.dataset.theme = theme;
-            const dark = theme === 'dark';
-            themeToggle.setAttribute('aria-pressed', String(dark));
-            codeEditor?.setDarkMode?.(dark);
-        }
-
-        applyTheme(document.documentElement.dataset.theme);
-        themeToggle.hidden = false;
-        themeToggle.addEventListener('click', () => {
-            savedTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-            try {
-                localStorage.setItem(themeStorageKey, savedTheme);
-            } catch {}
-            applyTheme(savedTheme);
-        });
-        systemTheme.addEventListener('change', event => {
-            if (!['light', 'dark'].includes(savedTheme)) applyTheme(event.matches ? 'dark' : 'light');
-        });
 
         function settingsUrl() {
             const url = new URL(window.location.href);
@@ -841,7 +888,7 @@ $sourceIndex = 0;
             if (!previewRequest) draftTimer = setTimeout(renderDraft, 400);
         });
 
-        async function refreshPreview(showLoading = true) {
+        async function refreshPreview(showLoading = true, url = settingsUrl()) {
             clearTimeout(draftTimer);
             draftRequest?.abort();
             previewRequest?.abort();
@@ -853,7 +900,7 @@ $sourceIndex = 0;
             }
 
             try {
-                const response = await fetch(settingsUrl(), { signal: request.signal, cache: 'no-store' });
+                const response = await fetch(url, { signal: request.signal, cache: 'no-store' });
                 if (!response.ok) throw new Error('Preview request failed.');
                 const markup = await response.text();
                 if (request.signal.aborted) return;
@@ -862,6 +909,19 @@ $sourceIndex = 0;
                 const nextDisplays = page.querySelector('.preview-displays');
                 const nextDimensions = page.querySelector('#dimensions');
                 const nextFiles = page.querySelector('.editor-files');
+                const nextPlugin = page.querySelector('#plugin');
+                const nextState = page.querySelector('#state');
+                const nextPluginValue = nextPlugin.value;
+                const nextStateValue = nextState.value;
+                if (nextPlugin.innerHTML !== plugin.innerHTML || nextPluginValue !== plugin.value) {
+                    plugin.replaceChildren(...nextPlugin.childNodes);
+                    plugin.value = nextPluginValue;
+                }
+                if (nextState.innerHTML !== state.innerHTML || nextStateValue !== state.value) {
+                    state.replaceChildren(...nextState.childNodes);
+                    state.value = nextStateValue;
+                }
+                stateField.hidden = page.querySelector('#state-field').hidden;
                 dimensions.textContent = nextDimensions.textContent;
                 dimensions.hidden = nextDimensions.hidden;
 
@@ -901,7 +961,7 @@ $sourceIndex = 0;
                 history.replaceState(null, '', settingsUrl());
                 renderDraft();
             } catch {
-                if (!request.signal.aborted) window.location.assign(settingsUrl());
+                if (!request.signal.aborted) window.location.assign(url);
             } finally {
                 if (previewRequest === request) {
                     previewRequest = undefined;
@@ -909,6 +969,26 @@ $sourceIndex = 0;
                 }
             }
         }
+
+        window.pluginPreview = {
+            hasPendingSave: () => [...saves.values()].some(save => save.pending),
+            hasDrafts: key => [...drafts.keys()].some(file => file.startsWith(key + '/')),
+            async update(action, key, sample) {
+                if (action === 'rename' || action === 'delete') {
+                    const newKey = sample?.split('/')[0];
+                    for (const entries of [drafts, saves]) {
+                        for (const [file, value] of [...entries]) {
+                            if (!file.startsWith(key + '/')) continue;
+                            entries.delete(file);
+                            if (action === 'rename') entries.set(newKey + file.slice(key.length), value);
+                        }
+                    }
+                }
+                const url = settingsUrl();
+                url.searchParams.set('sample', sample);
+                await refreshPreview(true, url);
+            },
+        };
 
         document.addEventListener('change', event => {
             if (event.target.form !== form) return;
@@ -989,6 +1069,7 @@ $sourceIndex = 0;
                 status.textContent = 'Code selected. Press Ctrl+C or ⌘C to copy.';
             }
         });
+        <?php endif ?>
     </script>
 </body>
 </html>
