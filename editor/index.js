@@ -324,6 +324,9 @@ window.createPreviewEditor = (setup, divider) => {
             view.focus();
             return true;
         },
+        updateBaseline(textarea) {
+            if (views.has(textarea)) setDiff(textarea, false);
+        },
         selectText(textarea) {
             const view = views.get(textarea);
             if (!view) return false;

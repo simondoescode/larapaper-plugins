@@ -53,8 +53,8 @@ function draftBladeLine(Throwable $error, BladeCompiler $compiler, string $templ
     return $match;
 }
 
-/** Accept draft Blade only from the browser page served on the local preview origin. */
-function readPreviewDraft(): array
+/** Accept editor writes only from the browser page served on the local preview origin. */
+function requireLocalEditorRequest(): void
 {
     header('Cache-Control: no-store');
     $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
@@ -69,6 +69,12 @@ function readPreviewDraft(): array
     if (($_SERVER['CONTENT_TYPE'] ?? '') !== 'application/json') {
         draftError('Drafts must be sent as JSON.', 415);
     }
+}
+
+function readPreviewDraft(): array
+{
+    requireLocalEditorRequest();
+
     $limit = 1024 * 1024;
     $body = file_get_contents('php://input', false, null, 0, $limit + 1);
     if ($body === false || strlen($body) > $limit) {
