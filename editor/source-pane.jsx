@@ -33,7 +33,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     }
 
     return <Box className={file.language ? 'source-file is-editable' : 'source-file'}>
-        <Stack className="file-toolbar" direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={0.5}>
+        <Stack direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
             {draft.text !== null && <>
                 {file.language && (changed || compared) && <Button size="small" aria-pressed={compared} onClick={toggleDiff}>
@@ -75,8 +75,9 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
     }
 
     return <Paper component="section" variant="outlined" id="source-pane" className="source-pane" aria-labelledby="source-title">
-        <Typography id="source-title" className="pane-heading" variant="subtitle1" component="h2">Widget setup</Typography>
-        <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" aria-label="Widget files">
+        <Typography id="source-title" variant="h6" component="h2" sx={{ px: 2, pt: 1 }}>Widget setup</Typography>
+        <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto"
+            aria-label="Widget files" sx={{ borderBottom: 1, borderColor: 'divider' }}>
             {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
         </Tabs>
         <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
@@ -90,9 +91,11 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
                     dark={dark} snapshots={snapshots.current} issue={issue?.file === file.id ? issue : null} jump={jump} />;
             })}
         </Box>
-        <Stack className="source-status" direction="row" useFlexGap flexWrap="wrap" justifyContent="space-between" alignItems="center" gap={0.5}>
+        <Stack className="source-status" direction="row" useFlexGap spacing={0.5}
+            sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', borderTop: 1, borderColor: 'divider' }}>
             <Box role="status">
-                {issue ? issueSection && issue.line ? <Button size="small" color="error" onClick={jumpToIssue}>
+                {issue ? issueSection && issue.line ? <Button size="small" color="error" onClick={jumpToIssue}
+                    sx={{ justifyContent: 'flex-start', textAlign: 'start' }}>
                     {issue.message} (line {issue.line})
                 </Button> : <Typography variant="caption" color="error">{issue.message}</Typography>
                     : <Typography variant="caption" color="text.secondary">{report?.pending ? 'Rendering…' : 'Preview up to date'}</Typography>}

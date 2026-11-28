@@ -1,28 +1,13 @@
-import { FormControl, InputLabel, NativeSelect, SvgIcon } from '@mui/material';
+import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 
-export function Picker({ label, id, value, onChange, options, disabled = false }) {
-    return <FormControl variant="standard" size="small" className="picker" disabled={disabled}>
-        <InputLabel htmlFor={id} shrink>{label}</InputLabel>
-        <NativeSelect value={value} onChange={event => onChange(event.target.value)} inputProps={{ id }}>
-            {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </NativeSelect>
+export function Picker({ label, id, value, onChange, options, sx }) {
+    const labelId = id + '-label';
+    return <FormControl size="small" sx={sx}>
+        <InputLabel id={labelId}>{label}</InputLabel>
+        <Select id={id} labelId={labelId} label={label} value={value} onChange={event => onChange(event.target.value)}>
+            {options.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+        </Select>
     </FormControl>;
-}
-
-export function PanelIcon(props) {
-    return <SvgIcon {...props} viewBox="0 0 24 24">
-        <path d="M4 5h16v14H4zM9 5v14" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round" />
-    </SvgIcon>;
-}
-
-export function ThemeIcon({ dark }) {
-    return <SvgIcon viewBox="0 0 24 24">
-        {dark
-            ? <path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.4-6.4L17 7M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"
-                fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            : <path d="M20.5 15a8.6 8.6 0 0 1-11.4-11A8.8 8.8 0 1 0 20.5 15Z"
-                fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />}
-    </SvgIcon>;
 }
 
 export function Divider({ share, setShare }) {

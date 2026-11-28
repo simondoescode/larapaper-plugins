@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import AddIcon from '@mui/icons-material/Add';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
-    Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Drawer,
-    FormControlLabel, IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Paper, Radio, RadioGroup,
-    Stack, TextField, Typography,
+    Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
+    FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem,
+    Radio, RadioGroup, Stack, TextField, Toolbar, Typography,
 } from '@mui/material';
+
+const drawerWidth = 272;
 
 function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
     const [menu, setMenu] = useState(null);
@@ -16,23 +20,24 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
     }
 
     return <>
-        <Stack className="sidebar-heading" direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-            <Typography variant="subtitle1" component="h2">Plugins</Typography>
-            {canManage && <Button size="small" variant="contained" onClick={() => onManage('create')}>New plugin</Button>}
-        </Stack>
-        <List disablePadding aria-label="Plugins">
+        <Toolbar sx={{ justifyContent: 'space-between', gap: 1 }}>
+            <Typography variant="h6" component="h2">Plugins</Typography>
+            {canManage && <Button size="small" startIcon={<AddIcon />} onClick={() => onManage('create')}>New plugin</Button>}
+        </Toolbar>
+        <Divider />
+        <List aria-label="Plugins">
             {catalog.map(plugin => {
                 const unsaved = ids.some(id => id.startsWith(plugin.key + '/'));
-                return <ListItem key={plugin.key} disablePadding className="plugin-row">
+                return <ListItem key={plugin.key} disablePadding secondaryAction={canManage &&
+                    <IconButton edge="end" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
+                        aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
+                        <MoreVertIcon />
+                    </IconButton>}>
                     <ListItemButton selected={active === plugin.key} aria-current={active === plugin.key ? 'true' : undefined}
                         onClick={() => onOpen(plugin)}>
-                        <ListItemText primary={plugin.label} slotProps={{ primary: { variant: 'body2' } }} />
-                        {unsaved && <Chip label="Unsaved" size="small" variant="outlined" className="draft-chip" />}
+                        <ListItemText primary={plugin.label} secondary={unsaved ? 'Unsaved draft' : undefined}
+                            sx={{ overflowWrap: 'anywhere' }} />
                     </ListItemButton>
-                    {canManage && <IconButton size="small" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
-                        aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
-                        <span aria-hidden="true">⋯</span>
-                    </IconButton>}
                 </ListItem>;
             })}
         </List>
@@ -44,14 +49,12 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
 }
 
 export function PluginSidebar({ open, docked, onClose, ...props }) {
-    if (docked) return open ? <Paper component="aside" square variant="outlined" id="plugin-sidebar"
-        className="plugin-sidebar" aria-label="Plugins">
-        <PluginList {...props} />
-    </Paper> : null;
-
-    return <Drawer open={open} onClose={onClose} slotProps={{ paper: {
-        id: 'plugin-sidebar', className: 'plugin-drawer', component: 'aside', 'aria-label': 'Plugins',
-    } }}>
+    return <Drawer variant={docked ? 'persistent' : 'temporary'} open={open} onClose={onClose}
+        sx={docked ? { width: open ? drawerWidth : 0, flexShrink: 0, overflow: 'hidden' } : undefined}
+        slotProps={{ paper: {
+            id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Plugins',
+            sx: { width: drawerWidth, ...(docked && { position: 'relative' }) },
+        } }}>
         <PluginList {...props} />
     </Drawer>;
 }
@@ -100,25 +103,29 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
         <Box component="form" onSubmit={submit}>
             <DialogTitle id="plugin-dialog-title">{title}</DialogTitle>
             <DialogContent>
-                <DialogContentText id="plugin-dialog-note" sx={{ mb: 2 }}>
-                    {deleting
-                        ? 'This removes plugins/' + plugin.key + '/ and all its files from the local checkout.'
-                            + (unsaved ? ' Unsaved drafts for this plugin will also be discarded.' : '')
-                        : addingState ? 'Create a sample JSON fixture for ' + plugin.label + '.'
-                            : create ? 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'
-                            : 'Renaming moves the plugin’s folder and keeps its files and drafts.'}
-                </DialogContentText>
-                {!deleting && <TextField label={addingState ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
-                    slotProps={{ htmlInput: { maxLength: 100 } }}
-                    helperText={slug ? (addingState ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
-                    onChange={event => { setName(event.target.value); setError(''); }} />}
-                {addingState && selectedState && <RadioGroup aria-label="Starting data" value={startFrom}
-                    onChange={event => { setStartFrom(event.target.value); setError(''); }} sx={{ mt: 1 }}>
-                    <FormControlLabel value="saved" control={<Radio size="small" />} disabled={pending}
-                        label={'Copy saved JSON from ' + selectedState.label} />
-                    <FormControlLabel value="blank" control={<Radio size="small" />} disabled={pending} label="Start with blank JSON" />
-                </RadioGroup>}
-                {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+                <Stack spacing={2}>
+                    <DialogContentText id="plugin-dialog-note">
+                        {deleting
+                            ? 'This removes plugins/' + plugin.key + '/ and all its files from the local checkout.'
+                                + (unsaved ? ' Unsaved drafts for this plugin will also be discarded.' : '')
+                            : addingState ? 'Create a sample JSON fixture for ' + plugin.label + '.'
+                                : create ? 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'
+                                : 'Renaming moves the plugin’s folder and keeps its files and drafts.'}
+                    </DialogContentText>
+                    {!deleting && <TextField label={addingState ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
+                        slotProps={{ htmlInput: { maxLength: 100 } }}
+                        helperText={slug ? (addingState ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
+                        onChange={event => { setName(event.target.value); setError(''); }} />}
+                    {addingState && selectedState && <FormControl disabled={pending}>
+                        <FormLabel id="state-starting-data">Starting data</FormLabel>
+                        <RadioGroup aria-labelledby="state-starting-data" value={startFrom}
+                            onChange={event => { setStartFrom(event.target.value); setError(''); }}>
+                            <FormControlLabel value="saved" control={<Radio />} label={'Copy saved JSON from ' + selectedState.label} />
+                            <FormControlLabel value="blank" control={<Radio />} label="Start with blank JSON" />
+                        </RadioGroup>
+                    </FormControl>}
+                    {error && <Alert severity="error">{error}</Alert>}
+                </Stack>
             </DialogContent>
             <DialogActions>
                 <Button type="button" onClick={onClose} autoFocus={deleting} disabled={pending}>Cancel</Button>
