@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
 import { fileDraft } from './workspace';
-import { isHosted } from './transport';
+import { hosted, isHosted } from './transport';
 
 function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump }) {
     const editor = useRef(null);
@@ -44,7 +44,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
                 <Button size="small" onClick={copy}>Copy</Button>
                 {file.writable && <Button size="small" variant="contained" disabled={!changed || saveStatus?.pending || saveStatus?.conflict}
                     onClick={() => save(file)}>
-                    {saveStatus?.pending ? 'Saving…' : isHosted ? 'Save in browser' : 'Save to repo'}
+                    {saveStatus?.pending ? 'Saving…' : hosted?.activeFolder ? 'Save to folder' : isHosted ? 'Save in browser' : 'Save to repo'}
                 </Button>}
             </>}
         </Stack>

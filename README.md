@@ -4,11 +4,11 @@ Blade templates for a rolling family calendar, Google Photos, and Home Assistant
 
 ## Hosted editor
 
-GitHub Pages can serve the editor as an installable web app. Select **GitHub Actions** under the repository’s **Settings → Pages**, then run the **LaraPaper preview on Pages** workflow on `main`. The hosted editor runs PHP 8.4 and Laravel Blade in a browser worker, using the same sample data and display layouts as the Docker preview.
+GitHub Pages can serve the editor as an installable web app. Select **GitHub Actions** under the repository’s **Settings → Pages**, then run the **LaraPaper preview on Pages** workflow on `main`. The hosted editor runs PHP 8.4 and Laravel Blade in a browser worker, using bundled sample data and all four TRMNL layouts.
 
 The first visit downloads the PHP runtime and starter plugins. After the offline cache is ready, the app and bundled sample images work without an internet connection. A recipe that references an external image still needs a connection to fetch it.
 
-**Save in browser**, drafts, duplicates and states stay in this browser profile. From **Workspace**, use **Import ZIP** to add a LaraPaper Blade recipe or load the plugins from a workspace backup. If a name already exists, the imported plugin gets a numbered suffix. **Back up workspace** includes saved files and all sample states. The plugin menu’s **Export ZIP** produces a LaraPaper recipe with all saved sample states, which can also be imported back into a workspace. Save drafts you want to include, and keep a workspace backup when switching browsers or clearing site data. The Docker preview supports **Save to repo** and four-shade PNG capture.
+**Save in browser**, drafts, duplicates and states stay in this browser profile. From **Workspace**, use **Import ZIP** to add a LaraPaper Blade recipe or load the plugins from a workspace backup. If a name already exists, the imported plugin gets a numbered suffix. **Back up workspace** includes saved files and all sample states. The plugin menu’s **Export ZIP** produces a LaraPaper recipe with all saved sample states, which can also be imported back into a workspace. Save drafts you want to include, and keep a workspace backup when switching browsers or clearing site data.
 
 To build and try the hosted app locally:
 
@@ -17,29 +17,28 @@ composer install
 npm ci --prefix editor
 npm run build --prefix editor
 npm ci --prefix hosted
+npm test --prefix hosted
 npm run build --prefix hosted
 python -m http.server 8080 --directory hosted/dist
 ```
 
-## Start the preview
+## Local folder workspaces
 
-With Docker Desktop or Docker Compose running, open a terminal in this repo and run:
+In browsers that support the File System Access API (such as desktop Chrome and Edge), open **Workspace → Open folder** and grant read/write access. Choose the repository root (the editor detects its `plugins/` directory), a directory containing plugin folders, or one plugin folder with `full.blade.php` and a `fixtures/` JSON state. **Create workspace folder** opens an empty folder you select or create in the system picker.
 
-```sh
-docker compose up --build --watch preview
-```
+**Save to folder** writes directly to the selected files. Create, rename, duplicate, delete and import plugins in multi-plugin workspaces; a single-plugin folder supports editing, adding states and exporting. Use **Reload from disk** after changes in Git or another editor. Saves check for external changes before writing; conflicts preserve drafts. Multi-file operations are not transactional; keep a backup. Hidden files and unrelated directories are not removed. **Recent folders** remembers folder handles, but the browser may ask for permission again. **Close folder** returns to the separate browser workspace. Drafts are stored separately for each folder. Unsupported browsers can still import and export ZIPs.
 
-Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Edit Blade or Sample JSON in **Widget setup** to update the preview. Edit `transform.js` and `settings.yml` in their tabs to try changes and copy them into LaraPaper. The preview renders the Sample JSON payload. Use Ctrl+F or Cmd+F inside the editor to find text, and drag the divider to resize the panes. **Copy** copies the current draft and **Reset** restores the file. Drafts stay in the tab until you reload. To use live editing, open the preview at localhost. Refresh after editing a file on disk. Enable **TRMNL OG (2-bit)** to see a four-shade PNG captured at the selected viewport size. It uses LaraPaper’s four-grey palette and Floyd–Steinberg dithering for photos marked `image-dither` or `image--dither`. The preview uses local markup and fixtures. Check exact device and mashup settings in LaraPaper.
+## Using the editor
 
-Keep the Compose Watch session running and use another terminal for `git pull`. Compose rebuilds the preview image when editor sources, npm dependencies, or the renderer build inputs change. The checkout is mounted into the preview, so PHP and plugin files are available as soon as they change. Refresh the browser to pick up changes when your drafts are saved.
+Open the published GitHub Pages app (or the locally served hosted build at [http://localhost:8080](http://localhost:8080)). Choose a plugin, sample state and layout. Edit Blade, Sample JSON, transform and settings in **Widget setup**. The browser preview renders the selected JSON payload. Use Ctrl+F or Cmd+F inside the editor to find text, and drag the divider to resize the panes. **Copy** copies the current draft and **Reset** restores the saved file. Save your files in the browser and use **Back up workspace** or **Export ZIP** to move your work elsewhere.
+
+The browser preview is HTML; check the final four-shade e-ink rendering on LaraPaper or the physical device.
 
 The gutter marks edited lines and errors. **Show changes** compares the draft with the loaded file, including removed lines. Click an error with a source line in the editor footer to jump to it. The preview keeps the last successful render while you fix errors.
 
-Use **Save to repo** in an edited tab to write that file to the local checkout. It works with existing Blade, sample JSON, JavaScript transform, and YAML settings files when you open the preview on localhost. Docker Compose gives the editor write access to `plugins/`. Review the saved edits with `git diff`, then commit and push them when ready. If the file has changed on disk since you started editing, use **Copy** to keep your draft, then select **Discard draft and reload** to open the current file.
-
 Use **Open plugins** on the left rail or in the page header on narrow screens to open the sidebar. Select a plugin by name or by its coloured initial in the collapsed rail. The active plugin appears in the page header. Use the **⋯** menu to rename, duplicate, export or delete a plugin. The sidebar marks the current plugin and any plugins with unsaved drafts. The theme control is at the bottom. **New plugin** creates a Blade template, sample JSON, a JavaScript transform and YAML settings.
 
-**Duplicate** opens a new copy of the saved plugin folder under `plugins/`, with all its sample states and files. Review the new folder with Git before committing.
+**Duplicate** opens a new copy of the saved plugin in the browser workspace, with all its sample states and files.
 
 **Export ZIP** downloads the saved Blade layouts, settings, transform and every saved JSON fixture under `fixtures/`. Import the ZIP into the hosted workspace to restore all sample states, including preview metadata. LaraPaper ignores the extra fixture files and uses its configured data strategy. Only include sample data that is safe to share. When exporting a static plugin without a transform or configured static data, the ZIP uses the current saved state or the first state for a plugin you haven't opened. Save your drafts before duplicating or exporting if you want to include those edits.
 
@@ -55,30 +54,6 @@ Select **Compare** in the Display toolbar to see all four layouts with the same 
 | Quadrant | 385 × 225 px |
 
 The device frame stays at the full 800 × 480 aspect ratio so you can see each widget in context. The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
-
-If the preview reports that Node.js could not start, rebuild and replace the running preview container from the repo folder.
-
-```sh
-docker compose up -d --build --force-recreate preview
-```
-
-The editor build installs Debian's system CA certificates. If `npm ci` still reports `UNABLE_TO_VERIFY_LEAF_SIGNATURE` on a network that inspects HTTPS, use the verified CA certificate for that network in PEM format. In PowerShell, set its path and include the Compose override for the build.
-
-```powershell
-$env:LARAPAPER_REGISTRY_CA = 'C:\path\to\trusted-ca.pem'
-docker compose -f compose.yaml -f compose.registry-ca.yaml up --build --watch preview
-```
-
-Compose makes the CA available during the editor dependency install. npm verifies HTTPS using its standard trust store plus the supplied CA. The build leaves the certificate out of the preview image.
-
-Docker includes the renderer and builds the editor. For the HTML preview outside Docker, use PHP 8.4+, mbstring, Composer, and Node.js 20+. Enable PHP’s zip extension if you want to export plugins.
-
-```sh
-composer install
-npm ci --prefix editor
-npm run build --prefix editor
-php -S 127.0.0.1:8080 -t preview
-```
 
 ## Plugin files
 

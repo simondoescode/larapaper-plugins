@@ -22,21 +22,31 @@ async function read(key) {
 }
 
 export const readWorkspace = () => read('current');
-export const readDrafts = async () => (await read('drafts')) ?? {};
+export const readDrafts = async (scope = 'drafts') => (await read(scope)) ?? {};
+export const readFolders = async () => (await read('folders')) ?? [];
+export async function writeFolders(folders) {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put(folders, 'folders');
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('Could not remember the folder.'));
+    });
+}
 
-export async function writeDrafts(changes) {
+export async function writeDrafts(changes, scope = 'drafts') {
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(store, 'readwrite');
         const storage = transaction.objectStore(store);
-        const request = storage.get('drafts');
+        const request = storage.get(scope);
         request.onsuccess = () => {
             const drafts = request.result ?? {};
             for (const [id, draft] of changes) {
                 if (draft === undefined) delete drafts[id];
                 else drafts[id] = draft;
             }
-            storage.put(drafts, 'drafts');
+            storage.put(drafts, scope);
         };
         transaction.oncomplete = () => resolve();
         transaction.onabort = () => reject(transaction.error ?? new Error('Could not save the browser drafts.'));
