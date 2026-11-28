@@ -86,6 +86,51 @@ function createPreviewPlugin(string $stage, string $target, int $owner, int $gro
         && @rename($stage, $target);
 }
 
+function createPreviewState(string $pluginDirectory, array $states, string $slug, mixed $fromState): void
+{
+    $fixtures = $pluginDirectory . '/fixtures';
+    if (!canManagePreviewPlugins($fixtures)) {
+        draftError('The fixture directory is read-only or unavailable.', 403);
+    }
+
+    $content = "{}\n";
+    if ($fromState !== null) {
+        if (!is_string($fromState) || !isset($states[$fromState])) {
+            draftError('The state you want to copy is no longer available.', 404);
+        }
+        $source = $states[$fromState]['fixture'];
+        $content = realpath($source) === $source ? @file_get_contents($source) : false;
+        if ($content === false || !is_array(json_decode($content, true))) {
+            draftError('The state you want to copy needs valid Sample JSON.', 422);
+        }
+    }
+
+    $target = $fixtures . '/' . $slug . '.json';
+    $file = @fopen($target, 'xb');
+    if ($file === false) {
+        if (file_exists($target) || is_link($target)) {
+            draftError('A state already uses this name.', 409);
+        }
+        draftError('Could not create the state fixture.', 500);
+    }
+
+    $written = false;
+    try {
+        $written = @fwrite($file, $content) === strlen($content) && fflush($file);
+        if ($written && fileowner($target) === 0) {
+            $owner = fileowner($fixtures);
+            $group = filegroup($fixtures);
+            $written = $owner !== false && $group !== false && setPluginOwnership($target, $owner, $group);
+        }
+    } finally {
+        fclose($file);
+        if (!$written) @unlink($target);
+    }
+    if (!$written) {
+        draftError('Could not write the state fixture.', 500);
+    }
+}
+
 function updatePreviewPlugins(string $directory, array $plugins): never
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -102,14 +147,16 @@ function updatePreviewPlugins(string $directory, array $plugins): never
     $action = $request['action'] ?? null;
     $key = $request['plugin'] ?? null;
     $slug = $request['slug'] ?? null;
-    if (!in_array($action, ['create', 'rename', 'delete'], true)) {
-        draftError('Choose whether to create, rename or delete a plugin.', 400);
+    if (!in_array($action, ['create', 'rename', 'delete', 'create-state'], true)) {
+        draftError('Choose a plugin or state operation.', 400);
     }
 
     if ($action !== 'delete') {
         if (!is_string($slug) || strlen($slug) > 64 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug)) {
-            draftError('Enter a name that makes a folder of up to 64 letters, numbers or hyphens.', 422);
+            draftError('Enter a name of up to 64 letters, numbers or hyphens.', 422);
         }
+    }
+    if ($action === 'create' || $action === 'rename') {
         $target = $directory . '/' . $slug;
         if (is_dir($target) || file_exists($target) || is_link($target)) {
             draftError('A folder or file already uses this name.', 409);
@@ -127,7 +174,10 @@ function updatePreviewPlugins(string $directory, array $plugins): never
     }
 
     $result = [];
-    if ($action === 'rename') {
+    if ($action === 'create-state') {
+        createPreviewState($source, $plugins[$key]['states'], $slug, $request['fromState'] ?? null);
+        $result['sample'] = $key . '/' . $slug;
+    } elseif ($action === 'rename') {
         if (!@rename($source, $target)) {
             draftError('Could not rename the plugin folder.', 500);
         }

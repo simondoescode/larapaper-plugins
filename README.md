@@ -20,6 +20,8 @@ Use **Save to repo** in an edited tab to write that file to the local checkout. 
 
 Use **Plugins** in the toolbar to open or collapse the sidebar. Select a plugin to open it, or use its **⋯** menu to rename or delete it. The sidebar marks the current plugin and any plugins with unsaved drafts. **New plugin** creates a Blade template, sample JSON, a JavaScript transform and YAML settings. Renames and deletions change the checkout under `plugins/`, so you can review them with Git.
 
+Use **State** in the Display toolbar to select a sample for the current plugin. **Add state** creates a fixture under the plugin’s `fixtures/` folder. Copy a saved state or start with blank JSON, then edit the new fixture in **Sample JSON**.
+
 Select **Compare** in the Display toolbar to see all four layouts with the same fixture and rendering mode. Click a layout card to choose its Blade file in the editor. In **Single** view, choose the layout from **Size**. If sizes share a Blade file, its draft updates each of those sizes. A draft of a size-specific template updates its own layout, and sample JSON drafts update all four.
 
 | Size | Preview area |

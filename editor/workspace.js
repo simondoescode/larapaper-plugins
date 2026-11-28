@@ -171,18 +171,21 @@ export function useWorkspace(initialSample, initialSize) {
         if (await load(view.sample, view.size)) dispatch({ type: 'discard', id });
     }
 
-    async function manage(operation, key, slug) {
+    async function manage(operation, key, slug, fromState) {
         if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
         if (pendingPlugin.current) return;
         pendingPlugin.current = true;
         try {
             const { view } = state.workspace;
             const result = await post(route({ plugins: '1' }), {
-                action: operation, plugin: key, slug,
+                action: operation, plugin: key, slug, fromState,
                 state: view?.plugin === key ? view?.sample.split('/')[1] : undefined,
             });
-            if (operation !== 'create') dispatch({ type: 'plugin', operation, key, sample: result.sample });
-            const sample = operation === 'create' || view?.plugin === key ? result.sample : view?.sample;
+            if (operation === 'rename' || operation === 'delete') {
+                dispatch({ type: 'plugin', operation, key, sample: result.sample });
+            }
+            const openResult = operation === 'create' || operation === 'create-state' || view?.plugin === key;
+            const sample = openResult ? result.sample : view?.sample;
             setNotice(result.warning ?? '');
             await load(sample ?? '', view?.size ?? 'full');
         } finally {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-    Alert, Box, ButtonBase, FormControlLabel, LinearProgress, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography,
+    Alert, Box, Button, ButtonBase, FormControlLabel, LinearProgress, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { route } from './workspace';
 import { sampleErrorPosition } from './code-editor';
@@ -108,13 +108,20 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
     </div>;
 }
 
-export function PreviewPane({ view, layouts, compare, setCompare, greys, setGreys, chooseSize, model, reports, onReport }) {
+export function PreviewPane({
+    view, layouts, compare, setCompare, greys, setGreys, chooseSize, states, chooseState, addState, model, reports, onReport,
+}) {
     const fixture = view.sections.find(section => section.key === 'data').files[0];
     const active = view.layouts.find(layout => layout.key === view.size);
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
         <Stack className="preview-controls" direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={1}>
             <Typography id="preview-title" variant="subtitle1" component="h2">Display</Typography>
+            <Box className="state-controls">
+                <Picker label="State" id="state" value={view.sample} onChange={chooseState}
+                    options={states.map(state => ({ value: state.sample, label: state.label }))} />
+                {view.canAddState && <Button variant="outlined" size="small" onClick={addState}>Add state</Button>}
+            </Box>
             <ToggleButtonGroup exclusive size="small" value={compare ? 'compare' : 'single'} aria-label="Preview mode"
                 onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
                 <ToggleButton value="single">Single</ToggleButton>

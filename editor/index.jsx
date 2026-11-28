@@ -152,8 +152,6 @@ function App() {
                     {active && <Stack direction="row" gap={1.5} className="selection-controls">
                         <Picker label="Plugin" id="plugin" value={active.key} onChange={key => openPlugin(catalog.find(plugin => plugin.key === key))}
                             options={catalog.map(plugin => ({ value: plugin.key, label: plugin.label }))} />
-                        {active.states.length > 1 && <Picker label="State" id="state" value={view.sample} onChange={sample => changeView(sample, view.size)}
-                            options={active.states.map(state => ({ value: state.sample, label: state.label }))} />}
                     </Stack>}
                     <Button className="theme-button" onClick={toggleTheme} startIcon={<ThemeIcon dark={dark} />} aria-pressed={dark}>
                         Dark mode
@@ -181,10 +179,13 @@ function App() {
                         report={sourceReport} jump={jump} setJump={setJump} />
                     <Divider share={share} setShare={setShare} />
                     <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare} greys={greys}
-                        setGreys={setGreys} chooseSize={chooseSize} model={model} reports={reports} onReport={onReport} />
+                        setGreys={setGreys} chooseSize={chooseSize} states={active.states}
+                        chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
+                        model={model} reports={reports} onReport={onReport} />
                 </Box>}
             </Box>
-            {operation && <PluginDialog operation={operation} model={model} onClose={() => setOperation(null)} />}
+            {operation && <PluginDialog operation={operation} model={model}
+                onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
         </Box>
     </ThemeProvider>;
 }
