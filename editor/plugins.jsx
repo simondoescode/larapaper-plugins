@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import {
     Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Drawer,
-    IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Paper, Stack, TextField, Typography,
+    FormControlLabel, IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Paper, Radio, RadioGroup,
+    Stack, TextField, Typography,
 } from '@mui/material';
 
 function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
@@ -60,18 +61,22 @@ function folderName(name) {
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-export function PluginDialog({ operation, onClose, model }) {
+export function PluginDialog({ operation, onClose, onStateCreated, model }) {
     const { mode, plugin } = operation;
     const [name, setName] = useState(mode === 'rename' ? plugin.label : '');
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
+    const [startFrom, setStartFrom] = useState('saved');
     const slug = folderName(name);
     const deleting = mode === 'delete';
     const create = mode === 'create';
+    const addingState = mode === 'create-state';
+    const selectedState = addingState ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
     const unsaved = plugin && Object.keys(model.drafts).some(id => id.startsWith(plugin.key + '/'));
-    const title = create ? 'New plugin' : mode === 'rename' ? 'Rename ' + plugin.label : 'Delete ' + plugin.label + '?';
-    const submitLabel = create ? 'Create plugin' : mode === 'rename' ? 'Rename plugin' : 'Delete plugin';
-    const valid = deleting || (slug.length > 0 && slug.length <= 64 && slug !== plugin?.key);
+    const title = addingState ? 'Add state' : create ? 'New plugin'
+        : mode === 'rename' ? 'Rename ' + plugin.label : 'Delete ' + plugin.label + '?';
+    const submitLabel = addingState ? 'Create state' : create ? 'Create plugin' : mode === 'rename' ? 'Rename plugin' : 'Delete plugin';
+    const valid = deleting || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key));
 
     async function submit(event) {
         event.preventDefault();
@@ -79,7 +84,9 @@ export function PluginDialog({ operation, onClose, model }) {
         setPending(true);
         setError('');
         try {
-            await model.manage(mode, plugin?.key, deleting ? undefined : slug);
+            const fromState = startFrom === 'saved' ? selectedState?.sample.split('/')[1] : undefined;
+            await model.manage(mode, plugin?.key, deleting ? undefined : slug, fromState);
+            if (addingState) onStateCreated();
             onClose();
         } catch (failure) {
             setError(failure.message);
@@ -97,13 +104,20 @@ export function PluginDialog({ operation, onClose, model }) {
                     {deleting
                         ? 'This removes plugins/' + plugin.key + '/ and all its files from the local checkout.'
                             + (unsaved ? ' Unsaved drafts for this plugin will also be discarded.' : '')
-                        : create ? 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'
+                        : addingState ? 'Create a sample JSON fixture for ' + plugin.label + '.'
+                            : create ? 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'
                             : 'Renaming moves the plugin’s folder and keeps its files and drafts.'}
                 </DialogContentText>
-                {!deleting && <TextField label="Plugin name" value={name} autoFocus fullWidth required size="small" disabled={pending}
+                {!deleting && <TextField label={addingState ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
                     slotProps={{ htmlInput: { maxLength: 100 } }}
-                    helperText={slug ? 'plugins/' + slug + '/' : undefined}
+                    helperText={slug ? (addingState ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
                     onChange={event => { setName(event.target.value); setError(''); }} />}
+                {addingState && selectedState && <RadioGroup aria-label="Starting data" value={startFrom}
+                    onChange={event => { setStartFrom(event.target.value); setError(''); }} sx={{ mt: 1 }}>
+                    <FormControlLabel value="saved" control={<Radio size="small" />} disabled={pending}
+                        label={'Copy saved JSON from ' + selectedState.label} />
+                    <FormControlLabel value="blank" control={<Radio size="small" />} disabled={pending} label="Start with blank JSON" />
+                </RadioGroup>}
                 {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
             </DialogContent>
             <DialogActions>

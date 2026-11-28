@@ -97,6 +97,7 @@ function previewWorkspace(
         'sample' => $sample,
         'sampleLabel' => $plugins[$pluginKey]['label'] . ' · ' . $plugins[$pluginKey]['states'][$stateKey]['label'],
         'plugin' => $pluginKey,
+        'canAddState' => $canManage && canManagePreviewPlugins(dirname($fixture)),
         'size' => $size,
         'sections' => $sections,
         'layouts' => $views,

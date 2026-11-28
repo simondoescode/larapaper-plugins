@@ -278,6 +278,24 @@
     min-width: 108px;
 }
 
+.state-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.state-controls .picker {
+    width: min(145px, 40vw);
+}
+
+.state-controls .MuiNativeSelect-select {
+    text-overflow: ellipsis;
+}
+
+.state-controls .MuiButton-root {
+    white-space: nowrap;
+}
+
 .preview-controls .greys-control {
     margin-inline: auto 0;
 }
