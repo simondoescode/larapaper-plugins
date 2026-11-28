@@ -87,11 +87,21 @@ foreach ($layouts as $key => $option) {
 $template = $templates[$size];
 $sampleLabel = $plugin['label'] . ' · ' . $state['label'];
 $greys = ($_GET['greys'] ?? '') === '1';
+require $root . '/renderer/save.php';
+$savePaths = [
+    basename($template) => $template,
+    basename($state['fixture']) => $state['fixture'],
+    'transform.js' => $pluginDirectory . '/transform.js',
+    'settings.yml' => $pluginDirectory . '/settings.yml',
+];
+$saveUrl = '?' . http_build_query(['save' => '1', 'sample' => $selected, 'size' => $size]);
+if (($_GET['save'] ?? '') === '1') {
+    savePreviewFile($root, $savePaths);
+}
 if (($_GET['screen'] ?? '') === '1') {
     $editing = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
     $draft = [];
     if ($editing) {
-        require $root . '/renderer/draft.php';
         $draft = readPreviewDraft();
     }
 
@@ -202,6 +212,7 @@ if (($_GET['screen'] ?? '') === '1') {
 $compare = ($_GET['compare'] ?? '') === '1';
 $visibleLayouts = $compare ? $layouts : [$size => $layout];
 $screenQuery = ['sample' => $selected, 'screen' => '1'];
+$fixtureRevision = substr(@hash_file('sha256', $state['fixture']) ?: '', 0, 12);
 if ($greys) {
     $screenQuery['greys'] = '1';
 }
@@ -346,7 +357,11 @@ $sourceIndex = 0;
                 <div class="preview-displays<?= $compare ? ' is-comparing' : '' ?>">
                     <?php foreach ($visibleLayouts as $key => $option): ?>
                         <?php
-                        $screenUrl = '?' . http_build_query($screenQuery + ['size' => $key]);
+                        $templateRevision = substr(@hash_file('sha256', $templates[$key]) ?: '', 0, 12);
+                        $screenUrl = '?' . http_build_query($screenQuery + [
+                            'size' => $key,
+                            'revision' => $templateRevision . '-' . $fixtureRevision,
+                        ]);
                         $layoutUrl = '?' . http_build_query(
                             array_diff_key($screenQuery, ['screen' => true]) + ['size' => $key, 'compare' => '1']
                         );
@@ -418,6 +433,8 @@ $sourceIndex = 0;
                                         'settings.yml', 'Sample settings.yml' => 'settings',
                                         default => $section['editor'] ?? null,
                                     };
+                                    $canSave = $editor !== null && $source !== false && isset($savePaths[$filename])
+                                        && canSavePreviewFile($root, $savePaths[$filename]);
                                     ?>
                                     <div class="source-file flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-2 text-sm">
                                         <code><?= htmlspecialchars($filename) ?></code>
@@ -428,16 +445,27 @@ $sourceIndex = 0;
                                                     <button type="button" data-reset="<?= $sourceId ?>" aria-label="Reset <?= htmlspecialchars($filename) ?>" hidden>Reset</button>
                                                 <?php endif ?>
                                                 <button type="button" data-copy="<?= $sourceId ?>" aria-label="Copy <?= htmlspecialchars($filename) ?>">Copy</button>
-                                                <span role="status"></span>
+                                                <?php if ($canSave): ?>
+                                                    <button type="button" data-save="<?= $sourceId ?>" hidden disabled>Save to repo</button>
+                                                    <button type="button" data-reload="<?= $sourceId ?>" hidden>Discard draft and reload</button>
+                                                <?php endif ?>
+                                                <span data-copy-status role="status"></span>
                                             </div>
                                         <?php endif ?>
                                     </div>
+                                    <?php if ($canSave): ?>
+                                        <p data-save-status="<?= $sourceId ?>" role="status" class="text-sm" hidden></p>
+                                    <?php endif ?>
                                     <?php if ($source === false): ?>
                                         <p>Could not read this file.</p>
                                     <?php elseif ($editor !== null): ?>
                                         <textarea id="<?= $sourceId ?>" class="draft-editor" rows="<?= $editor === 'blade' ? 14 : 8 ?>"
                                                   aria-label="<?= htmlspecialchars($filename) ?>" spellcheck="false" autocomplete="off" wrap="off"
-                                                  data-editor="<?= $editor ?>" data-file="<?= htmlspecialchars($pluginKey . '/' . $filename) ?>"><?=
+                                                  data-editor="<?= $editor ?>" data-file="<?= htmlspecialchars($pluginKey . '/' . $filename) ?>"
+                                                  <?php if ($canSave): ?>
+                                                      data-save-url="<?= htmlspecialchars($saveUrl) ?>" data-filename="<?= htmlspecialchars($filename) ?>"
+                                                      data-revision="<?= hash('sha256', $source) ?>"
+                                                  <?php endif ?>><?=
                                             "\n" . htmlspecialchars($source)
                                         ?></textarea>
                                     <?php else: ?>
@@ -473,6 +501,7 @@ $sourceIndex = 0;
         const supportedModes = createEditor?.supportedModes ?? ['blade', 'data'];
         const codeEditor = createEditor?.(setup, document.querySelector('.workspace-divider'));
         const drafts = new Map();
+        const saves = new Map();
         let previewRequest;
         let draftRequest;
         let draftTimer;
@@ -482,7 +511,14 @@ $sourceIndex = 0;
 
         function prepareDraftFields(container) {
             container.querySelectorAll('textarea[data-file]').forEach(editor => {
-                editor.value = drafts.get(editor.dataset.file) ?? editor.defaultValue;
+                const draft = drafts.get(editor.dataset.file);
+                if (draft) {
+                    editor.defaultValue = draft.original;
+                    if (editor.dataset.saveUrl) editor.dataset.revision = draft.revision;
+                    editor.value = draft.value;
+                }
+                updateReset(editor);
+                updateSave(editor);
                 if (!createEditor || supportedModes.includes(editor.dataset.editor)) return;
 
                 // Older editor bundles apply JSON linting to every non-Blade file.
@@ -597,8 +633,90 @@ $sourceIndex = 0;
         }
 
         function updateReset(editor) {
-            const button = setup.querySelector(`[data-reset="${editor.id}"]`);
+            const button = editor.closest('.editor-panel').querySelector(`[data-reset="${editor.id}"]`);
             button.hidden = editor.value === editor.defaultValue;
+        }
+
+        function updateSave(editor) {
+            if (!editor.dataset.saveUrl) return;
+            const save = saves.get(editor.dataset.file);
+            const panel = editor.closest('.editor-panel');
+            const button = panel.querySelector(`[data-save="${editor.id}"]`);
+            const reload = panel.querySelector(`[data-reload="${editor.id}"]`);
+            const status = panel.querySelector(`[data-save-status="${editor.id}"]`);
+            button.hidden = false;
+            button.disabled = Boolean(save?.pending || save?.conflict) || editor.value === editor.defaultValue;
+            button.textContent = save?.pending ? 'Saving…' : 'Save to repo';
+            reload.hidden = !save?.conflict;
+            status.textContent = save?.message ?? '';
+            status.hidden = !save?.message;
+            status.classList.toggle('draft-error', Boolean(save?.error));
+        }
+
+        function visibleEditor(file) {
+            return [...files.querySelectorAll('textarea[data-file]')].find(field => field.dataset.file === file);
+        }
+
+        async function saveDraft(editor) {
+            const { file, filename, saveUrl } = editor.dataset;
+            const draft = drafts.get(file);
+            if (!draft || saves.get(file)?.pending) return;
+
+            const save = { pending: true };
+            saves.set(file, save);
+            updateSave(editor);
+
+            try {
+                const response = await fetch(saveUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ file: filename, revision: draft.revision, content: draft.value }),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.revision) {
+                    save.conflict = response.status === 409;
+                    throw new Error(result.error ?? 'Could not save the plugin file.');
+                }
+
+                const latest = drafts.get(file).value;
+                if (latest === draft.value) drafts.delete(file);
+                else drafts.set(file, { value: latest, original: draft.value, revision: result.revision });
+                const visible = visibleEditor(file);
+                if (visible) {
+                    visible.defaultValue = draft.value;
+                    visible.dataset.revision = result.revision;
+                    visible.value = latest;
+                    codeEditor?.updateBaseline?.(visible);
+                    updateReset(visible);
+                }
+                save.message = latest === draft.value ? 'Saved to repo' : 'Saved to repo. You have newer edits.';
+
+                const fixture = files.querySelector('textarea[data-editor="data"]')?.dataset.file;
+                let refresh = false;
+                for (const frame of displayedFrames()) {
+                    if (frame.dataset.template !== file && fixture !== file) continue;
+                    const url = new URL(frame.dataset.source ?? frame.src, window.location.href);
+                    url.searchParams.set('revision', result.revision);
+                    frame.dataset.source = url.href;
+                    refresh = true;
+                }
+                if (previewRequest) {
+                    refreshPreview(false);
+                } else if (refresh) {
+                    clearTimeout(draftTimer);
+                    draftRequest?.abort();
+                    renderDraft();
+                }
+            } catch (error) {
+                save.error = true;
+                save.message = error.message;
+                const latest = drafts.get(file);
+                if (latest?.value === latest?.original) drafts.delete(file);
+            } finally {
+                save.pending = false;
+                const visible = visibleEditor(file);
+                if (visible) updateSave(visible);
+            }
         }
 
         function displayedFrames() {
@@ -615,7 +733,7 @@ $sourceIndex = 0;
 
             const finish = startFrameLoad(frame);
             try {
-                const options = body === undefined ? { signal } : {
+                const options = body === undefined ? { signal, cache: 'no-store' } : {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body,
@@ -662,7 +780,7 @@ $sourceIndex = 0;
         async function renderDraft() {
             const dataEditor = setup.querySelector('textarea[data-editor="data"]');
             const bladeEditor = setup.querySelector('textarea[data-editor="blade"]');
-            const data = dataEditor ? drafts.get(dataEditor.dataset.file) : undefined;
+            const data = drafts.get(dataEditor?.dataset.file)?.value;
             codeEditor?.markBladeError(bladeEditor);
             const sampleError = data === undefined ? null : codeEditor?.checkSample(dataEditor);
             if (sampleError) {
@@ -675,7 +793,7 @@ $sourceIndex = 0;
             showStatus('Rendering…');
             const frames = displayedFrames();
             const results = await Promise.allSettled(frames.map(frame => {
-                const blade = drafts.get(frame.dataset.template);
+                const blade = drafts.get(frame.dataset.template)?.value;
                 const body = blade === undefined && data === undefined ? undefined : JSON.stringify({ blade, data });
                 return renderFrame(frame, body, request.signal);
             }));
@@ -709,8 +827,12 @@ $sourceIndex = 0;
             if (!editor.matches('textarea[data-file]')) return;
 
             updateReset(editor);
-            if (editor.value === editor.defaultValue) drafts.delete(editor.dataset.file);
-            else drafts.set(editor.dataset.file, editor.value);
+            const { file, revision } = editor.dataset;
+            const save = saves.get(file);
+            if (editor.value === editor.defaultValue && !save?.pending) drafts.delete(file);
+            else drafts.set(file, { value: editor.value, original: editor.defaultValue, revision });
+            if (save && !save.pending && !save.conflict) saves.delete(file);
+            updateSave(editor);
 
             if (editor.dataset.editor !== 'blade' && editor.dataset.editor !== 'data') return;
 
@@ -731,7 +853,7 @@ $sourceIndex = 0;
             }
 
             try {
-                const response = await fetch(settingsUrl(), { signal: request.signal });
+                const response = await fetch(settingsUrl(), { signal: request.signal, cache: 'no-store' });
                 if (!response.ok) throw new Error('Preview request failed.');
                 const markup = await response.text();
                 if (request.signal.aborted) return;
@@ -776,7 +898,6 @@ $sourceIndex = 0;
                 prepareDraftFields(nextFiles);
                 files.replaceChildren(...nextFiles.childNodes);
                 codeEditor?.activate();
-                setup.querySelectorAll('textarea[data-file]').forEach(updateReset);
                 history.replaceState(null, '', settingsUrl());
                 renderDraft();
             } catch {
@@ -819,6 +940,19 @@ $sourceIndex = 0;
         displays.querySelectorAll('iframe').forEach(frame => watchInitialLoad(frame));
 
         setup.addEventListener('click', async event => {
+            const save = event.target.closest('[data-save]');
+            if (save) {
+                await saveDraft(document.getElementById(save.dataset.save));
+                return;
+            }
+            const reload = event.target.closest('[data-reload]');
+            if (reload) {
+                const file = document.getElementById(reload.dataset.reload).dataset.file;
+                drafts.delete(file);
+                saves.delete(file);
+                refreshPreview();
+                return;
+            }
             const reset = event.target.closest('[data-reset]');
             if (reset) {
                 const editor = document.getElementById(reset.dataset.reset);
@@ -834,7 +968,7 @@ $sourceIndex = 0;
             if (!button) return;
 
             const code = document.getElementById(button.dataset.copy);
-            const status = button.parentElement.querySelector('[role="status"]');
+            const status = button.parentElement.querySelector('[data-copy-status]');
             try {
                 const source = code instanceof HTMLTextAreaElement ? code.value : code.textContent;
                 await navigator.clipboard.writeText(source);

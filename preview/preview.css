@@ -615,6 +615,13 @@ button {
     padding: 2px 8px;
 }
 
+.source-file button:disabled {
+    color: var(--muted);
+    border-color: var(--divider);
+    background: transparent;
+    cursor: default;
+}
+
 .source-file [data-diff] {
     color: var(--accent);
     background: transparent;
@@ -689,7 +696,8 @@ button {
     overflow-wrap: anywhere;
 }
 
-#draft-status.draft-error {
+#draft-status.draft-error,
+.editor-panel [data-save-status].draft-error {
     color: light-dark(#a12e24, #ffa9a2);
 }
 

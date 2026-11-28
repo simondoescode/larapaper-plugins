@@ -14,6 +14,8 @@ Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if
 
 The gutter marks edited lines and errors. **Show changes** compares the draft with the loaded file, including removed lines. Click an error with a source line in the editor footer to jump to it. The preview keeps the last successful render while you fix errors.
 
+Use **Save to repo** in an edited tab to write that file to the local checkout. It works with existing Blade, sample JSON, JavaScript transform, and YAML settings files when you open the preview on localhost. Docker Compose gives the editor write access to `plugins/`. Review the saved edits with `git diff`, then commit and push them when ready. If the file has changed on disk since you started editing, use **Copy** to keep your draft, then select **Discard draft and reload** to open the current file.
+
 Select **Compare** in the Display toolbar to see all four layouts with the same fixture and rendering mode. Click a layout card to choose its Blade file in the editor. In **Single** view, choose the layout from **Size**. If sizes share a Blade file, its draft updates each of those sizes. A draft of a size-specific template updates its own layout, and sample JSON drafts update all four.
 
 | Size | Preview area |
