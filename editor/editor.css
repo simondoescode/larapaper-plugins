@@ -4,14 +4,16 @@
 
 .app-shell {
     display: flex;
-    flex-direction: column;
     height: 100dvh;
     overflow: hidden;
 }
 
 .workspace-body {
+    position: relative;
     display: flex;
+    flex-direction: column;
     flex: 1;
+    min-width: 0;
     min-height: 0;
 }
 
