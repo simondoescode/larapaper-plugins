@@ -1,9 +1,16 @@
 (() => {
+    const toggle = document.querySelector('#toggle-plugins');
+    const sidebar = document.querySelector('#plugin-sidebar');
+    const list = document.querySelector('#plugin-list');
+    const rowTemplate = document.querySelector('#plugin-row');
+    const scrim = document.querySelector('#plugin-scrim');
+    const workspace = document.querySelector('[data-plugin-workspace]');
+    const docked = window.matchMedia('(min-width: 1100px)');
+    const storageKey = 'larapaper-plugins-sidebar';
     const dialog = document.querySelector('#plugin-manager');
     const form = dialog.querySelector('#plugin-operation');
     const title = dialog.querySelector('#plugin-dialog-title');
     const description = dialog.querySelector('#plugin-description');
-    const actions = dialog.querySelector('#plugin-actions');
     const nameField = dialog.querySelector('#plugin-name-field');
     const name = dialog.querySelector('#plugin-name');
     const folder = dialog.querySelector('#plugin-folder');
@@ -15,7 +22,68 @@
     const preview = window.pluginPreview;
     let action;
     let selected;
+    let dialogOpener;
     let pending = false;
+
+    function focusSidebar() {
+        (list.querySelector('[aria-current]') ?? sidebar.querySelector('[data-new-plugin]')).focus();
+    }
+
+    function closeRowActions({ restoreFocus = false } = {}) {
+        const open = list.querySelector('.plugin-row-more[aria-expanded="true"]');
+        if (!open) return;
+        open.setAttribute('aria-expanded', 'false');
+        open.closest('.plugin-row').querySelector('.plugin-row-actions').hidden = true;
+        if (restoreFocus) open.focus();
+    }
+
+    function setSidebar(open, focus = false) {
+        sidebar.hidden = !open;
+        const overlayOpen = open && !docked.matches;
+        scrim.hidden = !overlayOpen;
+        workspace.inert = overlayOpen;
+        toggle.setAttribute('aria-expanded', String(open));
+        if (!open) closeRowActions();
+        if (docked.matches) {
+            try {
+                localStorage.setItem(storageKey, String(open));
+            } catch {}
+        }
+        if (focus) {
+            if (open) focusSidebar();
+            else toggle.focus();
+        }
+    }
+
+    function updateRows() {
+        for (const row of list.children) {
+            const open = row.querySelector('.plugin-open');
+            if (row.dataset.key === picker.value) open.setAttribute('aria-current', 'true');
+            else open.removeAttribute('aria-current');
+            row.querySelector('.plugin-unsaved').hidden = !preview.hasDrafts(row.dataset.key);
+        }
+    }
+
+    function updateCatalog() {
+        const options = Array.from(picker?.options ?? []);
+        if (options.length !== list.children.length || options.some((option, index) =>
+            option.value !== list.children[index].dataset.key
+            || option.textContent.trim() !== list.children[index].querySelector('.plugin-row-name').textContent)) {
+            const hadFocus = list.contains(document.activeElement);
+            list.replaceChildren(...options.map(option => {
+                const row = rowTemplate.content.firstElementChild.cloneNode(true);
+                const label = option.textContent.trim();
+                row.dataset.key = option.value;
+                row.querySelector('.plugin-row-name').textContent = label;
+                row.querySelector('.plugin-row-more').setAttribute('aria-label', 'Actions for ' + label);
+                return row;
+            }));
+            updateRows();
+            if (hadFocus) focusSidebar();
+            return;
+        }
+        updateRows();
+    }
 
     function folderName() {
         return name.value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
@@ -33,16 +101,16 @@
         feedback.hidden = !message;
     }
 
-    function showMode(mode) {
+    function openDialog(mode, plugin, opener) {
         action = mode;
-        const needsName = mode === 'create' || mode === 'rename';
-        actions.hidden = Boolean(mode);
-        submit.hidden = !mode;
+        selected = plugin;
+        dialogOpener = opener;
+        const needsName = mode !== 'delete';
+        submit.hidden = false;
         nameField.hidden = !needsName;
         name.disabled = !needsName;
         submit.disabled = false;
         submit.classList.toggle('plugin-danger', mode === 'delete');
-        cancel.textContent = mode ? 'Cancel' : 'Close';
         showFeedback();
 
         if (mode === 'create') {
@@ -55,38 +123,76 @@
             description.textContent = 'Renaming moves the plugin’s folder and keeps its files and drafts.';
             submit.textContent = 'Rename plugin';
             name.value = selected.label;
-        } else if (mode === 'delete') {
+        } else {
             title.textContent = 'Delete ' + selected.label + '?';
             description.textContent = 'This removes plugins/' + selected.key + '/ and all its files from the local checkout.'
                 + (preview?.hasDrafts(selected.key) ? ' Unsaved drafts for this plugin will also be discarded.' : '');
             submit.textContent = 'Delete plugin';
-        } else {
-            title.textContent = 'Manage plugins';
-            description.textContent = selected.label + ' · plugins/' + selected.key + '/';
         }
 
+        dialog.showModal();
         if (needsName) {
             updateFolder();
             name.focus();
             if (mode === 'rename') name.select();
-        } else if (mode) {
-            cancel.focus();
         } else {
-            actions.querySelector('button').focus();
+            cancel.focus();
         }
     }
 
-    document.querySelectorAll('[data-manage-plugins]').forEach(button => {
-        button.hidden = false;
-        button.addEventListener('click', () => {
-            selected = picker ? { key: picker.value, label: picker.selectedOptions[0].textContent.trim() } : null;
-            dialog.showModal();
-            showMode(selected ? null : 'create');
-        });
+    let initiallyOpen = false;
+    try {
+        initiallyOpen = docked.matches && localStorage.getItem(storageKey) === 'true';
+    } catch {}
+    updateCatalog();
+    setSidebar(initiallyOpen);
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => setSidebar(sidebar.hidden, true));
+    scrim.addEventListener('click', () => setSidebar(false, true));
+    docked.addEventListener('change', () => setSidebar(!sidebar.hidden));
+    picker?.addEventListener('change', updateRows);
+    document.addEventListener('plugin-list-change', updateCatalog);
+    document.addEventListener('plugin-drafts-change', updateRows);
+
+    list.addEventListener('click', event => {
+        const row = event.target.closest('.plugin-row');
+        if (!row) return;
+        const more = row.querySelector('.plugin-row-more');
+        const key = row.dataset.key;
+        const mode = event.target.closest('[data-plugin-mode]')?.dataset.pluginMode;
+        if (mode) {
+            closeRowActions();
+            openDialog(mode, { key, label: row.querySelector('.plugin-row-name').textContent }, more);
+        } else if (event.target.closest('.plugin-open')) {
+            closeRowActions();
+            if (picker.value !== key) {
+                picker.value = key;
+                picker.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (!docked.matches) setSidebar(false, true);
+        } else if (event.target.closest('.plugin-row-more')) {
+            const wasOpen = more.getAttribute('aria-expanded') === 'true';
+            closeRowActions();
+            if (!wasOpen) {
+                more.setAttribute('aria-expanded', 'true');
+                row.querySelector('.plugin-row-actions').hidden = false;
+            }
+        }
     });
-    actions.addEventListener('click', event => {
-        const button = event.target.closest('[data-plugin-mode]');
-        if (button) showMode(button.dataset.pluginMode);
+    document.addEventListener('click', event => {
+        if (!event.target.closest('.plugin-row')) closeRowActions();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || dialog.open || sidebar.hidden) return;
+        if (list.querySelector('.plugin-row-more[aria-expanded="true"]')) {
+            closeRowActions({ restoreFocus: sidebar.contains(event.target) });
+        } else if (!docked.matches || sidebar.contains(event.target) || event.target === toggle) {
+            setSidebar(false, true);
+        }
+    });
+    document.querySelectorAll('[data-new-plugin]').forEach(button => {
+        button.hidden = false;
+        button.addEventListener('click', () => openDialog('create', null, button));
     });
     name.addEventListener('input', () => {
         updateFolder();
@@ -95,6 +201,10 @@
     cancel.addEventListener('click', () => dialog.close());
     dialog.addEventListener('cancel', event => {
         if (pending) event.preventDefault();
+    });
+    dialog.addEventListener('close', () => {
+        if (dialogOpener?.isConnected && !dialogOpener.closest('[hidden], [inert]')) dialogOpener.focus();
+        else if (!sidebar.hidden) focusSidebar();
     });
 
     form.addEventListener('submit', async event => {
@@ -118,7 +228,8 @@
                     action,
                     plugin: selected?.key,
                     slug: action === 'delete' ? undefined : folderName(),
-                    state: document.querySelector('#state')?.value.split('/')[1],
+                    state: selected?.key === picker?.value
+                        ? document.querySelector('#state')?.value.split('/')[1] : undefined,
                 }),
             });
             const result = await response.json().catch(() => ({}));

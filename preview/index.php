@@ -287,6 +287,12 @@ $sourceIndex = 0;
     <main>
         <header class="preview-toolbar">
             <h1>LaraPaper preview</h1>
+            <?php if ($canManagePlugins): ?>
+                <button type="button" id="toggle-plugins" aria-controls="plugin-sidebar" aria-expanded="false" hidden>
+                    <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+                    Plugins
+                </button>
+            <?php endif ?>
             <?php if ($hasPlugin): ?>
             <form method="get" id="preview-settings">
                 <div class="field">
@@ -304,9 +310,6 @@ $sourceIndex = 0;
                         <?php endforeach ?>
                     </select>
                 </div>
-                <?php if ($canManagePlugins): ?>
-                    <button type="button" data-manage-plugins aria-haspopup="dialog" hidden>Manage plugins</button>
-                <?php endif ?>
                 <noscript><button type="submit">Preview</button></noscript>
             </form>
             <?php endif ?>
@@ -315,18 +318,44 @@ $sourceIndex = 0;
         <?php if ($canManagePlugins): ?>
             <p id="plugin-notice" class="plugin-notice" role="status" hidden></p>
         <?php endif ?>
+        <div class="preview-content">
+        <?php if ($canManagePlugins): ?>
+            <aside id="plugin-sidebar" class="plugin-sidebar" aria-labelledby="plugin-sidebar-title" hidden>
+                <div class="plugin-sidebar-heading">
+                    <h2 id="plugin-sidebar-title">Plugins</h2>
+                    <button type="button" data-new-plugin aria-haspopup="dialog">New plugin</button>
+                </div>
+                <ul id="plugin-list" class="plugin-list"></ul>
+                <template id="plugin-row">
+                    <li class="plugin-row">
+                        <div class="plugin-row-controls">
+                            <button type="button" class="plugin-open">
+                                <span class="plugin-row-name"></span>
+                                <span class="plugin-unsaved" hidden>Unsaved</span>
+                            </button>
+                            <button type="button" class="plugin-row-more" aria-expanded="false">⋯</button>
+                        </div>
+                        <div class="plugin-row-actions" hidden>
+                            <button type="button" data-plugin-mode="rename" aria-haspopup="dialog">Rename</button>
+                            <button type="button" data-plugin-mode="delete" aria-haspopup="dialog" class="plugin-danger-outline">Delete</button>
+                        </div>
+                    </li>
+                </template>
+            </aside>
+            <div id="plugin-scrim" class="plugin-scrim" aria-hidden="true" hidden></div>
+        <?php endif ?>
         <?php if (!$hasPlugin): ?>
-            <section class="plugins-empty">
+            <section class="plugins-empty" data-plugin-workspace>
                 <h2>No plugins yet</h2>
                 <?php if ($canManagePlugins): ?>
                     <p>Create a plugin to start editing its template and sample data.</p>
-                    <button type="button" data-manage-plugins aria-haspopup="dialog" hidden>New plugin</button>
+                    <button type="button" data-new-plugin aria-haspopup="dialog" hidden>New plugin</button>
                 <?php else: ?>
                     <p>The plugins directory needs to be writable to create a plugin here.</p>
                 <?php endif ?>
             </section>
         <?php else: ?>
-        <div class="preview-workspace">
+        <div class="preview-workspace" data-plugin-workspace>
             <section class="preview-pane" aria-labelledby="preview-title">
                 <div class="preview-heading">
                     <h2 id="preview-title">Display</h2>
@@ -504,17 +533,13 @@ $sourceIndex = 0;
             </section>
         </div>
         <?php endif ?>
+        </div>
     </main>
     <?php if ($canManagePlugins): ?>
         <dialog id="plugin-manager" aria-labelledby="plugin-dialog-title" aria-describedby="plugin-description">
             <form id="plugin-operation">
-                <h2 id="plugin-dialog-title">Manage plugins</h2>
+                <h2 id="plugin-dialog-title"></h2>
                 <p id="plugin-description"></p>
-                <div id="plugin-actions" class="plugin-actions">
-                    <button type="button" data-plugin-mode="create">New plugin</button>
-                    <button type="button" data-plugin-mode="rename">Rename</button>
-                    <button type="button" data-plugin-mode="delete" class="plugin-danger-outline">Delete</button>
-                </div>
                 <div id="plugin-name-field" hidden>
                     <label for="plugin-name">Plugin name</label>
                     <input id="plugin-name" maxlength="100" autocomplete="off" required>
@@ -522,7 +547,7 @@ $sourceIndex = 0;
                 </div>
                 <p id="plugin-feedback" role="status" hidden></p>
                 <div class="plugin-dialog-footer">
-                    <button type="button" id="plugin-cancel">Close</button>
+                    <button type="button" id="plugin-cancel">Cancel</button>
                     <button type="submit" id="plugin-submit" hidden></button>
                 </div>
             </form>
@@ -763,6 +788,7 @@ $sourceIndex = 0;
                 save.pending = false;
                 const visible = visibleEditor(file);
                 if (visible) updateSave(visible);
+                document.dispatchEvent(new Event('plugin-drafts-change'));
             }
         }
 
@@ -876,10 +902,12 @@ $sourceIndex = 0;
             updateReset(editor);
             const { file, revision } = editor.dataset;
             const save = saves.get(file);
+            const wasDraft = drafts.has(file);
             if (editor.value === editor.defaultValue && !save?.pending) drafts.delete(file);
             else drafts.set(file, { value: editor.value, original: editor.defaultValue, revision });
             if (save && !save.pending && !save.conflict) saves.delete(file);
             updateSave(editor);
+            if (drafts.has(file) !== wasDraft) document.dispatchEvent(new Event('plugin-drafts-change'));
 
             if (editor.dataset.editor !== 'blade' && editor.dataset.editor !== 'data') return;
 
@@ -916,6 +944,7 @@ $sourceIndex = 0;
                 if (nextPlugin.innerHTML !== plugin.innerHTML || nextPluginValue !== plugin.value) {
                     plugin.replaceChildren(...nextPlugin.childNodes);
                     plugin.value = nextPluginValue;
+                    document.dispatchEvent(new Event('plugin-list-change'));
                 }
                 if (nextState.innerHTML !== state.innerHTML || nextStateValue !== state.value) {
                     state.replaceChildren(...nextState.childNodes);
@@ -985,7 +1014,7 @@ $sourceIndex = 0;
                     }
                 }
                 const url = settingsUrl();
-                url.searchParams.set('sample', sample);
+                if (action === 'create' || plugin.value === key) url.searchParams.set('sample', sample);
                 await refreshPreview(true, url);
             },
         };
@@ -1030,6 +1059,7 @@ $sourceIndex = 0;
                 const file = document.getElementById(reload.dataset.reload).dataset.file;
                 drafts.delete(file);
                 saves.delete(file);
+                document.dispatchEvent(new Event('plugin-drafts-change'));
                 refreshPreview();
                 return;
             }
