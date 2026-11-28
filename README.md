@@ -14,7 +14,7 @@ Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if
 
 The gutter marks edited lines and errors. **Show changes** compares the draft with the loaded file, including removed lines. Click an error with a source line in the editor footer to jump to it. The preview keeps the last successful render while you fix errors.
 
-Turn on **Compare sizes** to see all four layouts with the same fixture and rendering mode. The **Size** selector chooses the Blade file in the editor. If sizes share a Blade file, its draft updates each of those sizes. A draft of a size-specific template updates its own layout, and sample JSON drafts update all four.
+Select **Compare** in the Display toolbar to see all four layouts with the same fixture and rendering mode. Click a layout card to choose its Blade file in the editor. In **Single** view, choose the layout from **Size**. If sizes share a Blade file, its draft updates each of those sizes. A draft of a size-specific template updates its own layout, and sample JSON drafts update all four.
 
 | Size | Preview area |
 | --- | --- |

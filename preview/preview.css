@@ -85,7 +85,6 @@ button {
 .preview-toolbar select,
 .display-controls select,
 .preview-toolbar button,
-.compare-control,
 .greys {
     min-height: 34px;
 }
@@ -112,7 +111,6 @@ button {
 
 .field:not([hidden]),
 .field label,
-.compare-control,
 .greys {
     display: inline-flex;
     align-items: center;
@@ -120,7 +118,6 @@ button {
 }
 
 .field label,
-.compare-control,
 .greys {
     white-space: nowrap;
 }
@@ -132,12 +129,12 @@ button {
     flex: none;
 }
 
-.greys,
-.compare-control {
+.greys {
+    margin-inline-start: auto;
+    font-size: 14px;
     cursor: pointer;
 }
 
-.compare-control input,
 .greys input {
     margin: 0;
     accent-color: var(--accent);
@@ -161,7 +158,6 @@ button {
     .preview-toolbar select,
     .display-controls select,
     .preview-toolbar button,
-    .compare-control,
     .greys {
         min-height: 40px;
     }
@@ -202,37 +198,130 @@ button {
     margin-bottom: 12px;
 }
 
+.display-mode {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    border: 1px solid var(--divider);
+    border-radius: 6px;
+    background: light-dark(#e4e5dc, #26312c);
+}
+
+.display-mode label {
+    position: relative;
+    cursor: pointer;
+}
+
+.display-mode input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.display-mode span {
+    display: grid;
+    min-height: 28px;
+    padding-inline: 9px;
+    place-items: center;
+    border-radius: 3px;
+    color: var(--muted);
+}
+
+.display-mode input:checked + span {
+    color: var(--accent);
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--divider);
+}
+
+.display-mode input:focus-visible + span {
+    outline: 2px solid var(--icon);
+    outline-offset: 1px;
+}
+
+.preview-pane:has(#compare-mode:checked) #size-field {
+    display: none;
+}
+
 .preview-displays.is-comparing {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    align-content: start;
+    align-items: start;
+    gap: 16px;
 }
 
 .preview-tile {
+    position: relative;
     min-width: 0;
     margin: 0;
 }
 
 .preview-tile-heading {
     display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0 8px;
+    align-items: center;
+    gap: 8px;
+    min-height: 26px;
     margin: 0 0 6px;
     font-size: 14px;
+    white-space: nowrap;
 }
 
-.preview-tile-heading[aria-current="true"] {
+.preview-tile-choice {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    justify-content: space-between;
+    min-width: 0;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.preview-tile-choice::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    content: '';
+}
+
+.preview-tile-choice:focus-visible::after {
+    border-radius: 6px;
+    outline: 2px solid var(--icon);
+}
+
+.preview-tile-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.preview-tile-choice[aria-current="true"] {
     color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 3px;
 }
 
-.preview-tile-dimensions {
+.preview-tile:has(.preview-tile-choice:is([aria-current="true"], :hover)) .device-frame {
+    outline: 2px solid var(--icon);
+    outline-offset: -2px;
+}
+
+.preview-tile-dimensions,
+.preview-tile-loading {
     color: var(--muted);
     font-size: 12px;
     font-weight: 400;
+}
+
+.preview-tile-dimensions {
     font-variant-numeric: tabular-nums;
+}
+
+.preview-tile-loading {
+    display: none;
+}
+
+.preview-displays[aria-busy="true"] .preview-tile-loading,
+.preview-tile:has(.device-display[aria-busy="true"]) .preview-tile-loading {
+    display: inline;
 }
 
 @media (max-width: 560px) {
@@ -270,8 +359,18 @@ button {
     }
 
     .preview-displays.is-comparing {
-        grid-auto-rows: minmax(170px, 1fr);
+        container-type: size;
         overflow: auto;
+    }
+
+    .is-comparing .preview-tile {
+        width: 100%;
+        /* Allow room for both captions, both device frames, and the row gap. */
+        max-width: min(810px, max(260px, calc((100cqh - 84px) * 5 / 6 + 10px)));
+    }
+
+    .is-comparing .preview-tile:nth-child(odd) {
+        justify-self: end;
     }
 
     .device-stage {
@@ -287,6 +386,16 @@ button {
         width: 100%;
         /* Subtract the two 5px bezel edges before applying the 800:480 ratio. */
         max-width: min(810px, max(10px, calc((100cqh - 10px) * 5 / 3 + 10px)));
+    }
+
+    .is-comparing .device-stage {
+        display: block;
+        flex: none;
+        container-type: normal;
+    }
+
+    .is-comparing .device-frame {
+        max-width: none;
     }
 }
 
@@ -374,6 +483,10 @@ button {
     border: 0;
     transform-origin: top left;
     mix-blend-mode: multiply;
+}
+
+.screen iframe.pending-frame {
+    visibility: hidden;
 }
 
 .preview-heading h2,
