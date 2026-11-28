@@ -171,6 +171,29 @@ export function useWorkspace(initialSample, initialSize) {
         if (await load(view.sample, view.size)) dispatch({ type: 'discard', id });
     }
 
+    async function exportPlugin(key) {
+        if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
+        const view = state.workspace.view;
+        const response = await fetch(route({ plugins: '1' }), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'export', plugin: key,
+                state: view?.plugin === key ? view.sample.split('/')[1] : undefined,
+            }),
+        });
+        if (!response.ok || response.headers.get('Content-Type') !== 'application/zip') {
+            const result = await response.json().catch(() => null);
+            throw new Error(result?.error ?? 'The preview server could not export this plugin.');
+        }
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? 'plugin.zip';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     async function manage(operation, key, slug, fromState) {
         if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
         if (pendingPlugin.current) return;
@@ -184,7 +207,7 @@ export function useWorkspace(initialSample, initialSize) {
             if (operation === 'rename' || operation === 'delete') {
                 dispatch({ type: 'plugin', operation, key, sample: result.sample });
             }
-            const openResult = operation === 'create' || operation === 'create-state' || view?.plugin === key;
+            const openResult = ['create', 'duplicate', 'create-state'].includes(operation) || view?.plugin === key;
             const sample = openResult ? result.sample : view?.sample;
             setNotice(result.warning ?? '');
             await load(sample ?? '', view?.size ?? 'full');
@@ -194,7 +217,7 @@ export function useWorkspace(initialSample, initialSize) {
     }
 
     return {
-        ...state, loading, error, notice, load, save, manage, discardConflict,
+        ...state, loading, error, notice, load, save, manage, exportPlugin, discardConflict,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),
     };
