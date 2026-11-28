@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Box, Button, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
 import { fileDraft } from './workspace';
 
@@ -74,10 +74,10 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
         setJump({ ...issue });
     }
 
-    return <Paper component="section" variant="outlined" id="source-pane" className="source-pane" aria-labelledby="source-title">
-        <Typography id="source-title" variant="h6" component="h2" sx={{ px: 2, pt: 1 }}>Widget setup</Typography>
+    return <Box component="section" id="source-pane" className="source-pane" aria-labelledby="source-title">
+        <Typography id="source-title" variant="h6" component="h2">Widget setup</Typography>
         <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto"
-            aria-label="Widget files" sx={{ borderBottom: 1, borderColor: 'divider' }}>
+            aria-label="Widget files">
             {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
         </Tabs>
         <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
@@ -92,7 +92,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
             })}
         </Box>
         <Stack className="source-status" direction="row" useFlexGap spacing={0.5}
-            sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', borderTop: 1, borderColor: 'divider' }}>
+            sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
             <Box role="status">
                 {issue ? issueSection && issue.line ? <Button size="small" color="error" onClick={jumpToIssue}
                     sx={{ justifyContent: 'flex-start', textAlign: 'start' }}>
@@ -102,5 +102,5 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
             </Box>
             {Object.keys(model.drafts).length > 0 && <Typography variant="caption" color="text.secondary">Reload clears drafts</Typography>}
         </Stack>
-    </Paper>;
+    </Box>;
 }
