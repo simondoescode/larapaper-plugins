@@ -1,3 +1,12 @@
+FROM node:24-bookworm-slim AS editor-build
+
+WORKDIR /opt/preview-editor/editor
+COPY editor/package.json editor/package-lock.json ./
+RUN npm ci --no-audit --no-fund --fetch-timeout=30000 --loglevel=http
+COPY editor/index.js editor/editor.css ./
+COPY preview/index.php /opt/preview-editor/preview/index.php
+RUN npm run build
+
 FROM composer:2
 
 RUN apk add --no-cache chromium font-dejavu imagemagick nodejs npm \
@@ -8,13 +17,7 @@ ENV NODE_BIN=/usr/bin/node
 ENV NODE_PATH=/opt/preview-renderer/node_modules
 ENV CHROMIUM_BIN=/usr/bin/chromium
 
-COPY editor/package.json editor/package-lock.json /opt/preview-editor/editor/
-RUN npm ci --prefix /opt/preview-editor/editor --no-audit --no-fund
-COPY editor/index.js editor/editor.css /opt/preview-editor/editor/
-COPY preview/index.php /opt/preview-editor/preview/index.php
-RUN npm run --prefix /opt/preview-editor/editor build \
-    && rm -rf /opt/preview-editor/editor/node_modules \
-    && npm cache clean --force
+COPY --from=editor-build /opt/preview-editor/editor/dist /opt/preview-editor/editor/dist
 ENV PREVIEW_EDITOR_ASSETS=/opt/preview-editor/editor/dist
 
 COPY renderer/capture.cjs /opt/preview-renderer/capture.cjs

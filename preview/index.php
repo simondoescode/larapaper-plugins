@@ -443,8 +443,9 @@ $sourceIndex = 0;
         const setup = document.querySelector('.widget-setup');
         const files = setup.querySelector('.editor-files');
         const draftStatus = document.querySelector('#draft-status');
-        const codeEditor = window.createPreviewEditor?.(setup, document.querySelector('.workspace-divider'));
-        codeEditor?.activate();
+        const createEditor = window.createPreviewEditor;
+        const supportedModes = createEditor?.supportedModes ?? ['blade', 'data'];
+        const codeEditor = createEditor?.(setup, document.querySelector('.workspace-divider'));
         const drafts = new Map();
         let previewRequest;
         let draftRequest;
@@ -452,6 +453,23 @@ $sourceIndex = 0;
         const renderedDrafts = new Map();
         const frameLoads = new WeakMap();
         const initialLoads = new WeakMap();
+
+        function prepareDraftFields(container) {
+            container.querySelectorAll('textarea[data-file]').forEach(editor => {
+                editor.value = drafts.get(editor.dataset.file) ?? editor.defaultValue;
+                if (!createEditor || supportedModes.includes(editor.dataset.editor)) return;
+
+                // Older editor bundles apply JSON linting to every non-Blade file.
+                editor.removeAttribute('data-editor');
+                const note = document.createElement('p');
+                note.className = 'text-sm text-stone-600';
+                note.textContent = 'Rebuild the preview container to enable syntax highlighting and Show changes for this file.';
+                editor.before(note);
+            });
+        }
+
+        prepareDraftFields(files);
+        codeEditor?.activate();
 
         function settingsUrl() {
             const url = new URL(window.location.href);
@@ -625,7 +643,7 @@ $sourceIndex = 0;
 
         setup.addEventListener('input', event => {
             const editor = event.target;
-            if (!editor.matches('textarea[data-editor]')) return;
+            if (!editor.matches('textarea[data-file]')) return;
 
             updateReset(editor);
             if (editor.value === editor.defaultValue) drafts.delete(editor.dataset.file);
@@ -680,12 +698,10 @@ $sourceIndex = 0;
                 }
 
                 codeEditor?.detach();
-                nextFiles.querySelectorAll('textarea[data-editor]').forEach(editor => {
-                    editor.value = drafts.get(editor.dataset.file) ?? editor.defaultValue;
-                });
+                prepareDraftFields(nextFiles);
                 files.replaceChildren(...nextFiles.childNodes);
                 codeEditor?.activate();
-                setup.querySelectorAll('textarea[data-editor]').forEach(updateReset);
+                setup.querySelectorAll('textarea[data-file]').forEach(updateReset);
                 history.replaceState(null, '', settingsUrl());
                 renderDraft();
             } catch {

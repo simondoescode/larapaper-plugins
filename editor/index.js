@@ -294,3 +294,5 @@ window.createPreviewEditor = (setup, divider) => {
         },
     };
 };
+
+window.createPreviewEditor.supportedModes = Object.keys(editorLanguages);
