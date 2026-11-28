@@ -9,7 +9,7 @@ import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 
-function screenError(response, detail) {
+function screenError(detail) {
     if (detail?.error) return detail;
     return {
         error: 'The preview could not render this layout.',
@@ -49,7 +49,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
                 const response = await previewRequest(url, options);
                 const type = response.headers.get('Content-Type') ?? '';
                 if (!response.ok) {
-                    const detail = screenError(response, type.includes('application/json') ? await response.json() : null);
+                    const detail = screenError(type.includes('application/json') ? await response.json() : null);
                     if (!request.signal.aborted) onReport(key, {
                         sample, error: {
                             message: detail.error,
