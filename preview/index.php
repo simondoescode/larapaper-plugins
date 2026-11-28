@@ -446,6 +446,8 @@ $sourceIndex = 0;
         let draftRequest;
         let draftTimer;
         const renderedDrafts = new Map();
+        const frameLoads = new WeakMap();
+        const initialLoads = new WeakMap();
 
         function settingsUrl() {
             const url = new URL(window.location.href);
@@ -466,6 +468,43 @@ $sourceIndex = 0;
             frameObserver.disconnect();
             displays.querySelectorAll('.screen').forEach(screen => frameObserver.observe(screen));
             scaleFrames();
+        }
+
+        function startFrameLoad(frame) {
+            const display = frame.closest('.device-display');
+            frameLoads.set(frame, (frameLoads.get(frame) ?? 0) + 1);
+            display.setAttribute('aria-busy', 'true');
+
+            return () => {
+                const remaining = frameLoads.get(frame) - 1;
+                frameLoads.set(frame, remaining);
+                if (remaining === 0) display.removeAttribute('aria-busy');
+            };
+        }
+
+        function waitForFrame(frame, signal) {
+            return new Promise(resolve => {
+                function done() {
+                    frame.removeEventListener('load', done);
+                    signal?.removeEventListener('abort', done);
+                    resolve();
+                }
+
+                if (signal?.aborted) {
+                    resolve();
+                    return;
+                }
+                frame.addEventListener('load', done);
+                signal?.addEventListener('abort', done);
+            });
+        }
+
+        function watchInitialLoad(frame, signal) {
+            const document = frame.contentDocument;
+            if (document?.readyState === 'complete' && document.URL !== 'about:blank') return;
+
+            const finish = startFrameLoad(frame);
+            initialLoads.set(frame, waitForFrame(frame, signal).finally(finish));
         }
 
         function releaseDraft(frame) {
@@ -492,34 +531,47 @@ $sourceIndex = 0;
         }
 
         async function renderFrame(frame, body, signal) {
-            if (body === renderedDrafts.get(frame)?.body) return;
-            if (body === undefined) {
-                frame.removeAttribute('srcdoc');
-                releaseDraft(frame);
+            if (body === renderedDrafts.get(frame)?.body) {
+                await initialLoads.get(frame);
                 return;
             }
 
-            const response = await fetch(frame.getAttribute('src'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body,
-                signal,
-            });
-            if (!response.ok) {
-                const details = await response.json();
-                throw Object.assign(new Error(details.error), { editor: details.editor, line: details.line });
+            const finish = startFrameLoad(frame);
+            try {
+                if (body === undefined) {
+                    const loaded = waitForFrame(frame, signal);
+                    frame.removeAttribute('srcdoc');
+                    releaseDraft(frame);
+                    await loaded;
+                    return;
+                }
+
+                const response = await fetch(frame.getAttribute('src'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body,
+                    signal,
+                });
+                if (!response.ok) {
+                    const details = await response.json();
+                    throw Object.assign(new Error(details.error), { editor: details.editor, line: details.line });
+                }
+
+                const raster = response.headers.get('Content-Type') === 'image/png';
+                const output = raster ? await response.blob() : await response.text();
+                if (signal.aborted) return;
+
+                const loaded = waitForFrame(frame, signal);
+                releaseDraft(frame);
+                const image = raster ? URL.createObjectURL(output) : undefined;
+                renderedDrafts.set(frame, { body, image });
+                frame.srcdoc = raster
+                    ? `<!doctype html><meta charset="utf-8"><body style="margin:0"><img src="${image}" alt="Rendered widget" style="display:block"></body>`
+                    : output;
+                await loaded;
+            } finally {
+                finish();
             }
-
-            const raster = response.headers.get('Content-Type') === 'image/png';
-            const output = raster ? await response.blob() : await response.text();
-            if (signal.aborted) return;
-
-            releaseDraft(frame);
-            const image = raster ? URL.createObjectURL(output) : undefined;
-            renderedDrafts.set(frame, { body, image });
-            frame.srcdoc = raster
-                ? `<!doctype html><meta charset="utf-8"><body style="margin:0"><img src="${image}" alt="Rendered widget" style="display:block"></body>`
-                : output;
         }
 
         async function renderDraft() {
@@ -615,6 +667,7 @@ $sourceIndex = 0;
                     if (activeId) displays.querySelector('#' + activeId).setAttribute('aria-current', 'true');
                 } else {
                     displays.className = nextDisplays.className;
+                    nextFrames.forEach(frame => watchInitialLoad(frame, request.signal));
                     displays.replaceChildren(...nextDisplays.childNodes);
                     currentFrames.forEach(releaseDraft);
                     observeFrames();
@@ -656,6 +709,7 @@ $sourceIndex = 0;
         });
 
         observeFrames();
+        displays.querySelectorAll('iframe').forEach(frame => watchInitialLoad(frame));
 
         setup.addEventListener('click', async event => {
             const reset = event.target.closest('[data-reset]');
