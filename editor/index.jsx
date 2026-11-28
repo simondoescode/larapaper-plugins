@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-    Alert, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Typography, useMediaQuery,
+    Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
-import { PluginDialog, PluginSidebar, SidebarToggle } from './plugins';
+import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
 import { Divider } from './ui';
@@ -129,16 +129,23 @@ function App() {
     const sourceReport = applicableReports.find(report => report.error?.line)
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
-    const mobileMenu = !docked && <SidebarToggle open={mobileOpen} onClick={toggleSidebar} />;
-
     return <Box className="app-shell">
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
             onOpen={openPlugin} onManage={manage} />
         <Box component="main" className="workspace-body">
-            {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: '0 0 auto' }} />}
-            {!view && mobileMenu && <Box sx={{ px: 1, pt: 1 }}>{mobileMenu}</Box>}
+            <AppBar position="static" color="inherit" elevation={0}
+                sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
+                <Toolbar variant="dense" disableGutters sx={{ minHeight: 56, px: 1.5, gap: 1.25 }}>
+                    {!docked && <SidebarToggle open={mobileOpen} onClick={toggleSidebar} />}
+                    {active && <PluginBadge name={active.label} size={32} />}
+                    <Typography variant="h6" component="h1" fontWeight={600} noWrap>
+                        {active?.label ?? 'Plugins'}
+                    </Typography>
+                </Toolbar>
+                {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
+            </AppBar>
             {model.error && <Alert severity="error" action={<Button color="inherit" onClick={model.retry}>Retry</Button>}>
                 {model.error}
             </Alert>}
@@ -155,7 +162,7 @@ function App() {
                     report={sourceReport} jump={jump} setJump={setJump} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare} greys={greys}
-                    setGreys={setGreys} chooseSize={chooseSize} states={active.states} pluginName={active.label} menu={mobileMenu}
+                    setGreys={setGreys} chooseSize={chooseSize} states={active.states}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
                     model={model} reports={reports} onReport={onReport} />
             </Box>}

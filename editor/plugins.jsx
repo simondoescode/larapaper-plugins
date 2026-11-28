@@ -7,13 +7,29 @@ import LightModeIcon from '@mui/icons-material/LightMode';
 import MenuIcon from '@mui/icons-material/Menu';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
-    Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
+    Alert, Avatar, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
     FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem,
     Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
+import { hslToRgb, rgbToHex } from '@mui/material/styles';
 
 const drawerWidth = 272;
 const railWidth = 56;
+
+export function PluginBadge({ name, size = 28 }) {
+    let hash = 2166136261;
+    for (const letter of name.normalize('NFC').toLowerCase()) {
+        hash = Math.imul(hash ^ letter.codePointAt(0), 16777619);
+    }
+    const hue = (hash >>> 0) % 360;
+    const saturation = 52 + ((hash >>> 8) % 12);
+    const background = rgbToHex(hslToRgb(`hsl(${hue}, ${saturation}%, 76%)`));
+    const initial = Array.from(name)[0]?.toUpperCase();
+    return <Avatar aria-hidden="true" variant="rounded" sx={{
+        width: size, height: size, flexShrink: 0, borderRadius: 1.5,
+        bgcolor: background, color: '#23312c', fontSize: size * 0.5, fontWeight: 700,
+    }}>{initial}</Avatar>;
+}
 
 export function SidebarToggle({ open, docked, onClick }) {
     const label = !open ? 'Open plugins' : docked ? 'Collapse plugins' : 'Close plugins';
@@ -25,7 +41,7 @@ export function SidebarToggle({ open, docked, onClick }) {
     </Tooltip>;
 }
 
-function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
+function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage }) {
     const [menu, setMenu] = useState(null);
     const ids = Object.keys(drafts);
 
@@ -36,24 +52,33 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
     }
 
     return <>
-        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
+        {expanded && <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
             <Typography variant="subtitle2" component="h2">Plugins</Typography>
             {canManage && <Button size="small" startIcon={<AddIcon />} onClick={() => onManage('create')}>New plugin</Button>}
-        </Stack>
-        <List aria-label="Plugins">
+        </Stack>}
+        <List aria-label="Plugins" sx={{ px: expanded ? 0 : 0.5 }}>
             {catalog.map(plugin => {
                 const unsaved = ids.some(id => id.startsWith(plugin.key + '/'));
-                return <ListItem key={plugin.key} disablePadding secondaryAction={
+                const selected = active === plugin.key;
+                return <ListItem key={plugin.key} disablePadding secondaryAction={expanded &&
                     <IconButton edge="end" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
                         aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
                         <MoreVertIcon />
                     </IconButton>}>
-                    <ListItemButton selected={active === plugin.key} aria-current={active === plugin.key ? 'true' : undefined}
-                        onClick={() => onOpen(plugin)}>
-                        <ListItemText primary={plugin.label} secondary={unsaved ? 'Unsaved draft' : undefined}
-                            slotProps={{ primary: { sx: { fontWeight: active === plugin.key ? 600 : undefined } } }}
-                            sx={{ overflowWrap: 'anywhere' }} />
-                    </ListItemButton>
+                    <Tooltip title={expanded ? '' : plugin.label + (unsaved ? ' · Unsaved draft' : '')} placement="right" describeChild>
+                        <ListItemButton selected={selected} aria-current={selected ? 'true' : undefined}
+                            aria-label={expanded ? undefined : plugin.label}
+                            onClick={() => onOpen(plugin)}
+                            sx={expanded ? { gap: 1.25, minHeight: 44 } : { justifyContent: 'center', px: 0, minHeight: 44, borderRadius: 1.5 }}>
+                            <Badge variant="dot" color="warning" invisible={expanded || !unsaved}
+                                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+                                <PluginBadge name={plugin.label} />
+                            </Badge>
+                            {expanded && <ListItemText primary={plugin.label} secondary={unsaved ? 'Unsaved draft' : undefined}
+                                slotProps={{ primary: { sx: { fontWeight: selected ? 600 : undefined } } }}
+                                sx={{ overflowWrap: 'anywhere' }} />}
+                        </ListItemButton>
+                    </Tooltip>
                 </ListItem>;
             })}
         </List>
@@ -78,12 +103,12 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             minHeight: 56, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
             px: open ? 1.5 : 0, gap: 1,
         }}>
-            {open && <Typography variant="subtitle1" component="h1" fontWeight={600} noWrap>LaraPaper preview</Typography>}
+            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap>LaraPaper preview</Typography>}
             <SidebarToggle open={open} docked={docked} onClick={onToggle} />
         </Stack>
         <Divider />
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-            {open && <PluginList {...props} />}
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
+            {(open || docked) && <PluginList expanded={open} {...props} />}
         </Box>
         <Divider />
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 1 }}>

@@ -112,34 +112,28 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
 }
 
 export function PreviewPane({
-    view, layouts, compare, setCompare, greys, setGreys, chooseSize, states, chooseState, addState, pluginName, menu,
+    view, layouts, compare, setCompare, greys, setGreys, chooseSize, states, chooseState, addState,
     model, reports, onReport,
 }) {
     const fixture = view.sections.find(section => section.key === 'data').files[0];
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
-        <Stack spacing={1.5}>
-            <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                {menu}
-                <Typography id="preview-title" variant="h6" component="h2">Display</Typography>
-                <Typography variant="body2" color="text.secondary">{pluginName}</Typography>
+        <Typography id="preview-title" variant="subtitle1" component="h2" fontWeight={600}>Display</Typography>
+        <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
+                    options={states.map(state => ({ value: state.sample, label: state.label }))} />
+                {view.canAddState && <Button startIcon={<AddIcon />} size="small" onClick={addState}>Add state</Button>}
             </Stack>
-            <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
-                        options={states.map(state => ({ value: state.sample, label: state.label }))} />
-                    {view.canAddState && <Button startIcon={<AddIcon />} size="small" onClick={addState}>Add state</Button>}
-                </Stack>
-                <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
-                    aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
-                    <ToggleButton value="single">Single</ToggleButton>
-                    <ToggleButton value="compare">Compare</ToggleButton>
-                </ToggleButtonGroup>
-                {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
-                    options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
-                <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0, whiteSpace: 'nowrap' }}
-                    control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />
-            </Stack>
+            <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
+                aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
+                <ToggleButton value="single">Single</ToggleButton>
+                <ToggleButton value="compare">Compare</ToggleButton>
+            </ToggleButtonGroup>
+            {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
+                options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
+            <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0, whiteSpace: 'nowrap' }}
+                control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />
         </Stack>
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(layout => {
