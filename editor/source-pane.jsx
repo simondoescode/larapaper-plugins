@@ -1,0 +1,103 @@
+import { useRef, useState } from 'react';
+import { Alert, Box, Button, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { CodeEditor } from './code-editor';
+import { fileDraft } from './workspace';
+
+function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump }) {
+    const editor = useRef(null);
+    const source = useRef(null);
+    const [copyStatus, setCopyStatus] = useState('');
+    const changed = draft.text !== draft.original;
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(draft.text);
+            setCopyStatus('Copied');
+        } catch {
+            if (editor.current) editor.current.selectText();
+            else if (source.current) {
+                const range = document.createRange();
+                range.selectNodeContents(source.current);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                source.current.focus();
+            }
+            setCopyStatus('Code selected. Press Ctrl+C or ⌘C to copy.');
+        }
+    }
+
+    function reset() {
+        if (compared) toggleDiff();
+        editor.current.reset(draft.original);
+    }
+
+    return <Box className={file.language ? 'source-file is-editable' : 'source-file'}>
+        <Stack className="file-toolbar" direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={0.5}>
+            <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
+            {draft.text !== null && <>
+                {file.language && (changed || compared) && <Button size="small" aria-pressed={compared} onClick={toggleDiff}>
+                    {compared ? 'Hide changes' : 'Show changes'}
+                </Button>}
+                {file.language && changed && <Button size="small" onClick={reset}>Reset</Button>}
+                <Button size="small" onClick={copy}>Copy</Button>
+                {file.writable && <Button size="small" variant="contained" disabled={!changed || saveStatus?.pending || saveStatus?.conflict}
+                    onClick={() => save(file)}>
+                    {saveStatus?.pending ? 'Saving…' : 'Save to repo'}
+                </Button>}
+            </>}
+        </Stack>
+        {copyStatus && <Typography role="status" variant="caption">{copyStatus}</Typography>}
+        {saveStatus?.message && <Typography role="status" variant="caption" color="text.secondary">{saveStatus.message}</Typography>}
+        {saveStatus?.error && <Alert severity="error" action={saveStatus.conflict &&
+            <Button color="inherit" size="small" onClick={() => discardConflict(file.id)}>Discard draft and reload</Button>}>
+            {saveStatus.error}
+        </Alert>}
+        {draft.text === null || draft.text === undefined ? <Alert severity="error">Could not read this file.</Alert>
+            : file.language ? <CodeEditor ref={editor} file={file} text={draft.text} original={draft.original}
+                dark={dark} compared={compared} snapshots={snapshots} issue={issue} jump={jump}
+                onEdit={value => edit(file, value)} />
+                : <Box component="pre" ref={source} tabIndex={0} aria-label={file.name} className="read-only-code">{draft.text}</Box>}
+    </Box>;
+}
+
+export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump }) {
+    const snapshots = useRef(new Map());
+    const [comparisons, setComparisons] = useState({});
+    const section = view.sections.find(item => item.key === tab) ?? view.sections[0];
+    const issue = report?.error;
+    const issueSection = view.sections.find(item => item.files.some(file => file.id === issue?.file));
+
+    function jumpToIssue() {
+        setTab(issueSection.key);
+        setComparisons(current => ({ ...current, [issue.file]: null }));
+        setJump({ ...issue });
+    }
+
+    return <Paper component="section" variant="outlined" id="source-pane" className="source-pane" aria-labelledby="source-title">
+        <Typography id="source-title" className="pane-heading" variant="subtitle1" component="h2">Widget setup</Typography>
+        <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" aria-label="Widget files">
+            {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
+        </Tabs>
+        <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
+            {section.note && <Typography variant="body2" color="text.secondary">{section.note}</Typography>}
+            {section.files.map(file => {
+                const draft = fileDraft(file, model.drafts);
+                const compared = comparisons[file.id] === draft.original;
+                return <SourceFile key={file.id} file={file} draft={draft} compared={compared}
+                    toggleDiff={() => setComparisons(current => ({ ...current, [file.id]: compared ? null : draft.original }))}
+                    saveStatus={model.saves[file.id]} edit={model.edit} save={model.save} discardConflict={model.discardConflict}
+                    dark={dark} snapshots={snapshots.current} issue={issue?.file === file.id ? issue : null} jump={jump} />;
+            })}
+        </Box>
+        <Stack className="source-status" direction="row" useFlexGap flexWrap="wrap" justifyContent="space-between" alignItems="center" gap={0.5}>
+            <Box role="status">
+                {issue ? issueSection && issue.line ? <Button size="small" color="error" onClick={jumpToIssue}>
+                    {issue.message} (line {issue.line})
+                </Button> : <Typography variant="caption" color="error">{issue.message}</Typography>
+                    : <Typography variant="caption" color="text.secondary">{report?.pending ? 'Rendering…' : 'Preview up to date'}</Typography>}
+            </Box>
+            {Object.keys(model.drafts).length > 0 && <Typography variant="caption" color="text.secondary">Reload clears drafts</Typography>}
+        </Stack>
+    </Paper>;
+}

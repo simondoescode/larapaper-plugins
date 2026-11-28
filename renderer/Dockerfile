@@ -7,8 +7,7 @@ RUN --mount=type=secret,id=npm_registry_ca \
         export NODE_EXTRA_CA_CERTS=/run/secrets/npm_registry_ca; \
     fi; \
     NODE_USE_SYSTEM_CA=1 npm ci --no-audit --no-fund --fetch-timeout=30000 --loglevel=http
-COPY editor/index.js editor/editor.css ./
-COPY preview/index.php /opt/preview-editor/preview/index.php
+COPY editor/*.jsx editor/*.js editor/editor.css ./
 RUN npm run build
 
 FROM composer:2
