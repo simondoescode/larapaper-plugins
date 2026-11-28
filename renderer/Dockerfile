@@ -1,5 +1,9 @@
 FROM node:24-bookworm-slim AS editor-build
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /opt/preview-editor/editor
 COPY editor/package.json editor/package-lock.json ./
 RUN --mount=type=secret,id=npm_registry_ca \
