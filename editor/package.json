@@ -2,7 +2,7 @@
     "name": "larapaper-preview-editor",
     "private": true,
     "scripts": {
-        "build": "esbuild index.jsx --bundle --minify --jsx=automatic --outfile=dist/app.js"
+        "build": "esbuild index.jsx --bundle --minify --jsx=automatic --loader:.woff2=dataurl --loader:.woff=dataurl --outfile=dist/app.js"
     },
     "dependencies": {
         "@codemirror/commands": "6.11.2",
@@ -18,7 +18,9 @@
         "@codemirror/view": "6.44.2",
         "@emotion/react": "11.14.0",
         "@emotion/styled": "11.14.1",
+        "@fontsource/roboto": "5.3.0",
         "@lezer/highlight": "1.2.5",
+        "@mui/icons-material": "9.6.0",
         "@mui/material": "9.6.0",
         "esbuild": "0.28.2",
         "react": "19.3.1",

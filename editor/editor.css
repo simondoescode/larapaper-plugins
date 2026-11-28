@@ -1,16 +1,5 @@
 :root {
-    color-scheme: light;
-    --line: #dbe1db;
-    --soft: #f4f7f3;
-    --ink: #305e4d;
     --mono: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
-}
-
-:root[data-theme='dark'] {
-    color-scheme: dark;
-    --line: #39483f;
-    --soft: #26322c;
-    --ink: #a9d7bc;
 }
 
 .app-shell {
@@ -20,98 +9,10 @@
     overflow: hidden;
 }
 
-.workspace-header {
-    position: relative;
-    border-bottom: 1px solid var(--line);
-}
-
-.top-toolbar.MuiToolbar-root {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    min-height: 56px;
-    padding: 6px 14px;
-}
-
-.top-toolbar .app-title {
-    margin-right: 4px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.top-toolbar .theme-button {
-    margin-inline-start: auto;
-}
-
-.top-toolbar .picker {
-    min-width: 122px;
-}
-
-.selection-controls {
-    align-items: center;
-    gap: 12px;
-}
-
-.workspace-progress.MuiLinearProgress-root {
-    position: absolute;
-    inset: auto 0 0;
-    height: 2px;
-}
-
 .workspace-body {
     display: flex;
     flex: 1;
     min-height: 0;
-}
-
-.plugin-sidebar,
-.plugin-drawer.MuiDrawer-paper {
-    width: 248px;
-    padding: 14px 10px;
-    overflow: auto;
-}
-
-.plugin-sidebar {
-    flex: 0 0 248px;
-    border-width: 0 1px 0 0;
-}
-
-.sidebar-heading {
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 0 4px 12px;
-}
-
-.sidebar-heading h2,
-.source-pane .pane-heading,
-.preview-controls h2 {
-    font-weight: 700;
-}
-
-.plugin-row {
-    gap: 4px;
-    margin-bottom: 3px;
-}
-
-.plugin-row .MuiListItemButton-root {
-    min-width: 0;
-    min-height: 40px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    overflow-wrap: anywhere;
-}
-
-.plugin-row .MuiIconButton-root {
-    align-self: flex-start;
-    min-width: 36px;
-    min-height: 40px;
-}
-
-.draft-chip.MuiChip-root {
-    height: 19px;
-    margin-inline-start: 5px;
-    font-size: 10px;
 }
 
 .empty-content {
@@ -126,6 +27,7 @@
     min-width: 0;
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content auto;
     grid-template-areas: 'display' 'source';
     align-content: start;
     gap: 14px;
@@ -141,14 +43,6 @@
     min-width: 0;
     min-height: min(540px, 78dvh);
     overflow: hidden;
-}
-
-.source-pane .pane-heading {
-    padding: 6px 12px 0;
-}
-
-.source-pane .MuiTabs-root {
-    border-bottom: 1px solid var(--line);
 }
 
 .source-panel {
@@ -172,46 +66,25 @@
     flex: 1;
 }
 
-.file-toolbar {
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-}
-
-.file-toolbar .file-name {
+.file-name {
     flex: 1 1 auto;
     font-family: var(--mono);
     overflow-wrap: anywhere;
 }
 
-.file-toolbar .MuiButton-root {
-    min-width: 0;
-    white-space: nowrap;
-}
-
 .source-status {
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px;
     max-height: 90px;
     padding: 4px 10px;
-    border-top: 1px solid var(--line);
     overflow: auto;
     overflow-wrap: anywhere;
-}
-
-.source-status .MuiButton-root {
-    justify-content: flex-start;
-    text-align: start;
 }
 
 .code-editor,
 .read-only-code {
     margin: 0;
-    border: 1px solid var(--line);
+    border: 1px solid var(--mui-palette-divider);
     border-radius: 5px;
-    background: var(--soft);
+    background: var(--mui-palette-background-default);
     font: 13px/1.6 var(--mono);
 }
 
@@ -240,9 +113,9 @@
 }
 
 .code-editor .cm-gutters {
-    border-color: var(--line);
-    background: var(--soft);
-    color: light-dark(#59645c, #b8c4bd);
+    border-color: var(--mui-palette-divider);
+    background: var(--mui-palette-background-default);
+    color: var(--mui-palette-text-secondary);
 }
 
 .code-editor .cm-draft-gutter .cm-gutterElement {
@@ -250,7 +123,7 @@
 }
 
 .code-editor .draft-line-changed {
-    background: light-dark(#44806a, #76ba9b);
+    background: var(--mui-palette-primary-main);
 }
 
 .preview-pane {
@@ -260,44 +133,6 @@
     min-width: 0;
     min-height: 0;
     gap: 10px;
-}
-
-.preview-controls {
-    flex: none;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-}
-
-.preview-controls .MuiToggleButton-root {
-    min-height: 34px;
-    padding: 4px 9px;
-}
-
-.preview-controls .picker {
-    min-width: 108px;
-}
-
-.state-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.state-controls .picker {
-    width: min(145px, 40vw);
-}
-
-.state-controls .MuiNativeSelect-select {
-    text-overflow: ellipsis;
-}
-
-.state-controls .MuiButton-root {
-    white-space: nowrap;
-}
-
-.preview-controls .greys-control {
-    margin-inline: auto 0;
 }
 
 .preview-displays {
@@ -321,33 +156,8 @@
     margin: 0;
 }
 
-.layout-picker.MuiButtonBase-root {
-    display: flex;
-    width: 100%;
-    justify-content: space-between;
-    gap: 4px;
-    min-height: 36px;
-    padding: 3px 7px;
-    border: 1px solid transparent;
-    border-radius: 5px;
-    text-align: start;
-}
-
-.layout-picker.MuiButtonBase-root.Mui-focusVisible,
-.layout-picker[aria-current='true'] {
-    border-color: var(--ink);
-    color: var(--ink);
-}
-
-.layout-picker::after {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    content: '';
-}
-
-.preview-tile:has(.layout-picker:is([aria-current='true'], :hover)) .device-frame {
-    outline: 1px solid var(--ink);
+.is-comparing .screen {
+    pointer-events: none;
 }
 
 .device-frame {
@@ -412,12 +222,6 @@
     height: 100%;
 }
 
-.device-progress.MuiLinearProgress-root {
-    position: absolute;
-    inset: 0 0 auto;
-    height: 3px;
-}
-
 .preview-error {
     margin-top: 8px;
     overflow-wrap: anywhere;
@@ -449,13 +253,13 @@
 
     .workspace-divider::before {
         width: 1px;
-        background: var(--line);
+        background: var(--mui-palette-divider);
         content: '';
     }
 
     .workspace-divider:is(:hover, :focus-visible)::before {
         width: 2px;
-        background: var(--ink);
+        background: var(--mui-palette-primary-main);
     }
 
     .preview-displays {
@@ -485,29 +289,6 @@
 }
 
 @media (max-width: 560px) {
-    .top-toolbar.MuiToolbar-root {
-        gap: 4px;
-        padding: 5px 10px 8px;
-    }
-
-    .top-toolbar .app-title {
-        font-size: 14px;
-    }
-
-    .top-toolbar .MuiButton-root {
-        font-size: 13px;
-    }
-
-    .top-toolbar .selection-controls {
-        order: 1;
-        flex: 1 0 100%;
-    }
-
-    .selection-controls .picker {
-        min-width: 0;
-        flex: 1;
-    }
-
     .preview-displays.is-comparing {
         grid-template-columns: minmax(0, 1fr);
     }

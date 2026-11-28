@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import AddIcon from '@mui/icons-material/Add';
 import {
-    Alert, Box, Button, ButtonBase, FormControlLabel, LinearProgress, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography,
+    Alert, Box, Button, Card, CardActionArea, FormControlLabel, LinearProgress, Stack, Switch, ToggleButton,
+    ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { route } from './workspace';
 import { sampleErrorPosition } from './code-editor';
@@ -15,7 +17,7 @@ function screenError(response, detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onReport, report }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onReport, report, compare }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined;
@@ -97,12 +99,13 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, greys, onRe
                 <div className="device-slots" data-size={key}>
                     <div className="screen" ref={screen}>
                         {output?.html !== undefined && <iframe title={title} srcDoc={output.html} width={width} height={height}
+                            tabIndex={compare ? -1 : undefined}
                             style={{ transform: 'scale(' + scale + ')' }} />}
                         {output?.image && image && <img className="eink-image" src={image} alt={title} />}
                     </div>
                     {Array.from({ length: emptySlots }, (_, index) => <div key={index} className="empty-slot" aria-hidden="true" />)}
                 </div>
-                {pending && <LinearProgress className="device-progress" aria-label={'Rendering ' + label} />}
+                {pending && <LinearProgress aria-label={'Rendering ' + label} sx={{ position: 'absolute', inset: '0 0 auto' }} />}
             </div>
         </div>
     </div>;
@@ -115,40 +118,52 @@ export function PreviewPane({
     const active = view.layouts.find(layout => layout.key === view.size);
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
-        <Stack className="preview-controls" direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={1}>
-            <Typography id="preview-title" variant="subtitle1" component="h2">Display</Typography>
-            <Box className="state-controls">
-                <Picker label="State" id="state" value={view.sample} onChange={chooseState}
-                    options={states.map(state => ({ value: state.sample, label: state.label }))} />
-                {view.canAddState && <Button variant="outlined" size="small" onClick={addState}>Add state</Button>}
-            </Box>
-            <ToggleButtonGroup exclusive size="small" value={compare ? 'compare' : 'single'} aria-label="Preview mode"
-                onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
-                <ToggleButton value="single">Single</ToggleButton>
-                <ToggleButton value="compare">Compare</ToggleButton>
-            </ToggleButtonGroup>
-            {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize}
-                options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
-            {!compare && <Typography className="display-dimensions" variant="caption" color="text.secondary">
-                {active.width} × {active.height}
-            </Typography>}
-            <FormControlLabel className="greys-control" label={<Typography variant="body2">TRMNL OG (2-bit)</Typography>}
-                control={<Switch size="small" checked={greys} onChange={(_, checked) => setGreys(checked)} />} />
+        <Stack spacing={1.5}>
+            <Typography id="preview-title" variant="h6" component="h2">Display</Typography>
+            <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
+                        options={states.map(state => ({ value: state.sample, label: state.label }))} />
+                    {view.canAddState && <Button startIcon={<AddIcon />} size="small" onClick={addState}>Add state</Button>}
+                </Stack>
+                <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
+                    aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
+                    <ToggleButton value="single">Single</ToggleButton>
+                    <ToggleButton value="compare">Compare</ToggleButton>
+                </ToggleButtonGroup>
+                {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
+                    options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
+                {!compare && <Typography variant="caption" color="text.secondary">
+                    {active.width} × {active.height}
+                </Typography>}
+                <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0 }}
+                    control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />
+            </Stack>
         </Stack>
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(layout => {
                 const report = reports[layout.key];
                 const matching = report?.sample === view.sample && report.greys === greys ? report : null;
+                const frame = <DeviceFrame layout={layout} view={view} fixture={fixture} greys={greys}
+                    draftBlade={model.drafts[layout.template]?.text} draftData={model.drafts[fixture.id]?.text}
+                    onReport={onReport} report={matching} compare={compare} />;
+                const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
+                const selected = layout.key === view.size;
+                if (compare) return <Card key={layout.key} component="figure" className="preview-tile" data-layout={layout.key}
+                    variant="outlined" sx={{ borderColor: selected ? 'primary.main' : undefined }}>
+                    <CardActionArea component="div" onClick={() => chooseSize(layout.key)} aria-current={selected ? 'true' : undefined}
+                        sx={{ p: 1 }}>
+                        <Stack direction="row" useFlexGap spacing={1} sx={{ justifyContent: 'space-between', flexWrap: 'wrap', mb: 1 }}>
+                            <Typography variant="subtitle2" component="span">{layout.label}</Typography>
+                            <Typography variant="caption" component="span" color="text.secondary">{layout.width} × {layout.height}</Typography>
+                        </Stack>
+                        {frame}
+                    </CardActionArea>
+                    {error}
+                </Card>;
                 return <figure key={layout.key} className="preview-tile" data-layout={layout.key}>
-                    {compare && <ButtonBase className="layout-picker" onClick={() => chooseSize(layout.key)}
-                        aria-current={layout.key === view.size ? 'true' : undefined}>
-                        <Typography variant="body2" component="span" fontWeight={600}>{layout.label}</Typography>
-                        <Typography variant="caption" component="span" color="text.secondary">{layout.width} × {layout.height}</Typography>
-                    </ButtonBase>}
-                    <DeviceFrame layout={layout} view={view} fixture={fixture} greys={greys}
-                        draftBlade={model.drafts[layout.template]?.text} draftData={model.drafts[fixture.id]?.text}
-                        onReport={onReport} report={matching} />
-                    {matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>}
+                    {frame}
+                    {error}
                 </figure>;
             })}
         </div>

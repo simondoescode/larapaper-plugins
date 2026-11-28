@@ -1,20 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
+import MenuIcon from '@mui/icons-material/Menu';
 import {
-    Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
+    Alert, AppBar, Box, Button, CircularProgress, CssBaseline, IconButton, LinearProgress, Stack, Toolbar, Tooltip,
+    Typography, useMediaQuery,
 } from '@mui/material';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { PluginDialog, PluginSidebar } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
-import { Divider, PanelIcon, Picker, ThemeIcon } from './ui';
+import { Divider, Picker } from './ui';
 import { route, useWorkspace } from './workspace';
+import '@fontsource/roboto/latin-300.css';
+import '@fontsource/roboto/latin-400.css';
+import '@fontsource/roboto/latin-500.css';
+import '@fontsource/roboto/latin-700.css';
 import './editor.css';
 
 const query = new URLSearchParams(window.location.search);
-const mediaTheme = window.matchMedia('(prefers-color-scheme: dark)');
 const themeKey = 'larapaper-theme';
 const sidebarKey = 'larapaper-plugins-sidebar';
+const theme = createTheme({
+    colorSchemes: { dark: true },
+    cssVariables: { colorSchemeSelector: 'data' },
+});
 
 function storage(key) {
     try {
@@ -30,34 +41,14 @@ function remember(key, value) {
     } catch {}
 }
 
-function appearance(dark) {
-    return createTheme({
-        palette: {
-            mode: dark ? 'dark' : 'light',
-            primary: { main: dark ? '#a9d7bc' : '#305e4d', contrastText: dark ? '#15261e' : '#fff' },
-            background: { default: dark ? '#171e1b' : '#eef1ed', paper: dark ? '#202a25' : '#fff' },
-        },
-        shape: { borderRadius: 8 },
-        typography: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-        components: {
-            MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { textTransform: 'none' } } },
-            MuiTab: { styleOverrides: { root: { textTransform: 'none', minWidth: 0, minHeight: 42, paddingInline: 12 } } },
-            MuiTabs: { styleOverrides: { root: { minHeight: 42 } } },
-            MuiToggleButton: { styleOverrides: { root: { textTransform: 'none' } } },
-        },
-    });
-}
-
 function App() {
     const model = useWorkspace(query.get('sample') ?? '', query.get('size') ?? 'full');
     const { workspace, loading } = model;
     const view = workspace?.view;
     const catalog = workspace?.plugins ?? [];
     const active = catalog.find(plugin => plugin.key === view?.plugin);
-    const [preferred, setPreferred] = useState(() => storage(themeKey));
-    const [systemDark, setSystemDark] = useState(mediaTheme.matches);
-    const dark = preferred === 'dark' || (preferred !== 'light' && systemDark);
-    const theme = useMemo(() => appearance(dark), [dark]);
+    const { mode, systemMode, setMode } = useColorScheme();
+    const dark = (mode === 'system' ? systemMode : mode) === 'dark';
     const [compare, setCompare] = useState(query.get('compare') === '1');
     const [greys, setGreys] = useState(query.get('greys') === '1');
     const [tab, setTab] = useState('blade');
@@ -71,16 +62,6 @@ function App() {
     const [operation, setOperation] = useState(null);
 
     useEffect(() => {
-        function update(event) { setSystemDark(event.matches); }
-        mediaTheme.addEventListener('change', update);
-        return () => mediaTheme.removeEventListener('change', update);
-    }, []);
-
-    useEffect(() => {
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    }, [dark]);
-
-    useEffect(() => {
         if (!workspace) return;
         const parameters = view ? { sample: view.sample, size: view.size } : {};
         if (compare) parameters.compare = '1';
@@ -91,12 +72,6 @@ function App() {
     const onReport = useCallback((key, report) => {
         setReports(previous => ({ ...previous, [key]: report }));
     }, []);
-
-    function toggleTheme() {
-        const next = dark ? 'light' : 'dark';
-        remember(themeKey, next);
-        setPreferred(next);
-    }
 
     function toggleSidebar() {
         if (docked) {
@@ -138,56 +113,63 @@ function App() {
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
 
-    return <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <Box component="main" className="app-shell">
-            <AppBar position="static" color="inherit" elevation={0} className="workspace-header">
-                <Toolbar variant="dense" className="top-toolbar">
-                    <Typography component="h1" variant="subtitle1" className="app-title">LaraPaper preview</Typography>
-                    {workspace && (catalog.length || workspace.canManage) ? <Button variant={sidebarOpen ? 'outlined' : 'text'}
-                        startIcon={<PanelIcon />} onClick={toggleSidebar} aria-controls={sidebarOpen ? 'plugin-sidebar' : undefined}
-                        aria-expanded={sidebarOpen} className="top-plugins">
-                        Plugins
-                    </Button> : null}
-                    {active && <Stack direction="row" gap={1.5} className="selection-controls">
-                        <Picker label="Plugin" id="plugin" value={active.key} onChange={key => openPlugin(catalog.find(plugin => plugin.key === key))}
-                            options={catalog.map(plugin => ({ value: plugin.key, label: plugin.label }))} />
-                    </Stack>}
-                    <Button className="theme-button" onClick={toggleTheme} startIcon={<ThemeIcon dark={dark} />} aria-pressed={dark}>
-                        Dark mode
-                    </Button>
-                </Toolbar>
-                {loading && <LinearProgress className="workspace-progress" aria-label="Loading plugin files" />}
-            </AppBar>
-            {model.error && <Alert severity="error" action={<Button color="inherit" onClick={model.retry}>Retry</Button>}>
-                {model.error}
-            </Alert>}
-            {model.notice && <Alert severity="warning">{model.notice}</Alert>}
-            <Box className="workspace-body">
-                {workspace && <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)}
-                    catalog={catalog} active={view?.plugin} canManage={workspace.canManage} drafts={model.drafts}
-                    onOpen={openPlugin} onManage={manage} />}
-                {!workspace && loading && <Box className="empty-content"><CircularProgress size={26} aria-label="Loading preview" /></Box>}
-                {workspace && !view && <Stack className="empty-content" gap={1.5} alignItems="center">
-                    <Typography component="h2" variant="h6">No plugins yet</Typography>
-                    {workspace.canManage
-                        ? !sidebarOpen && <Button variant="contained" onClick={() => manage('create')}>New plugin</Button>
-                        : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
-                </Stack>}
-                {view && <Box className="preview-workspace" style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
-                    <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
-                        report={sourceReport} jump={jump} setJump={setJump} />
-                    <Divider share={share} setShare={setShare} />
-                    <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare} greys={greys}
-                        setGreys={setGreys} chooseSize={chooseSize} states={active.states}
-                        chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
-                        model={model} reports={reports} onReport={onReport} />
+    return <Box className="app-shell">
+        <AppBar position="static" color="default">
+            <Toolbar sx={{ flexWrap: 'wrap', gap: 1.5, px: { xs: 1, sm: 2 }, py: 1 }}>
+                {workspace && (catalog.length || workspace.canManage) ? <Tooltip title="Plugins">
+                    <IconButton color="inherit" aria-label="Plugins" aria-expanded={sidebarOpen}
+                        aria-controls={sidebarOpen ? 'plugin-sidebar' : undefined} onClick={toggleSidebar}>
+                        <MenuIcon />
+                    </IconButton>
+                </Tooltip> : null}
+                <Typography component="h1" variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>LaraPaper preview</Typography>
+                {active && <Box sx={{ order: { xs: 1, sm: 0 }, flexBasis: { xs: '100%', sm: 'auto' } }}>
+                    <Picker label="Plugin" id="plugin" value={active.key} onChange={key => openPlugin(catalog.find(plugin => plugin.key === key))}
+                        options={catalog.map(plugin => ({ value: plugin.key, label: plugin.label }))}
+                        sx={{ width: { xs: '100%', sm: 180 } }} />
                 </Box>}
-            </Box>
-            {operation && <PluginDialog operation={operation} model={model}
-                onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
+                <Tooltip title={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
+                    <IconButton color="inherit" aria-label="Dark mode" aria-pressed={dark}
+                        onClick={() => setMode(dark ? 'light' : 'dark')}>
+                        {dark ? <LightModeIcon /> : <DarkModeIcon />}
+                    </IconButton>
+                </Tooltip>
+            </Toolbar>
+            {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
+        </AppBar>
+        {model.error && <Alert severity="error" action={<Button color="inherit" onClick={model.retry}>Retry</Button>}>
+            {model.error}
+        </Alert>}
+        {model.notice && <Alert severity="warning">{model.notice}</Alert>}
+        <Box component="main" className="workspace-body">
+            {workspace && <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)}
+                catalog={catalog} active={view?.plugin} canManage={workspace.canManage} drafts={model.drafts}
+                onOpen={openPlugin} onManage={manage} />}
+            {!workspace && loading && <Box className="empty-content"><CircularProgress size={26} aria-label="Loading preview" /></Box>}
+            {workspace && !view && <Stack className="empty-content" spacing={1.5} sx={{ alignItems: 'center' }}>
+                <Typography component="h2" variant="h6">No plugins yet</Typography>
+                {workspace.canManage
+                    ? !sidebarOpen && <Button variant="contained" onClick={() => manage('create')}>New plugin</Button>
+                    : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
+            </Stack>}
+            {view && <Box className="preview-workspace" style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
+                <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
+                    report={sourceReport} jump={jump} setJump={setJump} />
+                <Divider share={share} setShare={setShare} />
+                <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare} greys={greys}
+                    setGreys={setGreys} chooseSize={chooseSize} states={active.states}
+                    chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
+                    model={model} reports={reports} onReport={onReport} />
+            </Box>}
         </Box>
-    </ThemeProvider>;
+        {operation && <PluginDialog operation={operation} model={model}
+            onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
+    </Box>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(
+    <ThemeProvider theme={theme} modeStorageKey={themeKey}>
+        <CssBaseline enableColorScheme />
+        <App />
+    </ThemeProvider>,
+);

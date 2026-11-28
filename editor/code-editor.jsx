@@ -16,15 +16,15 @@ import {
 import { tags } from '@lezer/highlight';
 
 const darkTheme = EditorView.theme({
-    '&': { color: '#e6eee8', backgroundColor: '#19211e' },
-    '&.cm-focused': { outline: '1px solid #6d897a' },
-    '.cm-content': { caretColor: '#e6eee8' },
-    '.cm-cursor': { borderLeftColor: '#e6eee8' },
-    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#28342e' },
+    '&': { color: 'var(--mui-palette-text-primary)', backgroundColor: 'var(--mui-palette-background-default)' },
+    '&.cm-focused': { outline: '1px solid var(--mui-palette-primary-main)' },
+    '.cm-content': { caretColor: 'var(--mui-palette-text-primary)' },
+    '.cm-cursor': { borderLeftColor: 'var(--mui-palette-text-primary)' },
+    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--mui-palette-action-hover)' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
-        backgroundColor: '#395e4b',
+        backgroundColor: '#2c4d69',
     },
-    '.cm-panels, .cm-tooltip': { backgroundColor: '#26312c', borderColor: '#435047' },
+    '.cm-panels, .cm-tooltip': { backgroundColor: 'var(--mui-palette-background-paper)', borderColor: 'var(--mui-palette-divider)' },
     '.cm-searchMatch': { backgroundColor: '#4d482d' },
     '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: '#635521' },
 }, { dark: true });
