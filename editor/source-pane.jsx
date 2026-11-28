@@ -76,7 +76,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
 
     return <Box component="section" id="source-pane" className="source-pane" aria-labelledby="source-title">
         <Typography id="source-title" variant="h6" component="h2">Widget setup</Typography>
-        <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto"
+        <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
             aria-label="Widget files">
             {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
         </Tabs>

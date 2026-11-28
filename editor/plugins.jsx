@@ -51,6 +51,7 @@ function PluginList({ catalog, canManage, active, drafts, onOpen, onManage }) {
                     <ListItemButton selected={active === plugin.key} aria-current={active === plugin.key ? 'true' : undefined}
                         onClick={() => onOpen(plugin)}>
                         <ListItemText primary={plugin.label} secondary={unsaved ? 'Unsaved draft' : undefined}
+                            slotProps={{ primary: { sx: { fontWeight: active === plugin.key ? 600 : undefined } } }}
                             sx={{ overflowWrap: 'anywhere' }} />
                     </ListItemButton>
                 </ListItem>;
@@ -69,13 +70,13 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
         sx={docked ? { width, flexShrink: 0 } : undefined}
         slotProps={{ paper: {
             id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Plugins',
-            sx: { width, height: '100%', overflow: 'hidden', ...(docked && { position: 'relative' }) },
+            sx: { width, height: '100%', overflow: 'hidden', bgcolor: 'workspace.sidebar', ...(docked && { position: 'relative' }) },
         } }}>
         <Stack direction="row" sx={{
             minHeight: 56, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
             px: open ? 1.5 : 0, gap: 1,
         }}>
-            {open && <Typography variant="subtitle1" component="h1" noWrap>LaraPaper preview</Typography>}
+            {open && <Typography variant="subtitle1" component="h1" fontWeight={600} noWrap>LaraPaper preview</Typography>}
             <SidebarToggle open={open} docked={docked} onClick={onToggle} />
         </Stack>
         <Divider />

@@ -116,7 +116,6 @@ export function PreviewPane({
     model, reports, onReport,
 }) {
     const fixture = view.sections.find(section => section.key === 'data').files[0];
-    const active = view.layouts.find(layout => layout.key === view.size);
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
         <Stack spacing={1.5}>
@@ -138,10 +137,7 @@ export function PreviewPane({
                 </ToggleButtonGroup>
                 {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                     options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
-                {!compare && <Typography variant="caption" color="text.secondary">
-                    {active.width} × {active.height}
-                </Typography>}
-                <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0 }}
+                <FormControlLabel label="TRMNL OG (2-bit)" sx={{ m: 0, whiteSpace: 'nowrap' }}
                     control={<Switch checked={greys} onChange={(_, checked) => setGreys(checked)} />} />
             </Stack>
         </Stack>
@@ -169,6 +165,9 @@ export function PreviewPane({
                 return <figure key={layout.key} className="preview-tile" data-layout={layout.key}>
                     {frame}
                     {error}
+                    <Typography component="figcaption" variant="caption" color="text.secondary" sx={{ textAlign: 'end', mt: 1 }}>
+                        {layout.width} × {layout.height}
+                    </Typography>
                 </figure>;
             })}
         </div>
