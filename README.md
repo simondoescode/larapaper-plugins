@@ -7,12 +7,12 @@ Blade templates for a rolling family calendar, Google Photos, and Home Assistant
 With Docker Desktop or Docker Compose running, open a terminal in this repo and run:
 
 ```sh
-docker compose up --build
+docker compose up --build --watch preview
 ```
 
 Open [http://localhost:8080](http://localhost:8080). Choose a plugin, a state if available, and a size. The screen and widget setup update as you change the selection. Edit Blade or Sample JSON in **Widget setup** to update the preview. Edit `transform.js` and `settings.yml` in their tabs to try changes and copy them into LaraPaper. The preview renders the Sample JSON payload. Use Ctrl+F or Cmd+F inside the editor to find text, and drag the divider to resize the panes. **Copy** copies the current draft and **Reset** restores the file. Drafts stay in the tab until you reload. To use live editing, open the preview at localhost. Refresh after editing a file on disk. Enable **TRMNL OG (2-bit)** to see a four-shade PNG captured at the selected viewport size. It uses LaraPaper’s four-grey palette and Floyd–Steinberg dithering for photos marked `image-dither` or `image--dither`. The preview uses local markup and fixtures. Check exact device and mashup settings in LaraPaper.
 
-The preview editor uses React, Material UI and CodeMirror with a PHP server for rendering and file operations. Rebuild the preview container after pulling an editor update so it picks up the new frontend assets.
+Keep the Compose Watch session running and use another terminal for `git pull`. Compose rebuilds the preview image when editor sources, npm dependencies, or the renderer build inputs change. The checkout is mounted into the preview, so PHP and plugin files are available as soon as they change. Refresh the browser to pick up changes when your drafts are saved.
 
 The gutter marks edited lines and errors. **Show changes** compares the draft with the loaded file, including removed lines. Click an error with a source line in the editor footer to jump to it. The preview keeps the last successful render while you fix errors.
 
@@ -43,7 +43,7 @@ The editor build installs Debian's system CA certificates. If `npm ci` still rep
 
 ```powershell
 $env:LARAPAPER_REGISTRY_CA = 'C:\path\to\trusted-ca.pem'
-docker compose -f compose.yaml -f compose.registry-ca.yaml up -d --build preview
+docker compose -f compose.yaml -f compose.registry-ca.yaml up --build --watch preview
 ```
 
 Compose makes the CA available during the editor dependency install. npm verifies HTTPS using its standard trust store plus the supplied CA. The build leaves the certificate out of the preview image.

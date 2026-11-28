@@ -3,6 +3,17 @@ services:
     build:
       context: .
       dockerfile: renderer/Dockerfile
+    develop:
+      watch:
+        - action: rebuild
+          path: ./editor
+          ignore:
+            - node_modules/
+            - dist/
+        - action: rebuild
+          path: ./renderer/Dockerfile
+        - action: rebuild
+          path: ./renderer/capture.cjs
     working_dir: /app
     environment:
       COMPOSER_VENDOR_DIR: /dependencies

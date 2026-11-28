@@ -1,11 +1,12 @@
 **
 !renderer/
+renderer/**
 !renderer/Dockerfile
 !renderer/capture.cjs
 !editor/
+editor/**
 !editor/package.json
 !editor/package-lock.json
-!editor/index.js
+!editor/*.js
+!editor/*.jsx
 !editor/editor.css
-!preview/
-!preview/index.php
