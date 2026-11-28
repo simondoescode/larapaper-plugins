@@ -269,32 +269,6 @@ $sourceIndex = 0;
                         <?php endforeach ?>
                     </select>
                 </div>
-                <div class="field" id="state-field" <?= count($plugin['states']) < 2 ? 'hidden' : '' ?>>
-                    <label for="state">
-                        <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2.5 6 3.5-6 3.5L2 6l6-3.5ZM2 9l6 3.5L14 9m-12 3 6 3.5 6-3.5"/></svg>
-                        State
-                    </label>
-                    <select name="sample" id="state">
-                        <?php foreach ($plugin['states'] as $key => $option): ?>
-                            <option value="<?= htmlspecialchars($pluginKey . '/' . $key) ?>" <?= (string) $key === $stateKey ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($option['label']) ?>
-                            </option>
-                        <?php endforeach ?>
-                    </select>
-                </div>
-                <div class="field">
-                    <label for="size">
-                        <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M9 3v10m0-5h5.5"/></svg>
-                        Size
-                    </label>
-                    <select name="size" id="size">
-                        <?php foreach ($layouts as $key => $option): ?>
-                            <option value="<?= $key ?>" <?= $key === $size ? 'selected' : '' ?>>
-                                <?= $option['label'] ?>
-                            </option>
-                        <?php endforeach ?>
-                    </select>
-                </div>
                 <label class="compare-control">
                     <input type="checkbox" name="compare" value="1" <?= $compare ? 'checked' : '' ?>>
                     Compare sizes
@@ -311,6 +285,34 @@ $sourceIndex = 0;
             <section class="preview-pane" aria-labelledby="preview-title">
                 <div class="preview-heading">
                     <h2 id="preview-title">Display</h2>
+                    <div class="display-controls">
+                        <div class="field" id="state-field" <?= count($plugin['states']) < 2 ? 'hidden' : '' ?>>
+                            <label for="state">
+                                <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2.5 6 3.5-6 3.5L2 6l6-3.5ZM2 9l6 3.5L14 9m-12 3 6 3.5 6-3.5"/></svg>
+                                State
+                            </label>
+                            <select name="sample" id="state" form="preview-settings">
+                                <?php foreach ($plugin['states'] as $key => $option): ?>
+                                    <option value="<?= htmlspecialchars($pluginKey . '/' . $key) ?>" <?= (string) $key === $stateKey ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($option['label']) ?>
+                                    </option>
+                                <?php endforeach ?>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="size">
+                                <svg class="control-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M9 3v10m0-5h5.5"/></svg>
+                                Size
+                            </label>
+                            <select name="size" id="size" form="preview-settings">
+                                <?php foreach ($layouts as $key => $option): ?>
+                                    <option value="<?= $key ?>" <?= $key === $size ? 'selected' : '' ?>>
+                                        <?= $option['label'] ?>
+                                    </option>
+                                <?php endforeach ?>
+                            </select>
+                        </div>
+                    </div>
                     <span id="dimensions" <?= $compare ? 'hidden' : '' ?>><?= $layout['width'] ?> × <?= $layout['height'] ?></span>
                 </div>
                 <div class="preview-displays<?= $compare ? ' is-comparing' : '' ?>">
@@ -597,7 +599,9 @@ $sourceIndex = 0;
             }
         }
 
-        form.addEventListener('change', event => {
+        document.addEventListener('change', event => {
+            if (event.target.form !== form) return;
+
             if (event.target === plugin) {
                 const states = Object.entries(JSON.parse(plugin.selectedOptions[0].dataset.states));
                 state.replaceChildren(...states.map(([key, label]) => new Option(label, `${plugin.value}/${key}`)));

@@ -11,13 +11,9 @@ body {
 }
 
 main {
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    max-width: 832px;
-    margin: 0 auto;
-    padding: 0 16px 12px;
 }
 
 .preview-toolbar {
@@ -26,8 +22,7 @@ main {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin: 0 -8px 14px;
-    padding: 4px 8px;
+    padding: 4px 12px;
     border-bottom: 1px solid #bac9bb;
     background: #dce7dd;
 }
@@ -63,7 +58,8 @@ button {
     cursor: pointer;
 }
 
-#preview-settings {
+#preview-settings,
+.display-controls {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
@@ -74,6 +70,7 @@ button {
 }
 
 .preview-toolbar select,
+.display-controls select,
 .preview-toolbar button,
 .compare-control,
 .greys {
@@ -81,6 +78,7 @@ button {
 }
 
 .preview-toolbar select,
+.display-controls select,
 .preview-toolbar button {
     padding: 3px 6px;
 }
@@ -131,11 +129,17 @@ button {
 }
 
 @media (max-width: 560px) {
-    #preview-settings {
+    #preview-settings,
+    .display-controls {
         flex-basis: 100%;
     }
 
+    .display-controls {
+        order: 1;
+    }
+
     .preview-toolbar select,
+    .display-controls select,
     .preview-toolbar button,
     .compare-control,
     .greys {
@@ -144,6 +148,10 @@ button {
 
     .field:not([hidden]) {
         flex: 1 1 220px;
+    }
+
+    .display-controls .field:not([hidden]) {
+        flex-basis: 140px;
     }
 
     .field select {
@@ -163,6 +171,7 @@ button {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 24px;
+    padding: 12px;
     overflow: auto;
     overscroll-behavior: contain;
 }
@@ -170,9 +179,9 @@ button {
 .preview-heading {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 4px 12px;
+    gap: 6px 12px;
     margin-bottom: 12px;
 }
 
@@ -216,10 +225,6 @@ button {
 }
 
 @media (min-width: 768px) {
-    main {
-        max-width: 1472px;
-    }
-
     .preview-workspace {
         grid-template: minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
         grid-template-areas: "setup display";
