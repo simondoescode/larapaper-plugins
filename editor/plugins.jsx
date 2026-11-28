@@ -1,14 +1,8 @@
 import { useRef, useState } from 'react';
-import AddIcon from '@mui/icons-material/Add';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import CloseIcon from '@mui/icons-material/Close';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import MenuIcon from '@mui/icons-material/Menu';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
+import { Plus, ChevronLeft, X, Moon, Sun, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2 } from 'lucide-react';
 import {
     Alert, Avatar, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
-    FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem,
+    FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem,
     Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { hslToRgb, rgbToHex } from '@mui/material/styles';
@@ -37,7 +31,7 @@ export function SidebarToggle({ open, docked, onClick }) {
     return <Tooltip title={label}>
         <IconButton aria-label={label} aria-expanded={open}
             aria-controls={open || docked ? 'plugin-sidebar' : undefined} onClick={onClick}>
-            {!open ? <MenuIcon /> : docked ? <ChevronLeftIcon /> : <CloseIcon />}
+            {!open ? <MenuIcon size={20} aria-hidden="true" /> : docked ? <ChevronLeft size={20} aria-hidden="true" /> : <X size={20} aria-hidden="true" />}
         </IconButton>
     </Tooltip>;
 }
@@ -64,7 +58,7 @@ export function WorkspaceMenu({ model }) {
 
     const [choosingFile, setChoosingFile] = useState(false);
     return <Box sx={{ ml: 'auto', flexShrink: 0 }}>
-        <Button size="small" endIcon={<MoreVertIcon />} disabled={pending}
+        <Button size="small" startIcon={<Folder size={16} aria-hidden="true" />} endIcon={<EllipsisVertical size={20} aria-hidden="true" />} disabled={pending}
             aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={event => {
                 setAnchor(event.currentTarget);
                 hosted?.readFolders?.().then(setRecent).catch(() => setRecent([]));
@@ -72,17 +66,17 @@ export function WorkspaceMenu({ model }) {
             {pending ? 'Working…' : hosted?.activeFolder ? hosted.activeFolder.name : 'Workspace'}
         </Button>
         <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-            <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder()))}>Open folder</MenuItem>
-            <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder(null, true)))}>Create workspace folder</MenuItem>
+            <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder()))}><ListItemIcon><FolderOpen size={18} aria-hidden="true" /></ListItemIcon>Open folder</MenuItem>
+            <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder(null, true)))}><ListItemIcon><FolderPlus size={18} aria-hidden="true" /></ListItemIcon>Create workspace folder</MenuItem>
             {recent.length > 0 && <MenuItem disabled>Recent folders</MenuItem>}
             {recent.map(item => <MenuItem key={item.id} sx={{ pl: 4 }}
-                onClick={() => run(() => model.switchFolder(() => hosted.openFolder(item)))}>{item.name}</MenuItem>)}
+                onClick={() => run(() => model.switchFolder(() => hosted.openFolder(item)))}><ListItemIcon><Folder size={18} aria-hidden="true" /></ListItemIcon>{item.name}</MenuItem>)}
             <Divider />
-            <MenuItem disabled={Boolean(hosted?.activeFolder?.single)} onClick={() => { setAnchor(null); setChoosingFile(true); }}>Import ZIP</MenuItem>
-            <MenuItem onClick={() => run(model.backupWorkspace)}>Back up workspace</MenuItem>
+            <MenuItem disabled={Boolean(hosted?.activeFolder?.single)} onClick={() => { setAnchor(null); setChoosingFile(true); }}><ListItemIcon><Upload size={18} aria-hidden="true" /></ListItemIcon>Import ZIP</MenuItem>
+            <MenuItem onClick={() => run(model.backupWorkspace)}><ListItemIcon><Archive size={18} aria-hidden="true" /></ListItemIcon>Back up workspace</MenuItem>
             {hosted?.activeFolder && <Divider />}
-            {hosted?.activeFolder && <MenuItem onClick={() => run(model.reloadFolder)}>Reload from disk</MenuItem>}
-            {hosted?.activeFolder && <MenuItem onClick={() => run(() => model.switchFolder(hosted.closeFolder))}>Close folder</MenuItem>}
+            {hosted?.activeFolder && <MenuItem onClick={() => run(model.reloadFolder)}><ListItemIcon><RefreshCw size={18} aria-hidden="true" /></ListItemIcon>Reload from disk</MenuItem>}
+            {hosted?.activeFolder && <MenuItem onClick={() => run(() => model.switchFolder(hosted.closeFolder))}><ListItemIcon><FolderClosed size={18} aria-hidden="true" /></ListItemIcon>Close folder</MenuItem>}
             {!hosted?.canOpenFolder && <MenuItem disabled>Folder access unavailable in this browser</MenuItem>}
         </Menu>
         <Dialog open={choosingFile} onClose={() => setChoosingFile(false)}
@@ -94,8 +88,8 @@ export function WorkspaceMenu({ model }) {
                 </DialogContentText>
             </DialogContent>
             <DialogActions>
-                <Button onClick={() => setChoosingFile(false)}>Cancel</Button>
-                <Button variant="contained" onClick={() => input.current.click()}>Choose ZIP</Button>
+                <Button startIcon={<X size={16} aria-hidden="true" />} onClick={() => setChoosingFile(false)}>Cancel</Button>
+                <Button variant="contained" startIcon={<Upload size={16} aria-hidden="true" />} onClick={() => input.current.click()}>Choose ZIP</Button>
             </DialogActions>
         </Dialog>
         <input ref={input} type="file" accept=".zip,application/zip" aria-label="ZIP archive" hidden onChange={event => {
@@ -108,7 +102,7 @@ export function WorkspaceMenu({ model }) {
         <Dialog open={Boolean(error)} onClose={() => setError('')} aria-labelledby="workspace-error-title" fullWidth maxWidth="xs">
             <DialogTitle id="workspace-error-title">Workspace</DialogTitle>
             <DialogContent><Alert severity="error">{error}</Alert></DialogContent>
-            <DialogActions><Button onClick={() => setError('')}>Close</Button></DialogActions>
+            <DialogActions><Button startIcon={<X size={16} aria-hidden="true" />} onClick={() => setError('')}>Close</Button></DialogActions>
         </Dialog>
     </Box>;
 }
@@ -126,7 +120,7 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
     return <>
         {expanded && <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
             <Typography variant="subtitle2" component="h2">Plugins</Typography>
-            {canManage && <Button size="small" startIcon={<AddIcon />} onClick={() => onManage('create')}>New plugin</Button>}
+            {canManage && <Button size="small" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => onManage('create')}>New plugin</Button>}
         </Stack>}
         <List aria-label="Plugins" sx={{ px: expanded ? 0 : 0.5 }}>
             {catalog.map(plugin => {
@@ -135,7 +129,7 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
                 return <ListItem key={plugin.key} disablePadding secondaryAction={expanded &&
                     <IconButton edge="end" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
                         aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
-                        <MoreVertIcon />
+                        <EllipsisVertical size={20} aria-hidden="true" />
                     </IconButton>}>
                     <Tooltip title={expanded ? '' : plugin.label + (unsaved ? ' · Unsaved draft' : '')} placement="right" describeChild>
                         <ListItemButton selected={selected} aria-current={selected ? 'true' : undefined}
@@ -155,10 +149,10 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
             })}
         </List>
         <Menu anchorEl={menu?.anchor ?? null} open={Boolean(menu)} onClose={() => setMenu(null)}>
-            {canManage && <MenuItem onClick={() => choose('rename')}>Rename</MenuItem>}
-            {canManage && <MenuItem onClick={() => choose('duplicate')}>Duplicate</MenuItem>}
-            <MenuItem onClick={() => choose('export')}>Export ZIP</MenuItem>
-            {canManage && <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}>Delete</MenuItem>}
+            {canManage && <MenuItem onClick={() => choose('rename')}><ListItemIcon><Pencil size={18} aria-hidden="true" /></ListItemIcon>Rename</MenuItem>}
+            {canManage && <MenuItem onClick={() => choose('duplicate')}><ListItemIcon><Copy size={18} aria-hidden="true" /></ListItemIcon>Duplicate</MenuItem>}
+            <MenuItem onClick={() => choose('export')}><ListItemIcon><Download size={18} aria-hidden="true" /></ListItemIcon>Export ZIP</MenuItem>
+            {canManage && <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}><ListItemIcon><Trash2 size={18} aria-hidden="true" /></ListItemIcon>Delete</MenuItem>}
         </Menu>
     </>;
 }
@@ -189,7 +183,7 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
                 control={<Switch checked={dark} onChange={onToggleTheme} />} />
                 : <Tooltip title={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
                     <IconButton aria-label="Dark mode" aria-pressed={dark} onClick={onToggleTheme}>
-                        {dark ? <LightModeIcon /> : <DarkModeIcon />}
+                        {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
                     </IconButton>
                 </Tooltip>}
         </Box>
@@ -226,6 +220,7 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
             : 'This removes plugins/' + plugin?.key + '/ and all its files from the local checkout.'],
         'create-state': ['Add state', 'Create state', 'Create a sample JSON fixture for ' + label + '.'],
     }[mode];
+    const ActionIcon = { create: Plus, rename: Pencil, duplicate: Copy, export: Download, delete: Trash2, 'create-state': Plus }[mode];
     const needsName = !deleting && !exporting;
     const valid = !needsName || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key));
 
@@ -274,8 +269,8 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button type="button" onClick={onClose} autoFocus={!needsName} disabled={pending}>Cancel</Button>
-                <Button type="submit" variant="contained" color={deleting ? 'error' : 'primary'} disabled={!valid || pending}>
+                <Button type="button" startIcon={<X size={16} aria-hidden="true" />} onClick={onClose} autoFocus={!needsName} disabled={pending}>Cancel</Button>
+                <Button type="submit" variant="contained" startIcon={<ActionIcon size={16} aria-hidden="true" />} color={deleting ? 'error' : 'primary'} disabled={!valid || pending}>
                     {pending ? 'Working…' : submitLabel}
                 </Button>
             </DialogActions>
