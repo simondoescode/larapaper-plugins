@@ -40,11 +40,57 @@ function processPixels(pixels, width, height, signal) {
     });
 }
 
+function editorAsset(name) {
+    const url = new URL(location.href);
+    if (globalThis.larapaperHosted) return new URL(name, url).href;
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('asset', name);
+    return url.href;
+}
+
+function magickWorker(png, signal) {
+    return new Promise((resolve, reject) => {
+        let worker, timer, settled = false;
+        const finish = (error, result) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            worker?.terminate();
+            signal.removeEventListener('abort', abort);
+            if (error) reject(error); else resolve(result);
+        };
+        const abort = () => finish(new DOMException('Aborted', 'AbortError'));
+        if (signal.aborted) return abort();
+        signal.addEventListener('abort', abort, { once: true });
+        try {
+            worker = new Worker(editorAsset('eink-worker.js'), { type: 'module' });
+            worker.onmessage = ({ data }) => data.png ? finish(null, data.png) : finish(new Error(data.error));
+            worker.onerror = () => finish(new Error('ImageMagick worker unavailable.'));
+            timer = setTimeout(() => finish(new Error('ImageMagick timed out.')), 10000);
+            worker.postMessage({ png, wasmUrl: editorAsset('magick.wasm') }, [png.buffer]);
+        } catch (error) { finish(error); }
+    });
+}
+
+async function magickCapture(canvas, signal) {
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(
+        value => value ? resolve(value) : reject(new Error('Could not encode capture.')), 'image/png'));
+    const bytes = await magickWorker(new Uint8Array(await blob.arrayBuffer()), signal);
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(new Blob([bytes], { type: 'image/png' }));
+    });
+}
+
 export function EinkPreview({ html, title, width, height, scale, compare }) {
     const frame = useRef(null);
     const active = useRef(null);
     const [result, setResult] = useState(null);
     const [error, setError] = useState('');
+    const [fallback, setFallback] = useState(false);
     const srcDoc = useMemo(() => captureDocument(html), [html]);
     useEffect(() => () => active.current?.abort(), []);
 
@@ -55,6 +101,7 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
         const { signal } = controller;
         setResult(null);
         setError('');
+        setFallback(false);
         let timer;
         try {
             const doc = frame.current?.contentDocument;
@@ -77,6 +124,12 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
                     includeQueryParams: true,
                 });
                 if (signal.aborted) return;
+                try {
+                    return await magickCapture(canvas, signal);
+                } catch {
+                    if (signal.aborted) return;
+                    setFallback(true);
+                }
                 const context = canvas.getContext('2d', { willReadFrequently: true });
                 const image = context.getImageData(0, 0, width, height);
                 image.data.set(await processPixels(image.data, width, height, signal));
@@ -85,7 +138,7 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
                 return canvas.toDataURL('image/png');
             };
             const png = await Promise.race([work(), new Promise((_, reject) => {
-                timer = setTimeout(() => reject(new Error('Image capture timed out.')), 15000);
+                timer = setTimeout(() => reject(new Error('Image capture timed out.')), 25000);
             })]);
             if (!signal.aborted && png) setResult(png);
         } catch {
@@ -106,6 +159,7 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
         {result && <img className="eink-image" src={result} alt={title + ' · four-shade preview'}
             width={width} height={height} style={style} />}
         {!result && !error && <LinearProgress aria-label="Processing 2-bit preview" sx={{ position: 'absolute', inset: '0 0 auto', zIndex: 1 }} />}
+        {result && fallback && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 36px', zIndex: 1, fontSize: '0.75rem' }}>ImageMagick unavailable; using the browser dithering fallback.</Alert>}
         {error && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 0', zIndex: 1, fontSize: '0.75rem' }}>{error}</Alert>}
         {result && !compare && <Stack sx={{ position: 'absolute', inset: 'auto 4px 4px auto', zIndex: 1 }}>
             <Button component="a" href={result} download={'trmnl-' + width + 'x' + height + '.png'}
