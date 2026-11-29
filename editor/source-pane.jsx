@@ -6,6 +6,7 @@ import { PluginValidation } from './plugin-validation';
 import { completionData } from './smart-editor.mjs';
 import { SettingsEditor } from './settings-editor';
 import { TransformPlayground } from './transform-playground';
+import { AssetManager } from './productivity';
 import { ComponentLibrary, DataExplorer } from './authoring';
 import { fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
@@ -52,7 +53,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     const changed = draft.text !== draft.original;
     const settings = file.name === 'settings.yml' && Boolean(file.language);
     const [visual, setVisual] = useState(true);
-    const showVisual = settings && visual && !compared && !issue;
+    const showVisual = settings && visual && !compared && !issue && jump?.file!==file.id;
 
     async function copy() {
         try {
@@ -83,9 +84,9 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
             <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
             {draft.text !== null && <>
                 {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
-                    disabled={compared || Boolean(issue)} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
+                    disabled={compared || Boolean(issue) || jump?.file===file.id} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
                 {file.writable && <Button size="small" startIcon={<History size={16}/>} disabled={saveStatus?.pending} onClick={()=>setHistoryOpen(true)}>History</Button>}
-                {file.language === 'blade' && !compared && <><Button size="small" startIcon={<Code2 size={16}/>} onClick={()=>setAuthoring('components')}>Components</Button><Button size="small" startIcon={<BookOpen size={16}/>} onClick={()=>setAuthoring('data')}>Data explorer</Button></>}
+                {file.language === 'blade' && !compared && <><Button size="small" startIcon={<Code2 size={16}/>} onClick={()=>setAuthoring('components')}>Components</Button><Button size="small" startIcon={<BookOpen size={16}/>} onClick={()=>setAuthoring('data')}>Data explorer</Button><Button size="small" startIcon={<BookOpen size={16}/>} onClick={()=>setAuthoring('assets')}>Assets</Button></>}
                 {file.language && !showVisual && !compared && <Button size="small" startIcon={<WandSparkles size={16}/>} onClick={() => {
                     try { setFormatError(''); editor.current?.format(); } catch (error) { setFormatError(error.message); }
                 }}>Format</Button>}
@@ -102,6 +103,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
             </>}
         </Stack>
         {authoring === 'components' && <ComponentLibrary onClose={()=>setAuthoring(null)} onInsert={value=>editor.current?.insert(value)}/>}
+        {authoring === 'assets' && <AssetManager plugin={file.id.split('/')[0]} onClose={()=>setAuthoring(null)} onInsert={value=>editor.current?.insert(value)}/>}
         {authoring === 'data' && <DataExplorer fixture={fixture} previewData={previewData} onClose={()=>setAuthoring(null)} onInsert={value=>{editor.current?.insert(value);setAuthoring(null);}}/>}
         {historyOpen && <FileHistory file={file} versions={versions} current={draft.text} onRestore={value=>edit(file,value)} onClear={()=>clearHistory(file.id)} onClose={()=>setHistoryOpen(false)}/>}
         {formatError && <Alert severity="warning" onClose={()=>setFormatError('')}>Could not format: {formatError}</Alert>}
