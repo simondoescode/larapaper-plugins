@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFields, buildInput, previewPayload, transformWorker, parseLiveOrigins, liveHttp } from './transform-playground.mjs';
+import { readFields, buildInput, previewPayload, transformWorker, liveHttp } from './transform-playground.mjs';
 
 test('accepts a custom fields list and full recipe settings', () => {
     const yaml = '- keyname: token\n  name: API token\n  field_type: password\n  help_text: Test only\n';
@@ -54,12 +54,7 @@ test('worker executes async transforms with mocked HTTP and captures console and
     }
 });
 
-test('live mode requires exact HTTP origins', () => {
-    assert.deepEqual(parseLiveOrigins('https://example.test, http://homeassistant.local:8123'), ['https://example.test', 'http://homeassistant.local:8123']);
-    for (const value of ['', '*', 'https://example.test/api', 'https://user:pass@example.test', 'file:///tmp']) assert.throws(() => parseLiveOrigins(value));
-});
-
-test('live HTTP forwards allowed read-only requests without cookies or redirects', async () => {
+test('live HTTP forwards read-only requests without cookies or redirects', async () => {
     let calls = 0;
     const fetcher = async (url, init) => {
         calls++;
@@ -72,13 +67,18 @@ test('live HTTP forwards allowed read-only requests without cookies or redirects
         return new Response('{"ok":true}', {status: 200, headers: {'content-type':'application/json'}});
     };
     const request = {url:'https://example.test/api/states', headers:[['Authorization','Bearer test']]};
-    const origins = ['https://example.test'];
-    const outcome = await liveHttp(request, origins, {fetcher});
+    const outcome = await liveHttp(request, {fetcher});
     assert.equal(outcome.status, 200);
     assert.deepEqual(JSON.parse(new TextDecoder().decode(outcome.body)), {ok:true});
-    await assert.rejects(liveHttp({...request, method:'POST'}, origins, {fetcher}), /GET and HEAD/);
-    await assert.rejects(liveHttp({...request, url:'https://other.test'}, origins, {fetcher}), /not allowed/);
+    await assert.rejects(liveHttp({...request, method:'POST'}, {fetcher}), /GET and HEAD/);
+    await assert.rejects(liveHttp({...request, url:'file:///tmp/test'}, {fetcher}), /HTTP\(S\)/);
+    await assert.rejects(liveHttp({...request, url:'https://user:pass@example.test'}, {fetcher}), /embedded credentials/);
     assert.equal(calls, 1);
-    await assert.rejects(liveHttp(request, origins, {fetcher:async () => {throw new Error('blocked');}}), /CORS/);
-    await assert.rejects(liveHttp(request, origins, {fetcher:async () => new Response('a'.repeat(2_000_001))}), /2 MB/);
+    const second = await liveHttp({...request, url:'https://other.test/api'}, {fetcher: async url => {
+        assert.equal(url, 'https://other.test/api');
+        return new Response('ok');
+    }});
+    assert.equal(second.status, 200);
+    await assert.rejects(liveHttp(request, {fetcher:async () => {throw new Error('blocked');}}), /CORS/);
+    await assert.rejects(liveHttp(request, {fetcher:async () => new Response('a'.repeat(2_000_001))}), /2 MB/);
 });
