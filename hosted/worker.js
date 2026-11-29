@@ -164,7 +164,7 @@ async function request(input) {
     }
     const current = await getCurrent();
     if (activeFolder?.single && (params.get('hosted') === 'import' || (params.has('plugins') &&
-        !['export', 'create-state'].includes(JSON.parse(input.body ?? '{}').action)))) {
+        !['export', 'create-state', 'rename-state', 'delete-state'].includes(JSON.parse(input.body ?? '{}').action)))) {
         return json({ error: 'Open the parent workspace to manage or import plugins.' }, 422);
     }
     if (params.has('screen')) return render(input, params, current.files);
