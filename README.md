@@ -61,6 +61,14 @@ The device frame stays at the full 800 × 480 aspect ratio so you can see each w
 
 Open **Widget setup → Settings** to edit custom fields in the visual editor. Add, remove or reorder fields, edit names, keys, types, help text, defaults and common choice options, or use **Preview form** to try the configuration controls. Preview values are temporary. Switch to **YAML** for advanced properties and use the existing Save, Reset, Copy and Show changes actions. Both custom-field lists and full recipe mappings are supported. Unknown properties are retained; YAML formatting may be normalized by visual edits. Invalid YAML must be corrected in code mode. This is a configuration preview, not a full emulation of server-side form behavior.
 
+### Fixtures, starter templates and version history
+
+Choose **Add state** to copy saved sample data, duplicate the current JSON draft, start empty or import/paste JSON. Use **Rename** and **Delete** to manage the selected state; the last state cannot be deleted. In Playground, **Save as fixture** prepares transform output for review before creating a new state. Common secret keys and known test credentials are redacted where possible, but review all data before saving or sharing.
+
+**New plugin** offers blank, calendar, weather, photo frame, metrics dashboard, bar chart and API-driven starters, with editable Blade, JSON, settings and JavaScript. Samples are offline; configure an actual endpoint yourself for the API example.
+
+Use **History** in a file toolbar to compare stored versions side by side, restore as an unsaved draft or clear history. Browser/PWA history is stored in IndexedDB separately for each workspace or opened folder, with up to 20 versions per file, a 5 MB workspace budget and a 500,000-character per-version limit. Older versions may be evicted. The legacy local preview keeps history only for the session. History is not included in workspace ZIP backups; saved plugin files still are. History can contain private content from saved files.
+
 ### Validate a plugin and edit code
 
 Open **Widget setup → Validate** to check the current sample JSON, YAML and custom field keys, JavaScript syntax and every supported Blade layout. The editor renders each layout with its draft and measures possible scroll overflow using a script-disabled frame. Overflow checks are advisory and may be unavailable when assets cannot load. The saved recipe export is smoke-tested for ZIP output; this does not guarantee that a particular LaraPaper server will accept it. Save drafts before exporting.
