@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography,
@@ -8,6 +8,7 @@ import { route } from './workspace';
 import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
+import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs';
 import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
@@ -17,11 +18,13 @@ function screenError(detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, eink }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined || draftShared !== undefined;
     const [output, setOutput] = useState(null);
+    const [capture,setCapture]=useState(null);
+    const [inspection,setInspection]=useState(null);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);
     const fixtureRevision = fixture.revision;
@@ -83,13 +86,17 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const title = view.sampleLabel + ' · ' + label;
     const emptySlots = key === 'full' ? 0 : key === 'quadrant' ? 3 : 1;
     const pending = !report || report.pending;
-    return <div className="device-stage">
+    const captureKey=JSON.stringify([output?.html,width,height,mode,profile.depth,highlight]);
+    const currentCapture=capture?.key===captureKey?capture.data:null;
+    const currentInspection=inspection?.key===captureKey?inspection.data:null;
+    const displayStyle={'--device-ratio':profile.width/profile.height,'--device-width':profile.width+'px','--slot-x':10/profile.width*100+'%','--slot-y':10/profile.height*100+'%','--gap-x':10/(profile.width-20)*100+'%','--gap-y':10/(profile.height-20)*100+'%'};
+    return <div className={'device-stage'+(mode==='comparison'||highlight?' has-inspection':'')} style={displayStyle}>
         <div className="device-frame">
             <div className="device-display" aria-busy={pending}>
                 <div className="device-slots" data-size={key}>
                     <div className="screen" ref={screen}>
-                        {output?.html !== undefined && (eink
-                            ? <EinkPreview key={output.html} html={output.html} title={title} width={width} height={height} scale={scale} compare={compare} />
+                        {output?.html !== undefined && (mode!=='html'||highlight
+                            ? <EinkPreview key={captureKey} html={output.html} title={title} width={width} height={height} scale={scale} compare={compare} mode={mode} depth={profile.depth} highlight={highlight} onCapture={data=>setCapture({key:captureKey,data})} onInspection={data=>setInspection({key:captureKey,data})}/>
                             : <iframe title={title} srcDoc={output.html} width={width} height={height}
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
@@ -100,6 +107,8 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                 {pending && <LinearProgress aria-label={'Rendering ' + label} sx={{ position: 'absolute', inset: '0 0 auto' }} />}
             </div>
         </div>
+        {highlight && currentInspection && <Alert severity={currentInspection.items.length?'warning':'success'} sx={{mt:1,py:0}}>{currentInspection.items.length?(currentInspection.truncated?'At least ':'')+currentInspection.items.length+' element(s) extend beyond the slot: '+[...new Set(currentInspection.items.flatMap(item=>item.edges))].join(', '):'No element overflow detected.'}</Alert>}
+        {mode==='comparison' && currentCapture && <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1,mt:1,width:'100%'}}>{[['Original',currentCapture.raw],['Grayscale',currentCapture.gray],[profile.depth+'-bit e-ink',currentCapture.png]].map(([label,src])=><Box key={label} sx={{minWidth:0}}><Typography variant="caption">{label}</Typography><Box component="img" src={src} alt={title+' · '+label} sx={{width:'100%',display:'block',border:1,borderColor:'divider',bgcolor:'#fff'}}/></Box>)}<Typography variant="caption" sx={{gridColumn:'1 / -1'}}>{currentCapture.fallback?'Approximate browser fallback':'ImageMagick WASM'} · {currentCapture.dither?'Floyd–Steinberg':'No dithering'} · same source capture</Typography></Box>}
     </div>;
 }
 
@@ -107,7 +116,12 @@ export function PreviewPane({
     view, layouts, compare, setCompare, chooseSize, states, chooseState, addState, renameState, deleteState,
     model, reports, onReport, transformData,
 }) {
-    const [eink, setEink] = useState(false);
+    const [mode,setMode]=useState('html');
+    const [profileId,setProfileId]=useState('og');
+    const [orientation,setOrientation]=useState('landscape');
+    const [depth,setDepth]=useState(null);
+    const [highlight,setHighlight]=useState(false);
+    const profile=deviceProfile(profileId,orientation,depth);
     const fixture = view.sections.find(section => section.key === 'data').files[0];
     const shared = view.sections.find(section => section.key === 'shared')?.files[0];
 
@@ -124,20 +138,24 @@ export function PreviewPane({
                 <ToggleButton value="single" sx={{ gap: 0.75 }}><Square size={16} aria-hidden="true" />Single</ToggleButton>
                 <ToggleButton value="compare" sx={{ gap: 0.75 }}><LayoutGrid size={16} aria-hidden="true" />Compare</ToggleButton>
             </ToggleButtonGroup>
-            <ToggleButton size="small" value="eink" selected={eink} onChange={() => setEink(value => !value)}
-                aria-label="TRMNL OG (2-bit)" color="primary" sx={{ gap: 0.75 }}><Monitor size={16} aria-hidden="true" />TRMNL OG (2-bit)</ToggleButton>
+            <Picker label="Rendering" id="rendering" value={mode} onChange={setMode} sx={{minWidth:150}} options={[{value:'html',label:'Original HTML'},{value:'gray',label:'Grayscale'},{value:'eink',label:profile.depth+'-bit e-ink'},{value:'comparison',label:'Compare renders'}]}/>
+            <Picker label="Device" id="device-profile" value={profileId} onChange={id=>{setProfileId(id);setDepth(null);}} sx={{minWidth:180}} options={profiles.map(p=>({value:p.id,label:p.label}))}/>
+            <Picker label="Orientation" id="orientation" value={orientation} onChange={setOrientation} sx={{minWidth:130}} options={[{value:'landscape',label:'Landscape'},{value:'portrait',label:'Portrait'}]}/>
+            <Picker label="Color depth" id="color-depth" value={profile.depth} onChange={setDepth} sx={{minWidth:110}} options={[1,2,4].map(n=>({value:n,label:n+'-bit'}))}/>
+            <ToggleButton size="small" value="overflow" selected={highlight} onChange={()=>setHighlight(v=>!v)} aria-label="Highlight overflow" color="primary" sx={{gap:0.75}}><Scan size={16}/>Overflow</ToggleButton>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
         {transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
-            {layouts.map(layout => {
+            {layouts.map(originalLayout => {
+                const layout={...originalLayout,...slotDimensions(profile,originalLayout.key)};
                 const report = reports[layout.key];
                 const matching = report?.sample === view.sample ? report : null;
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={transformData ?? model.drafts[fixture.id]?.text}
                     shared={shared} draftShared={model.drafts[shared?.id]?.text}
-                    onReport={onReport} report={matching} compare={compare} eink={eink} />;
+                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;
                 if (compare) return <Card key={layout.key} component="figure" className="preview-tile" data-layout={layout.key}
