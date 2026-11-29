@@ -74,7 +74,12 @@ function request(url, options = {}) {
     worker ??= openWorker();
     return new Promise((resolve, reject) => {
         const id = ++nextId;
-        const onAbort = () => reject(signal.reason);
+        const onAbort = () => {
+            reject(signal.reason);
+            // The worker may already be executing PHP; its watchdog remains active.
+            // Obsolete requests that have not started can be skipped entirely.
+            worker?.postMessage({cancel:id});
+        };
         // Keep the watchdog active for abandoned renders. PHP can be stuck in a loop.
         const timeout = setTimeout(() => stopWorker(new Error('Browser PHP timed out. Check the template and try again.')), 45000);
         pending.set(id, {

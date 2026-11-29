@@ -13,8 +13,12 @@ let samplePhoto;
 let editorRuntime;
 let renderRuntime;
 let renderedPlugin;
+let renderedFiles;
+let renderedVersion=-1;
 let editorVersion = -1;
 let queue = Promise.resolve();
+const waiting=new Set();
+const cancelled=new Set();
 let activeFolder;
 let folderCurrent;
 
@@ -89,7 +93,7 @@ function runPreview(php, { query, method, headers, body }) {
     });
 }
 
-async function render(input, params, files) {
+async function render(input, params, current) {
     const plugin = params.get('sample')?.split('/')[0] + '/';
     if (renderRuntime && renderedPlugin !== plugin) {
         (await renderRuntime).exit();
@@ -99,7 +103,11 @@ async function render(input, params, files) {
     renderRuntime ??= boot().catch(error => { renderRuntime = undefined; throw error; });
     const php = await renderRuntime;
     // Keep editable PHP in a separate runtime from the workspace and mount only the selected plugin.
-    replacePlugins(php, Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith(plugin))));
+    if(renderedVersion!==current.version||renderedFiles?.plugin!==plugin){
+        renderedFiles={plugin,files:Object.fromEntries(Object.entries(current.files).filter(([name])=>name.startsWith(plugin)))};
+        renderedVersion=current.version;
+    }
+    replacePlugins(php,renderedFiles.files);
     const response = await runPreview(php, input);
     if (response.httpStatusCode !== 200) return phpResult(response);
     let markup = response.text;
@@ -167,7 +175,7 @@ async function request(input) {
         !['export', 'create-state', 'rename-state', 'delete-state'].includes(JSON.parse(input.body ?? '{}').action)))) {
         return json({ error: 'Open the parent workspace to manage or import plugins.' }, 422);
     }
-    if (params.has('screen')) return render(input, params, current.files);
+    if (params.has('screen')) return render(input, params, current);
     if (params.get('hosted') === 'backup') {
         return {
             status: 200, body: workspaceBackup(current.files),
@@ -201,7 +209,11 @@ async function request(input) {
 }
 
 self.addEventListener('message', ({ data }) => {
+    if(data.cancel!==undefined){if(waiting.has(data.cancel))cancelled.add(data.cancel);return;}
+    waiting.add(data.id);
     queue = queue.then(async () => {
+        waiting.delete(data.id);
+        if(cancelled.delete(data.id)){self.postMessage({id:data.id,...json({error:'Request cancelled.'},499)});return;}
         try {
             self.postMessage({ id: data.id, ...await request(data) });
         } catch (error) {

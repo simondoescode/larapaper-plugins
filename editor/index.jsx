@@ -87,6 +87,8 @@ function App() {
     const sidebarOpen = docked ? dockOpen : mobileOpen;
     const [operation, setOperation] = useState(null);
     const [openTabs,setOpenTabs]=useState([]);
+    const [online,setOnline]=useState(navigator.onLine);
+    useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
     const [tool,setTool]=useState(null);
     const [welcome,setWelcome]=useState(()=>storage(onboardingKey)!=='seen');
     function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
@@ -120,15 +122,16 @@ function App() {
     }
 
     async function openWorkspaceTab(entry) {
-        if(entry.plugin===view?.plugin||loading)return;
+        if(entry.plugin===view?.plugin||loading)return false;
         setJump(null);
-        if(await model.load(entry.sample,entry.size))setTab(entry.section);
+        if(await model.load(entry.sample,entry.size)){setTab(entry.section);return true;}
+        return false;
     }
     function closeWorkspaceTab(entry) {
         if(loading)return;
         const remaining=openTabs.filter(t=>t.plugin!==entry.plugin);
         if(!remaining.length)return;
-        if(entry.plugin===view?.plugin){openWorkspaceTab(remaining.at(-1)).then(()=>setOpenTabs(old=>old.filter(t=>t.plugin!==entry.plugin)));}
+        if(entry.plugin===view?.plugin){openWorkspaceTab(remaining.at(-1)).then(ok=>{if(ok)setOpenTabs(old=>old.filter(t=>t.plugin!==entry.plugin));});}
         else setOpenTabs(remaining);
     }
     function openPlugin(plugin) {
@@ -184,10 +187,10 @@ function App() {
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
-                <Toolbar variant="dense" disableGutters sx={{ minHeight: 56, px: 1.5, gap: 1.25 }}>
+                <Toolbar variant="dense" disableGutters sx={{ minHeight: 56, px: {xs:0.75,sm:1.5}, gap: {xs:0.25,sm:1.25} }}>
                     {!docked && <SidebarToggle open={mobileOpen} onClick={toggleSidebar} />}
                     {active && <PluginBadge name={active.label} size={32} />}
-                    <Typography variant="h6" component="h1" fontWeight={600} noWrap>
+                    <Typography variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:{xs:'1rem',sm:'1.25rem'}}}>
                         {active?.label ?? 'Plugins'}
                     </Typography>
                     {hosted?.activeFolder && <Typography variant="caption" color="text.secondary" noWrap>Local folder</Typography>}
@@ -202,6 +205,7 @@ function App() {
             {!!openTabs.length && <WorkspaceTabs tabs={openTabs} active={view?.plugin} drafts={model.drafts} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>}
             {tool==='commands'&&<CommandPalette commands={commands} onClose={()=>setTool(null)}/>}
             {tool==='search'&&<GlobalSearch model={model} onOpen={openSearchResult} onClose={()=>setTool(null)}/>}
+            {!online&&<Alert severity="info" sx={{py:0}}>Offline · local editing may continue; remote assets and live requests require a connection.</Alert>}
             {model.error && <Alert severity="error" action={<Button color="inherit" startIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={model.retry}>Retry</Button>}>
                 {model.error}
             </Alert>}
