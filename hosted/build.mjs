@@ -40,7 +40,7 @@ await Promise.all([
         recursive: true, filter: path => !path.endsWith(join('asyncify', 'extensions')),
     }),
     cp(join(runtime, 'LICENSE'), join(output, 'runtime', 'LICENSE')),
-    ...['app.js', 'app.css'].map(name => cp(join(root, 'editor', 'dist', name), join(output, name))),
+    ...['app.js', 'app.css', 'eink-worker.js', 'magick.wasm', 'magick-LICENSE.txt', 'magick-NOTICE.txt'].map(name => cp(join(root, 'editor', 'dist', name), join(output, name))),
     cp(join(root, 'preview', 'assets'), join(output, 'assets'), { recursive: true }),
     ...['index.html', 'manifest.webmanifest', 'icon.svg'].map(name => cp(join(here, name), join(output, name))),
 ]);
