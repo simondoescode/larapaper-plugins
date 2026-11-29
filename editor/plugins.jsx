@@ -157,7 +157,19 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
     </>;
 }
 
-export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, ...props }) {
+export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, onReload, ...props }) {
+    const [reloading, setReloading] = useState(false);
+    const [reloadError, setReloadError] = useState('');
+    async function reload() {
+        setReloadError('');
+        setReloading(true);
+        try {
+            await onReload();
+        } catch (error) {
+            setReloadError(error.message || 'Could not reload the app.');
+            setReloading(false);
+        }
+    }
     const width = docked && !open ? railWidth : drawerWidth;
     return <Drawer variant={docked ? 'permanent' : 'temporary'} open={open} onClose={onClose}
         sx={docked ? { width, flexShrink: 0 } : undefined}
@@ -177,6 +189,23 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             {(open || docked) && <PluginList expanded={open} {...props} />}
         </Box>
         <Divider />
+        {onReload && <Box sx={{ px: open ? 1 : 0, pt: 1 }}>
+            <Tooltip title="Clear app cache and reload" placement={open ? 'top' : 'right'}>
+                <ListItemButton aria-label="Reload app" disabled={reloading} onClick={reload}
+                    sx={{ borderRadius: 1.5, minHeight: 44, justifyContent: open ? 'flex-start' : 'center', px: open ? 1 : 0 }}>
+                    <ListItemIcon sx={{ minWidth: open ? 32 : 0 }}><RefreshCw size={20} aria-hidden="true" /></ListItemIcon>
+                    {open && <ListItemText primary="Reload app" />}
+                </ListItemButton>
+            </Tooltip>
+        </Box>}
+        <Dialog open={reloading || Boolean(reloadError)} aria-labelledby="reload-app-title" fullWidth maxWidth="xs">
+            <DialogTitle id="reload-app-title">Reload app</DialogTitle>
+            <DialogContent>
+                {reloadError ? <Alert severity="error">{reloadError}</Alert>
+                    : <DialogContentText role="status">Refreshing the offline app cache. Your saved plugins and drafts are kept.</DialogContentText>}
+            </DialogContent>
+            {reloadError && <DialogActions><Button onClick={() => setReloadError('')}>Close</Button></DialogActions>}
+        </Dialog>
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 1 }}>
             {open ? <FormControlLabel label="Dark mode" labelPlacement="start"
                 sx={{ m: 0, px: 1, width: '100%', justifyContent: 'space-between' }}
