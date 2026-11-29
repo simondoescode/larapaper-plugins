@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, RotateCcw, Copy, FlaskConical, Network, Trash2 } from 'lucide-react';
+import { Play, RotateCcw, Copy, FlaskConical, Network, Trash2, Database } from 'lucide-react';
 import { Accordion, AccordionSummary, AccordionDetails, Alert, Box, Button, Checkbox, FormControlLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
+import { redactFixture } from './workspace-history.mjs';
 import { buildInput, executeTransform, isRecord, previewPayload, readFields } from './transform-playground.mjs';
 
-export function TransformPlayground({ transform, settings, fixture, applied, onApply, onClear }) {
+export function TransformPlayground({ transform, settings, fixture, applied, onApply, onClear, onSaveFixture }) {
     const [raw, setRaw] = useState(fixture || '{}');
     const [mocks, setMocks] = useState('{}');
     const [httpMode, setHttpMode] = useState('mock');
@@ -123,6 +124,7 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
         {result !== null && <>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography variant="subtitle2">Output JSON</Typography>
+                {onSaveFixture && <Button size="small" startIcon={<Database size={16}/>} onClick={()=>{try{onSaveFixture(redactFixture(previewPayload(JSON.parse(result),JSON.parse(fixture||'{}')),schema.fields.filter(field=>field.type==='password'||/token|secret|key|password/i.test(field.key)).map(field=>fieldValue(field))));}catch(error){setError(error.message);}}}>Save as fixture</Button>}
                 <Button size="small" startIcon={<Copy size={16} />} onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
             </Stack>
             <TextField aria-label="Transform output JSON" value={result} multiline minRows={4} maxRows={14} fullWidth size="small"

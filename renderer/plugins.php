@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/draft.php';
+require_once __DIR__ . '/starters.php';
 
 function previewPlugins(string $directory): array
 {
@@ -60,21 +61,12 @@ function setPluginOwnership(string $path, int $owner, int $group): bool
         && (filegroup($path) === $group || @chgrp($path, $group));
 }
 
-function createPreviewPlugin(string $stage, string $target, int $owner, int $group): bool
+function createPreviewPlugin(string $stage, string $target, int $owner, int $group, string $starter = 'blank'): bool
 {
     if (!@mkdir($stage . '/fixtures')) {
         return false;
     }
-    $files = [
-        'full.blade.php' => <<<'BLADE'
-            <div style="display: grid; height: 100%; place-items: center; font: 600 1.5rem system-ui, sans-serif;">
-                {{ $data['title'] ?? 'Hello from LaraPaper' }}
-            </div>
-            BLADE . "\n",
-        'fixtures/sample.json' => "{\n    \"title\": \"Hello from LaraPaper\"\n}\n",
-        'transform.js' => "async function run(input) {\n    return input;\n}\n",
-        'settings.yml' => "strategy: static\n",
-    ];
+    $files = previewStarterFiles($starter);
     foreach ($files as $filename => $content) {
         $path = $stage . '/' . $filename;
         if (@file_put_contents($path, $content) !== strlen($content) || !setPluginOwnership($path, $owner, $group)) {
@@ -114,7 +106,7 @@ function previewPluginState(array $plugin, mixed $state): string
     return is_string($state) && isset($states[$state]) ? $state : (string) array_key_first($states);
 }
 
-function createPreviewState(string $pluginDirectory, array $states, string $slug, mixed $fromState): void
+function createPreviewState(string $pluginDirectory, array $states, string $slug, mixed $fromState, mixed $provided = null): void
 {
     $fixtures = $pluginDirectory . '/fixtures';
     if (!canManagePreviewPlugins($fixtures)) {
@@ -122,7 +114,12 @@ function createPreviewState(string $pluginDirectory, array $states, string $slug
     }
 
     $content = "{}\n";
-    if ($fromState !== null) {
+    if ($provided !== null) {
+        if (!is_string($provided) || strlen($provided) > 900000 || !is_array(json_decode($provided, true))) {
+            draftError('Provide valid sample JSON (object or array, under 900 KB).', 422);
+        }
+        $content = $provided;
+    } elseif ($fromState !== null) {
         if (!is_string($fromState) || !isset($states[$fromState])) {
             draftError('The state you want to copy is no longer available.', 404);
         }
@@ -166,19 +163,19 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         draftError('Send a POST request to manage plugins.', 405);
     }
     requireLocalEditorRequest();
-    $body = file_get_contents('php://input', false, null, 0, 4097);
-    $request = $body !== false && strlen($body) <= 4096 ? json_decode($body, true) : null;
+    $body = file_get_contents('php://input', false, null, 0, 1024 * 1024 + 1);
+    $request = $body !== false && strlen($body) <= 1024 * 1024 ? json_decode($body, true) : null;
     $action = $request['action'] ?? null;
     $key = $request['plugin'] ?? null;
     $slug = $request['slug'] ?? null;
-    if (!in_array($action, ['create', 'duplicate', 'rename', 'delete', 'create-state', 'export'], true)) {
+    if (!in_array($action, ['create', 'duplicate', 'rename', 'delete', 'create-state', 'rename-state', 'delete-state', 'export'], true)) {
         draftError('Choose a plugin or state operation.', 400);
     }
 
     if ($action !== 'export' && !canManagePreviewPlugins($directory)) {
         draftError('The plugins directory is read-only or unavailable.', 403);
     }
-    if (!in_array($action, ['delete', 'export'], true)) {
+    if (!in_array($action, ['delete', 'delete-state', 'export'], true)) {
         if (!is_string($slug) || strlen($slug) > 64 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug)) {
             draftError('Enter a name of up to 64 letters, numbers or hyphens.', 422);
         }
@@ -205,9 +202,31 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         exportPreviewPlugin($source, $plugins[$key], previewPluginState($plugins[$key], $request['state'] ?? null));
     }
 
+    $starter = $request['starter'] ?? 'blank';
+    if ($action === 'create' && (!is_string($starter) || !in_array($starter, ['blank','calendar','weather','photo','dashboard','chart','api'], true))) {
+        draftError('Choose a valid starter template.', 422);
+    }
     $result = [];
-    if ($action === 'create-state') {
-        createPreviewState($source, $plugins[$key]['states'], $slug, $request['fromState'] ?? null);
+    if (in_array($action, ['rename-state','delete-state'], true)) {
+        $states = $plugins[$key]['states'];
+        $state = $request['state'] ?? null;
+        if (!is_string($state) || !isset($states[$state])) draftError('This state no longer exists.', 404);
+        $fixture = $states[$state]['fixture'];
+        $fixtures = $source . '/fixtures';
+        if (!canManagePreviewPlugins($fixtures) || realpath($fixture) !== $fixture || !is_file($fixture)) draftError('This fixture cannot be managed.', 403);
+        if ($action === 'delete-state') {
+            if (count($states) <= 1) draftError('Keep at least one sample state.', 422);
+            if (!@unlink($fixture)) draftError('Could not delete this state.', 500);
+            unset($states[$state]);
+            $result['sample'] = $key . '/' . array_key_first($states);
+        } else {
+            $target = $fixtures . '/' . $slug . '.json';
+            if (file_exists($target) || is_link($target)) draftError('A state already uses this name.', 409);
+            if (!@rename($fixture, $target)) draftError('Could not rename this state.', 500);
+            $result['sample'] = $key . '/' . $slug;
+        }
+    } elseif ($action === 'create-state') {
+        createPreviewState($source, $plugins[$key]['states'], $slug, $request['fromState'] ?? null, $request['content'] ?? null);
         $result['sample'] = $key . '/' . $slug;
     } elseif ($action === 'rename') {
         if (!@rename($source, $target)) {
@@ -227,7 +246,7 @@ function updatePreviewPlugins(string $directory, array $plugins): never
         }
 
         if ($action === 'create') {
-            if (!createPreviewPlugin($stage, $target, $owner, $group)) {
+            if (!createPreviewPlugin($stage, $target, $owner, $group, $starter)) {
                 removePluginDirectory($stage);
                 draftError('Could not create the starter files in the plugins directory.', 500);
             }

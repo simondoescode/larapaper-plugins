@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Plus, Square, LayoutGrid, Monitor } from 'lucide-react';
+import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2 } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography,
@@ -104,7 +104,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
 }
 
 export function PreviewPane({
-    view, layouts, compare, setCompare, chooseSize, states, chooseState, addState,
+    view, layouts, compare, setCompare, chooseSize, states, chooseState, addState, renameState, deleteState,
     model, reports, onReport, transformData,
 }) {
     const [eink, setEink] = useState(false);
@@ -116,7 +116,7 @@ export function PreviewPane({
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
                     options={states.map(state => ({ value: state.sample, label: state.label }))} />
-                {view.canAddState && <Button startIcon={<Plus size={16} aria-hidden="true" />} size="small" onClick={addState}>Add state</Button>}
+                {view.canAddState && <><Button startIcon={<Plus size={16} aria-hidden="true" />} size="small" onClick={addState}>Add state</Button><Button size="small" startIcon={<Pencil size={16}/>} onClick={renameState}>Rename</Button><Button size="small" color="error" disabled={states.length<=1} startIcon={<Trash2 size={16}/>} onClick={deleteState}>Delete</Button></>}
             </Stack>
             <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
                 aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>

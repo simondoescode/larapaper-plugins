@@ -225,16 +225,21 @@ function folderName(name) {
 }
 
 export function PluginDialog({ operation, onClose, onStateCreated, model }) {
-    const { mode, plugin } = operation;
+    const { mode, plugin, fixtureContent } = operation;
+    const stateMode = ['create-state','rename-state','delete-state'].includes(mode);
+    const currentState = stateMode ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
+    const [starter, setStarter] = useState('blank');
+    const [provided, setProvided] = useState(fixtureContent ?? '');
+    const [fileError, setFileError] = useState('');
     const duplicating = mode === 'duplicate';
     const exporting = mode === 'export';
     const [name, setName] = useState(() => duplicating ? plugin.label.slice(0, 59).trimEnd() + ' Copy'
-        : mode === 'rename' ? plugin.label : '');
+        : mode === 'rename' ? plugin.label : mode === 'rename-state' ? currentState?.label ?? '' : fixtureContent ? 'Transform output' : '');
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
-    const [startFrom, setStartFrom] = useState('saved');
+    const [startFrom, setStartFrom] = useState(fixtureContent ? 'provided' : 'saved');
     const slug = folderName(name);
-    const deleting = mode === 'delete';
+    const deleting = mode === 'delete' || mode === 'delete-state';
     const addingState = mode === 'create-state';
     const selectedState = addingState ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
     const unsaved = plugin && Object.keys(model.drafts).some(id => id.startsWith(plugin.key + '/'));
@@ -248,10 +253,12 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
             ? 'This removes the plugin and all its saved files from this browser.'
             : 'This removes plugins/' + plugin?.key + '/ and all its files from the local checkout.'],
         'create-state': ['Add state', 'Create state', 'Create a sample JSON fixture for ' + label + '.'],
+        'rename-state': ['Rename state', 'Rename state', 'Rename the selected fixture and retain its draft and version history.'],
+        'delete-state': ['Delete state?', 'Delete state', 'Permanently remove the selected fixture, its draft and version history.'],
     }[mode];
-    const ActionIcon = { create: Plus, rename: Pencil, duplicate: Copy, export: Download, delete: Trash2, 'create-state': Plus }[mode];
+    const ActionIcon = { create: Plus, rename: Pencil, duplicate: Copy, export: Download, delete: Trash2, 'create-state': Plus, 'rename-state': Pencil, 'delete-state': Trash2 }[mode];
     const needsName = !deleting && !exporting;
-    const valid = !needsName || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key));
+    const valid = !needsName || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key) && (mode !== 'rename-state' || slug !== currentState?.sample.split('/')[1]));
 
     async function submit(event) {
         event.preventDefault();
@@ -261,7 +268,19 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
         try {
             const fromState = startFrom === 'saved' ? selectedState?.sample.split('/')[1] : undefined;
             if (exporting) await model.exportPlugin(plugin.key);
-            else await model.manage(mode, plugin?.key, needsName ? slug : undefined, fromState);
+            else {
+                let content;
+                if (addingState && startFrom === 'provided') {
+                    const value = JSON.parse(provided);
+                    if (value === null || typeof value !== 'object') throw new Error('Sample JSON must be an object or array.');
+                    content = JSON.stringify(value,null,2)+'\n';
+                }
+                if (addingState && startFrom === 'draft') {
+                    const file = model.workspace.view.sections.find(section=>section.key==='data')?.files[0];
+                    content = model.drafts[file?.id]?.text ?? file?.text;
+                }
+                await model.manage(mode, plugin?.key, needsName ? slug : undefined, fromState, {starter,content});
+            }
             if (addingState) onStateCreated();
             onClose();
         } catch (failure) {
@@ -282,18 +301,34 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
                         {unsaved && deleting && ' Unsaved drafts for this plugin will also be discarded.'}
                         {unsaved && (duplicating || exporting) && ' Save any drafts you want to include before continuing.'}
                     </DialogContentText>
-                    {needsName && <TextField label={addingState ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
+                    {needsName && <TextField label={stateMode ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
                         slotProps={{ htmlInput: { maxLength: 100 } }}
-                        helperText={slug ? (addingState ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
+                        helperText={slug ? (stateMode ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
                         onChange={event => { setName(event.target.value); setError(''); }} />}
+                    {mode === 'create' && <TextField select label="Starter template" size="small" fullWidth disabled={pending} value={starter} onChange={event=>setStarter(event.target.value)}>
+                        {[['blank','Blank'],['calendar','Calendar / agenda'],['weather','Weather'],['photo','Photo frame'],['dashboard','Metrics dashboard'],['chart','Bar chart'],['api','API-driven widget']].map(([value,label])=><MenuItem key={value} value={value}>{label}</MenuItem>)}
+                    </TextField>}
                     {addingState && selectedState && <FormControl disabled={pending}>
                         <FormLabel id="state-starting-data">Starting data</FormLabel>
                         <RadioGroup aria-labelledby="state-starting-data" value={startFrom}
                             onChange={event => { setStartFrom(event.target.value); setError(''); }}>
                             <FormControlLabel value="saved" control={<Radio />} label={'Copy saved JSON from ' + selectedState.label} />
+                            <FormControlLabel value="draft" control={<Radio />} label="Copy current JSON draft" />
+                            <FormControlLabel value="provided" control={<Radio />} label="Import or paste JSON" />
                             <FormControlLabel value="blank" control={<Radio />} label="Start with blank JSON" />
                         </RadioGroup>
                     </FormControl>}
+                    {addingState && startFrom === 'provided' && <>
+                        <Button component="label" startIcon={<Upload size={16}/>} disabled={pending}>Import JSON file
+                            <input type="file" accept=".json,application/json" hidden onChange={async event=>{
+                                const file=event.target.files?.[0]; if(!file)return;
+                                try {if(file.size>900000)throw new Error('Choose JSON under 900 KB.'); const raw=await file.text(); const value=JSON.parse(raw); if(!value||typeof value!=='object')throw new Error('Expected an object or array.'); setProvided(JSON.stringify(value,null,2));setFileError('');} catch(error){setFileError(error.message);}
+                            }}/>
+                        </Button>
+                        <TextField label="Sample JSON (review before saving)" multiline minRows={5} maxRows={12} fullWidth value={provided} disabled={pending} onChange={event=>setProvided(event.target.value)} slotProps={{htmlInput:{spellCheck:false,style:{fontFamily:'monospace'}}}}/>
+                        <Alert severity="warning">Review JSON for private information and credentials before saving. Fixtures may be included in exports and backups.</Alert>
+                        {fileError && <Alert severity="error">{fileError}</Alert>}
+                    </>}
                     {error && <Alert severity="error">{error}</Alert>}
                 </Stack>
             </DialogContent>

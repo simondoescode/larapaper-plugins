@@ -1,4 +1,4 @@
-import { readDrafts, writeDrafts, readFolders, writeFolders } from './store.js';
+import { readDrafts, writeDrafts, readFolders, writeFolders, readHistory, updateHistory } from './store.js';
 import { describeFolder } from './folders.js';
 import { reloadApp } from './reload.js';
 
@@ -98,6 +98,7 @@ await restoreFolder();
 const draftScope = activeFolder ? 'drafts:' + activeFolder.id : 'drafts';
 globalThis.larapaperHosted = {
     request, readDrafts: () => readDrafts(draftScope), writeDrafts: changes => writeDrafts(changes, draftScope),
+    readHistory: () => readHistory(draftScope + ':history'), updateHistory: change => updateHistory(draftScope + ':history', change),
     canOpenFolder, activeFolder: activeFolder && { name: activeFolder.name, single: Boolean(activeFolder.single) },
     folderError, openFolder, closeFolder, readFolders, reloadApp,
 };
