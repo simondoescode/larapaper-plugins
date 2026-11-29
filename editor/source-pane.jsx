@@ -1,16 +1,19 @@
 import { useRef, useState } from 'react';
-import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2 } from 'lucide-react';
+import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, ShieldCheck, BookOpen } from 'lucide-react';
 import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
+import { PluginValidation } from './plugin-validation';
+import { completionData } from './smart-editor.mjs';
 import { SettingsEditor } from './settings-editor';
 import { TransformPlayground } from './transform-playground';
 import { fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
 
-function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump }) {
+function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump, completion }) {
     const editor = useRef(null);
     const source = useRef(null);
     const [copyStatus, setCopyStatus] = useState('');
+    const [formatError, setFormatError] = useState('');
     const changed = draft.text !== draft.original;
     const settings = file.name === 'settings.yml' && Boolean(file.language);
     const [visual, setVisual] = useState(true);
@@ -46,6 +49,10 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
             {draft.text !== null && <>
                 {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
                     disabled={compared || Boolean(issue)} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
+                {file.language && !showVisual && !compared && <Button size="small" startIcon={<WandSparkles size={16}/>} onClick={() => {
+                    try { setFormatError(''); editor.current?.format(); } catch (error) { setFormatError(error.message); }
+                }}>Format</Button>}
+                {file.language && !showVisual && <Button size="small" component="a" href={file.language === 'blade' ? 'https://trmnl.com/framework/docs' : file.language === 'settings' ? 'https://help.trmnl.com/en/articles/10542599-custom-plugin-form-fields' : file.language === 'transform' ? 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' : 'https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON'} target="_blank" rel="noreferrer" startIcon={<BookOpen size={16}/>}>Docs</Button>}
                 {file.language && (changed || compared) && <Button size="small" startIcon={compared ? <EyeOff size={16} aria-hidden="true" /> : <GitCompare size={16} aria-hidden="true" />} aria-pressed={compared} onClick={toggleDiff}>
                     {compared ? 'Hide changes' : 'Show changes'}
                 </Button>}
@@ -57,6 +64,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
                 </Button>}
             </>}
         </Stack>
+        {formatError && <Alert severity="warning" onClose={()=>setFormatError('')}>Could not format: {formatError}</Alert>}
         {copyStatus && <Typography role="status" variant="caption">{copyStatus}</Typography>}
         {saveStatus?.message && <Typography role="status" variant="caption" color="text.secondary">{saveStatus.message}</Typography>}
         {saveStatus?.error && <Alert severity="error" action={saveStatus.conflict &&
@@ -66,7 +74,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
         {draft.text === null || draft.text === undefined ? <Alert severity="error">Could not read this file.</Alert>
             : showVisual ? <SettingsEditor text={draft.text} disabled={Boolean(saveStatus?.pending)} onEdit={value => edit(file, value)} />
             : file.language ? <CodeEditor ref={editor} file={file} text={draft.text} original={draft.original}
-                dark={dark} compared={compared} snapshots={snapshots} issue={issue} jump={jump}
+                dark={dark} compared={compared} snapshots={snapshots} issue={issue} jump={jump} completion={completion}
                 onEdit={value => edit(file, value)} />
                 : <Box component="pre" ref={source} tabIndex={0} aria-label={file.name} className="read-only-code">{draft.text}</Box>}
     </Box>;
@@ -77,11 +85,13 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
     const [comparisons, setComparisons] = useState({});
     const section = view.sections.find(item => item.key === tab) ?? view.sections[0];
     const playground = tab === 'playground';
+    const validation = tab === 'validation';
     const files = view.sections.flatMap(item => item.files);
     const draftText = file => file ? fileDraft(file, model.drafts).text : '';
     const transform = draftText(files.find(file => file.name === 'transform.js'));
     const settings = draftText(files.find(file => file.name === 'settings.yml'));
     const fixture = draftText(view.sections.find(item => item.key === 'data')?.files[0]);
+    const completion = completionData(fixture, settings);
     const issue = report?.error;
     const issueSection = view.sections.find(item => item.files.some(file => file.id === issue?.file));
 
@@ -93,15 +103,19 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
 
     return <Box component="section" id="source-pane" className="source-pane" aria-labelledby="source-title">
         <Typography id="source-title" variant="subtitle1" component="h2" fontWeight={600}>Widget setup</Typography>
-        <Tabs value={playground ? 'playground' : section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
+        <Tabs value={playground ? 'playground' : validation ? 'validation' : section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
             aria-label="Widget files">
             {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
             <Tab value="playground" label="Playground" id="tab-playground" aria-controls="panel-playground" />
+            <Tab value="validation" label="Validate" icon={<ShieldCheck size={16}/>} iconPosition="start" id="tab-validation" aria-controls="panel-validation" />
         </Tabs>
         <Box role="tabpanel" id="panel-playground" aria-labelledby="tab-playground" className="source-panel" sx={{ display: playground ? undefined : 'none', overflow: 'auto' }}>
             <TransformPlayground key={view.sample} transform={transform} settings={settings} fixture={fixture} applied={applied} onApply={onApply} onClear={onClear} />
         </Box>
-        {!playground && <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
+        {validation && <Box role="tabpanel" id="panel-validation" aria-labelledby="tab-validation" className="source-panel" sx={{overflow:'auto'}}>
+            <PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform}/>
+        </Box>}
+        {!playground && !validation && <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
             {section.note && <Typography variant="body2" color="text.secondary">{section.note}</Typography>}
             {section.files.map(file => {
                 const draft = fileDraft(file, model.drafts);
@@ -109,7 +123,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
                 return <SourceFile key={file.id} file={file} draft={draft} compared={compared}
                     toggleDiff={() => setComparisons(current => ({ ...current, [file.id]: compared ? null : draft.original }))}
                     saveStatus={model.saves[file.id]} edit={model.edit} save={model.save} discardConflict={model.discardConflict}
-                    dark={dark} snapshots={snapshots.current} issue={issue?.file === file.id ? issue : null} jump={jump} />;
+                    dark={dark} snapshots={snapshots.current} completion={completion} issue={issue?.file === file.id ? issue : null} jump={jump} />;
             })}
         </Box>}
         <Stack className="source-status" direction="row" useFlexGap spacing={0.5}
