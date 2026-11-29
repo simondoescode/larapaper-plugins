@@ -108,8 +108,10 @@ export function WorkspaceMenu({ model }) {
     </Box>;
 }
 
-function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,onOpenFile }) {
+function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,activeFile,onOpenFile }) {
     const [menu, setMenu] = useState(null);
+    const [expandedPlugins,setExpandedPlugins]=useState({});
+    const [fixtureFolders,setFixtureFolders]=useState({});
     const ids = Object.keys(drafts);
 
     function choose(mode) {
@@ -127,6 +129,11 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
             {catalog.map(plugin => {
                 const unsaved = ids.some(id => id.startsWith(plugin.key + '/'));
                 const selected = active === plugin.key;
+                const unfolded=expandedPlugins[plugin.key]??selected;
+                const files=plugin.files??explorerFiles(view,plugin);
+                const fixtures=files.filter(file=>file.kind==='data');
+                const showFixtures=fixtureFolders[plugin.key]??true;
+                function renderFile(file){const Icon=({blade:FileCode,data:Braces,settings:Settings2,shared:Layers,transform:FileJson})[file.kind]??FileCode;return <ListItemButton key={file.id} selected={activeFile===file.id} aria-label={'Open '+file.name} title={file.id} onClick={()=>onOpenFile(file)} sx={{pl:file.kind==='data'?5:3.5,pr:1,py:0.25,minHeight:28,gap:0.75}}><Icon size={15} className={'studio-file-icon file-'+file.kind}/><Typography variant="caption" noWrap sx={{flex:1}}>{file.name}</Typography>{drafts[file.id]&&<Typography component="span" color="primary" aria-label="Unsaved">●</Typography>}</ListItemButton>;}
                 return <Box key={plugin.key}><ListItem disablePadding secondaryAction={expanded &&
                     <IconButton edge="end" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
                         aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
@@ -135,11 +142,12 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
                     <Tooltip title={expanded ? '' : plugin.label + (unsaved ? ' · Unsaved draft' : '')} placement="right" describeChild>
                         <ListItemButton selected={selected} aria-current={selected ? 'true' : undefined}
                             aria-label={expanded ? undefined : plugin.label}
-                            onClick={() => onOpen(plugin)}
+                            onClick={() => expanded?setExpandedPlugins(old=>({...old,[plugin.key]:!unfolded})):onOpen(plugin)}
+                            aria-expanded={expanded?unfolded:undefined} onContextMenu={event=>{if(expanded){event.preventDefault();setMenu({anchor:event.currentTarget,plugin});}}}
                             sx={expanded ? { gap: 0.75, minHeight: 30, py:0.25 } : { justifyContent: 'center', px: 0, minHeight: 44, borderRadius: 1.5 }}>
                             <Badge variant="dot" color="warning" invisible={expanded || !unsaved}
                                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
-                                {expanded?(selected?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} />}
+                                {expanded?(unfolded?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} />}
                             </Badge>
                             {expanded && <ListItemText primary={plugin.label} secondary={unsaved?'Unsaved draft':undefined}
                                 slotProps={{ primary: { sx: { fontWeight: selected ? 600 : undefined } } }}
@@ -147,7 +155,8 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
                         </ListItemButton>
                     </Tooltip>
                 </ListItem>
-                {expanded&&selected&&<Box role="group" aria-label={plugin.label+' files'}>{explorerFiles(view,plugin).map(file=>{const Icon=({blade:FileCode,data:Braces,settings:Settings2,shared:Layers,transform:FileJson})[file.kind]??FileCode;const current=view?.sections.find(s=>s.key===activeSection)?.files.some(f=>f.id===file.id);return <ListItemButton key={file.id} selected={current} aria-label={'Open '+file.name} onClick={()=>onOpenFile(file)} sx={{pl:3.5,pr:1,py:0.25,minHeight:28,gap:0.75}}><Icon size={15} className={'studio-file-icon file-'+file.kind}/><Typography variant="caption" noWrap sx={{flex:1}}>{file.kind==='data'?'fixtures/'+file.name:file.name}</Typography>{drafts[file.id]&&<Typography component="span" color="primary" aria-label="Unsaved">●</Typography>}</ListItemButton>;})}</Box>}
+                {expanded&&unfolded&&<Box role="group" aria-label={plugin.label+' files'}>{files.filter(file=>file.kind!=='data').map(renderFile)}{fixtures.length>0&&<><ListItemButton aria-expanded={showFixtures} onClick={()=>setFixtureFolders(old=>({...old,[plugin.key]:!showFixtures}))} sx={{pl:3.5,minHeight:28,py:0.25,gap:0.75}}>{showFixtures?<ChevronDown size={15}/>:<FolderClosed size={15}/>}<Typography variant="caption">fixtures</Typography></ListItemButton>{showFixtures&&fixtures.map(renderFile)}</>}</Box>}
+
                 </Box>;
             })}
         </List>

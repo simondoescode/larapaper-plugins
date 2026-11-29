@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {studioLayout,explorerFiles} from './studio.mjs';
+import {studioLayout,explorerFiles,restoreFileTabs,reconcileFileTabs,rememberFileTab,currentFile,closeFileTab} from './studio.mjs';
 test('layout preferences are validated and clamped',()=>{
     assert.deepEqual(studioLayout('bad'),{share:50,focus:'workbench',density:'compact'});
     assert.deepEqual(studioLayout('{"share":100,"focus":"preview","density":"comfortable"}'),{share:65,focus:'preview',density:'comfortable'});
@@ -10,4 +10,26 @@ test('explorer deduplicates fallback layouts and lists fixture states',()=>{
     const plugin={key:'a',states:[{sample:'a/busy'},{sample:'a/empty'}]};
     assert.deepEqual(explorerFiles(view,plugin).map(f=>f.name),['full.blade.php','settings.yml','busy.json','empty.json']);
     assert.deepEqual(explorerFiles(view,{key:'b'}),[]);
+});
+
+test('file tabs are keyed by actual file identity across plugins',()=>{
+    const a={id:'a/full.blade.php',name:'full.blade.php',sample:'a/busy',size:'full',section:'blade',plugin:'a'};
+    const b={...a,id:'b/full.blade.php',sample:'b/busy',plugin:'b'};
+    let tabs=rememberFileTab([],a);tabs=rememberFileTab(tabs,b);tabs=rememberFileTab(tabs,{...a,sample:'a/empty'});
+    assert.equal(tabs.length,2);assert.equal(tabs[0].sample,'a/empty');
+    assert.deepEqual(closeFileTab(tabs,a.id,a.id),{remaining:[b],next:b});
+    assert.equal(closeFileTab([b],b.id,b.id).next,null);
+    assert.equal(closeFileTab(tabs,b.id,a.id).next,undefined);
+});
+test('restored tabs reconcile removed fixtures and plugins',()=>{
+    const files=[{id:'a/full.blade.php',section:'blade',size:'full',sample:'a/busy'},{id:'a/fixtures/busy.json',section:'data',size:'full',sample:'a/busy'}];
+    const old=restoreFileTabs(JSON.stringify([{id:files[0].id,sample:'a/deleted',size:'quadrant'},{id:'a/fixtures/deleted.json',sample:'a/deleted',size:'full'},{id:'b/full.blade.php',sample:'b/one',size:'full'}]));
+    const tabs=reconcileFileTabs(old,[{key:'a',files,states:[{sample:'a/busy'}]}]);
+    assert.equal(tabs.length,1);assert.equal(tabs[0].sample,'a/busy');assert.equal(tabs[0].size,'quadrant');
+    assert.deepEqual(restoreFileTabs('bad'),[]);
+});
+test('currentFile picks the requested transform file and ignores tool panels',()=>{
+    const view={plugin:'a',sample:'a/busy',size:'full',sections:[{key:'transform',files:[{id:'a/transform.js',name:'transform.js'},{id:'a/transform.php',name:'transform.php'}]}]};
+    assert.equal(currentFile(view,'transform','a/transform.php').id,'a/transform.php');
+    assert.equal(currentFile(view,'validation',null),null);
 });

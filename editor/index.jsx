@@ -4,16 +4,16 @@ import { Plus, RefreshCw, Search, Command, CircleHelp } from 'lucide-react';
 import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
-import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark } from './studio-shell';
-import { studioLayout, layoutKey } from './studio.mjs';
+import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark, FileTabs } from './studio-shell';
+import { studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
-import { CommandPalette, GlobalSearch, WorkspaceTabs } from './productivity';
+import { CommandPalette, GlobalSearch } from './productivity';
 import { Welcome } from './welcome';
 import { onboardingKey, version } from './release.mjs';
-import { rememberTab } from './productivity.mjs';
+
 import { Divider } from './ui';
 import { route, useWorkspace } from './workspace';
 import { hosted, isHosted } from './transport';
@@ -78,7 +78,8 @@ function App() {
     const { mode, systemMode, setMode } = useColorScheme();
     const dark = (mode === 'system' ? systemMode : mode) === 'dark';
     const [compare, setCompare] = useState(query.get('compare') === '1');
-    const [tab, setTab] = useState('blade');
+    const [tab, setTab] = useState(()=>['blade','data','shared','settings','transform','none','playground','validation'].includes(query.get('section'))?query.get('section'):'blade');
+    const [selectedFile,setSelectedFile]=useState(query.get('file'));
     const [jump, setJump] = useState(null);
     const [transformPreview, setTransformPreview] = useState(null);
     const folder = hosted?.activeFolder;
@@ -97,21 +98,26 @@ function App() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const sidebarOpen = docked ? dockOpen : mobileOpen;
     const [operation, setOperation] = useState(null);
-    const [openTabs,setOpenTabs]=useState([]);
+    const tabsKey=fileTabKey(hosted?.baselineScope??'local');
+    const [openTabs,setOpenTabs]=useState(()=>restoreFileTabs(storage(tabsKey)));
+    const activeFile=currentFile(view,tab,selectedFile);
+    const visibleTabs=workspace?reconcileFileTabs(openTabs,catalog):[];
     const [online,setOnline]=useState(navigator.onLine);
     useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
     const [tool,setTool]=useState(null);
     const [welcome,setWelcome]=useState(()=>storage(onboardingKey)!=='seen');
     function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
-    useEffect(()=>{if(view&&!loading)setOpenTabs(old=>rememberTab(old.filter(t=>catalog.some(p=>p.key===t.plugin)),view,tab));},[view,tab,loading]);
+    useEffect(()=>{if(workspace&&!loading)setOpenTabs(old=>rememberFileTab(reconcileFileTabs(old,catalog),currentFile(view,tab,selectedFile)));},[workspace,tab,selectedFile,loading]);
+    useEffect(()=>{if(workspace&&!loading)remember(tabsKey,JSON.stringify(visibleTabs.map(({id,sample,size})=>({id,sample,size}))));},[openTabs,workspace,loading,tabsKey]);
     useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();setTool('commands');}else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();setTool('search');}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[]);
 
     useEffect(() => {
         if (!workspace) return;
         const parameters = view ? { sample: view.sample, size: view.size } : {};
         if (compare) parameters.compare = '1';
+        if(view){parameters.section=tab;if(activeFile)parameters.file=activeFile.id;}
         history.replaceState(null, '', route(parameters));
-    }, [workspace, view, compare]);
+    }, [workspace, view, compare, tab, selectedFile]);
 
     const onReport = useCallback((key, report) => {
         setReports(previous => ({ ...previous, [key]: report }));
@@ -133,38 +139,39 @@ function App() {
     }
 
     async function openWorkspaceTab(entry) {
-        if(entry.plugin===view?.plugin||loading)return false;
-        setJump(null);
-        if(await model.load(entry.sample,entry.size)){setTab(entry.section);return true;}
-        return false;
+        if(loading)return false;
+        if(entry.sample!==view?.sample||entry.size!==view?.size){
+            if(!await model.load(entry.sample,entry.size))return false;
+        }
+        chooseTab(entry.section,entry.id);
+        return true;
     }
-    function closeWorkspaceTab(entry) {
+    async function closeWorkspaceTab(entry) {
         if(loading)return;
-        const remaining=openTabs.filter(t=>t.plugin!==entry.plugin);
-        if(!remaining.length)return;
-        if(entry.plugin===view?.plugin){openWorkspaceTab(remaining.at(-1)).then(ok=>{if(ok)setOpenTabs(old=>old.filter(t=>t.plugin!==entry.plugin));});}
-        else setOpenTabs(remaining);
+        const {remaining,next}=closeFileTab(visibleTabs,entry.id,activeFile?.id);
+        if(next&&!await openWorkspaceTab(next))return;
+        if(next===null)chooseTab('none');
+        setOpenTabs(old=>old.filter(t=>t.id!==entry.id));
     }
     function openPlugin(plugin) {
-        const existing=openTabs.find(t=>t.plugin===plugin.key);
-        if(existing)openWorkspaceTab(existing);
-        else if (plugin.key !== view?.plugin) { chooseTab('blade');changeView(plugin.states[0].sample, view?.size ?? 'full'); }
-        setMobileOpen(false);
+        if(loading)return;
+        const previous=[...visibleTabs].reverse().find(t=>t.plugin===plugin.key);
+        const file=previous??plugin.files?.find(f=>f.section==='blade');
+        if(file)openWorkspaceTab(file).then(ok=>{if(ok)setMobileOpen(false);});
+        else if(plugin.states[0]){chooseTab('blade');changeView(plugin.states[0].sample,'full');setMobileOpen(false);}
     }
-
-    function chooseTab(next) {
+    function chooseTab(next,id=null) {
         if(narrow)setMobileView('code');
         if(focus==='preview')setFocus('workbench');
         setJump(null);
+        setSelectedFile(id);
         setTab(next);
     }
-
     async function openExplorerFile(file){
-        if(loading)return;
-        if(file.sample===view?.sample&&file.size===view?.size)chooseTab(file.section);
-        else if(await model.load(file.sample,file.size))chooseTab(file.section);
-        else return;
-        setMobileOpen(false);
+        const same=file.plugin===view?.plugin;
+        const size=file.section==='blade'?file.size:same?view.size:file.size;
+        const sample=file.section==='data'?file.sample:same?view.sample:file.sample;
+        if(await openWorkspaceTab({...file,size,sample}))setMobileOpen(false);
     }
     function focusPreview(){if(narrow)setMobileView('preview');else setFocus(focus==='preview'?'workbench':'preview');}
     function chooseSize(size) {
@@ -179,7 +186,7 @@ function App() {
     async function openSearchResult(match){
         const file=match.file;
         if(await model.load(file.sample,file.size)){
-            chooseTab(file.section);setJump({file:file.id,line:match.line,column:match.column});
+            chooseTab(file.section,file.id);setJump({file:file.id,line:match.line,column:match.column});
         }
     }
     const commands=[
@@ -196,8 +203,9 @@ function App() {
         ...((view?.sections??[]).map(s=>({id:'section-'+s.key,label:'Open '+s.label,run:()=>chooseTab(s.key)}))),
         {id:'playground',label:'Open transform playground',disabled:!view,run:()=>chooseTab('playground')},
         {id:'validate',label:'Validate plugin',disabled:!view,run:()=>chooseTab('validation')},
-        ...((view?.sections.find(s=>s.key===tab)?.files??[]).filter(file=>file.writable&&model.drafts[file.id]&&!model.saves[file.id]?.pending&&!model.saves[file.id]?.conflict).map(file=>({id:'save-'+file.id,label:'Save '+file.name,run:()=>model.save(file)}))),
+        ...((view?.sections.find(s=>s.key===tab)?.files??[]).filter(file=>file.id===activeFile?.id&&file.writable&&model.drafts[file.id]&&!model.saves[file.id]?.pending&&!model.saves[file.id]?.conflict).map(file=>({id:'save-'+file.id,label:'Save '+file.name,run:()=>model.save(file)}))),
         ...catalog.map(p=>({id:'plugin-'+p.key,label:'Open plugin: '+p.label,run:()=>openPlugin(p)})),
+        ...catalog.flatMap(p=>(p.files??[]).map(file=>({id:'file-'+file.id,label:'Open '+file.name+' · '+p.label,keywords:file.id,run:()=>openExplorerFile(file)}))),
     ];
     const layouts = view?.layouts.filter(layout => compare || layout.key === view.size) ?? [];
     const applicableReports = layouts.map(layout => reports[layout.key]).filter(report => report?.sample === view?.sample);
@@ -209,7 +217,7 @@ function App() {
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
-            view={view} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
+            view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
@@ -223,12 +231,12 @@ function App() {
                     <Button className="studio-command" color="inherit" size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} startIcon={<Search size={16}/>} sx={{minWidth:32}}><span>Search or run a command</span><kbd>Ctrl K</kbd></Button>
                     {!narrow&&view&&<LayoutControls focus={focus} onChange={setFocus}/>}
 
-                    <Button size="small" aria-label="Help and getting started" title={'LaraPaper Editor v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
+                    <Button size="small" aria-label="Help and getting started" title={'LaraPaper Studio v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
                     {isHosted && <WorkspaceMenu model={model} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
             </AppBar>
-            {!!openTabs.length && <WorkspaceTabs tabs={openTabs} active={view?.plugin} drafts={model.drafts} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>}
+
             {tool==='commands'&&<CommandPalette commands={commands} onClose={()=>setTool(null)}/>}
             {tool==='search'&&<GlobalSearch model={model} onOpen={openSearchResult} onClose={()=>setTool(null)}/>}
             {!online&&<Alert severity="info" sx={{py:0}}>Offline · local editing may continue; remote assets and live requests require a connection.</Alert>}
@@ -246,7 +254,7 @@ function App() {
                     : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
             </Stack>}
             {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
-                <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
+                <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>{if(docked)setDockOpen(true);else setMobileOpen(true);}}
                     report={sourceReport} jump={jump} setJump={setJump}
                     previewData={applied} applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
                     onClear={() => setTransformPreview(null)} onSaveFixture={view.canAddState ? data => manage('create-state', active, data) : undefined} />

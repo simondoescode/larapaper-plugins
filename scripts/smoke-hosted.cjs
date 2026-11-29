@@ -31,7 +31,14 @@ const assert=require('node:assert/strict');
         await page.getByRole('button',{name:'Workbench',exact:true}).click();
         await page.locator('.preview-pane').waitFor({state:'visible'});
         await page.getByRole('button',{name:'Open settings.yml',exact:true}).click();
-        await page.getByRole('tab',{name:'settings.yml',exact:true}).waitFor();
+        await page.getByRole('button',{name:'Switch to example-energy-dashboard/settings.yml',exact:true}).waitFor();
+        await page.getByRole('button',{name:'Example Daily Brief',exact:true}).click();
+        await page.getByRole('group',{name:'Example Daily Brief files'}).getByRole('button',{name:'Open full.blade.php',exact:true}).click();
+        await page.frameLocator('.screen iframe').first().getByText('Team catch-up',{exact:true}).waitFor({timeout:90000});
+        await page.getByRole('button',{name:'Switch to example-energy-dashboard/settings.yml',exact:true}).click();
+        await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
+        await page.getByRole('button',{name:'Close example-daily-brief/full.blade.php',exact:true}).click();
+        assert.equal(await page.getByRole('button',{name:'Switch to example-daily-brief/full.blade.php',exact:true}).count(),0);
         // A separate viewport validates the compact controls and horizontal bounds.
         await page.setViewportSize({width:390,height:844});
         await page.getByRole('button',{name:'Display settings'}).click();

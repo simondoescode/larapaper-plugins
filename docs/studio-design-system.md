@@ -18,3 +18,7 @@ Paper Light uses paper #f4f2e9, ash #e9e5da, ink #24231f and burnt orange #ad451
 ## Next workbench iterations
 
 Unify plugin/section tabs into independent file tabs across plugins; move search and assets/components into dedicated sidebar views; add persistent resizable bottom panel for problems, transform and test output; richer preview zoom/rulers/pixel inspection; restore recently opened files. The current explorer lists files for the active plugin, not an independent arbitrary filesystem editor. File selection uses the existing sample/layout model. Physical desktop and phone visual checks are required before declaring the redesign complete.
+
+## Iteration 2: file-based navigation
+
+The explorer receives lightweight file descriptors with each workspace catalog. Plugin and fixture folders expand independently without switching the preview. Open files are keyed by full plugin-relative path, not plugin or source section. Tabs show file type, dirty state and plugin name for duplicate filenames, retain the associated preview context, and recover locally per workspace after reload. Closing a tab never discards drafts. The last tab can close without removing the preview. Playground and validation remain tool views pending the bottom-panel iteration. Preview context still follows the selected plugin, fixture and layout; this is not a general filesystem editor.

@@ -34,3 +34,39 @@ export function explorerFiles(view,plugin){
     }
     return entries;
 }
+
+// Persist only file identities and preview context, never source contents.
+export function fileTabKey(scope){return 'larapaper-studio-files-v1:'+scope;}
+export function restoreFileTabs(value){
+    let parsed;try{parsed=JSON.parse(value??'[]');}catch{return [];}
+    if(!Array.isArray(parsed))return [];
+    return parsed.filter(t=>t&&typeof t.id==='string'&&typeof t.sample==='string'&&typeof t.size==='string').slice(0,100).map(({id,sample,size})=>({id,sample,size}));
+}
+export function reconcileFileTabs(tabs,catalog){
+    const files=new Map(catalog.flatMap(p=>(p.files??[]).map(f=>[f.id,{...f,plugin:p.key}])));
+    const seen=new Set();
+    return tabs.flatMap(t=>{
+        const file=files.get(t.id);
+        if(!file||seen.has(t.id))return [];
+        seen.add(t.id);
+        const plugin=catalog.find(p=>p.key===file.plugin);
+        const sample=file.section==='data'?file.sample:plugin.states.some(s=>s.sample===t.sample)?t.sample:file.sample;
+        const size=file.section==='blade'&&file.size!=='full'?file.size:['full','half_horizontal','half_vertical','quadrant'].includes(t.size)?t.size:'full';
+        return [{...file,sample,size:file.section==='blade'&&file.size==='full'&&size!=='full'&&plugin.files.some(f=>f.section==='blade'&&f.size===size)?'full':size}];
+    });
+}
+export function rememberFileTab(tabs,file){
+    if(!file)return tabs;
+    return tabs.some(t=>t.id===file.id)?tabs.map(t=>t.id===file.id?file:t):[...tabs,file].slice(-100);
+}
+export function currentFile(view,section,id){
+    const files=view?.sections.find(s=>s.key===section)?.files??[];
+    const file=files.find(f=>f.id===id)??files[0];
+    if(!file)return null;
+    return {id:file.id,name:file.name,plugin:view.plugin,section,kind:section,sample:view.sample,size:view.size};
+}
+export function closeFileTab(tabs,id,active){
+    const index=tabs.findIndex(t=>t.id===id);
+    const remaining=tabs.filter(t=>t.id!==id);
+    return {remaining,next:id===active?remaining[Math.min(index,remaining.length-1)]??null:undefined};
+}

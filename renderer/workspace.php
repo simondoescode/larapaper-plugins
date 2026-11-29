@@ -35,7 +35,32 @@ function previewWorkspace(
         foreach ($plugin['states'] as $state => $info) {
             $states[] = ['sample' => $key . '/' . $state, 'label' => $info['label']];
         }
-        $catalog[] = ['key' => (string) $key, 'label' => $plugin['label'], 'states' => $states];
+        $directory = dirname($plugin['template']);
+        $first = $states[0]['sample'];
+        $entries = [];
+        $add = static function (string $name, string $section, string $sample, string $size = 'full', ?string $id = null) use (&$entries, $key): void {
+            $entries[] = ['id' => $id ?? $key . '/' . $name, 'name' => basename($name), 'section' => $section,
+                'sample' => $sample, 'size' => $size, 'kind' => $section, 'plugin' => (string) $key];
+        };
+        foreach (['full', 'half_horizontal', 'half_vertical', 'quadrant'] as $layoutKey) {
+            $name = $layoutKey . '.blade.php';
+            $path = $directory . '/' . $name;
+            if ($layoutKey === 'full' || (is_file($path) && filesize($path) > 0)) $add($name, 'blade', $first, $layoutKey);
+        }
+        $shared = $directory . '/shared.blade.php';
+        if (is_file($shared) || canCreateSharedPreviewFile($root, $shared)) $add('shared.blade.php', 'shared', $first);
+        $hasTransform = false;
+        foreach (['js','php','py','rb'] as $ext) {
+            $name = 'transform.' . $ext;
+            if (is_file($directory . '/' . $name)) {
+                $add($name, 'transform', $first);
+                $hasTransform = true;
+            }
+        }
+        if (is_file($directory . '/settings.yml')) $add('settings.yml', 'settings', $first);
+        elseif (!$hasTransform) $add('Sample settings.yml', 'settings', $first, 'full', $key . '/sample-settings');
+        foreach ($plugin['states'] as $state => $info) $add('fixtures/' . basename($info['fixture']), 'data', $key . '/' . $state);
+        $catalog[] = ['key' => (string) $key, 'label' => $plugin['label'], 'states' => $states, 'files' => $entries];
     }
     $workspace = ['plugins' => $catalog, 'canManage' => $canManage, 'view' => null];
     if ($templates === []) {
