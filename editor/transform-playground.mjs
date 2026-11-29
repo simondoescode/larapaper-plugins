@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { networkEntry } from './network-inspector.mjs';
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 export const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -111,14 +112,23 @@ export function transformWorker() {
                 });
             }
             const url = typeof request === 'string' ? request : String(request.url ?? request);
+            const started = performance.now();
+            const traceRequest = {url, method:options?.method || request?.method || 'GET',
+                headers:data.inspect ? [...new Headers(options?.headers || request?.headers)] : []};
+            function trace(response, error) {
+                if (data.inspect) self.postMessage({type:'mock-http', id:++sequence, request:traceRequest, response, error, duration:performance.now()-started});
+            }
             if (!Object.prototype.hasOwnProperty.call(data.mocks, url)) {
+                trace(null, true);
                 throw new Error('No mock HTTP response for ' + url + '. Live requests are disabled.');
             }
             const mock = data.mocks[url];
             if (!mock || typeof mock !== 'object' || Array.isArray(mock)) throw new Error('Mock must contain body and optional status.');
             const body = typeof mock.body === 'string' ? mock.body : JSON.stringify(mock.body ?? null);
             const status = mock.status ?? 200;
-            return new Response([204, 205, 304].includes(status) ? null : body, { status });
+            const response = new Response([204, 205, 304].includes(status) ? null : body, { status, headers:mock.headers });
+            trace({status, headers:[...response.headers], body:[204,205,304].includes(status)?null:body});
+            return response;
         };
         try {
             const evaluate = new Function(data.code + '\n;return typeof run === "function" ? run : null;');
@@ -137,7 +147,7 @@ export function transformWorker() {
 
 // The opaque-origin frame cannot access workspace storage. Its inherited CSP blocks
 // networking in the blob worker; the worker also makes runaway code interruptible.
-export function executeTransform(code, input, mocks, { signal, timeout = 5000, live = false } = {}) {
+export function executeTransform(code, input, mocks, { signal, timeout = 5000, live = false, onNetwork } = {}) {
     if (!isRecord(mocks)) return Promise.reject(new Error('HTTP mocks must be a JSON object keyed by URL.'));
     if (signal?.aborted) return Promise.reject(new Error('Transform cancelled.'));
     return new Promise((resolve, reject) => {
@@ -161,7 +171,7 @@ export function executeTransform(code, input, mocks, { signal, timeout = 5000, l
                     worker = new Worker(url);
                     URL.revokeObjectURL(url);
                     worker.onmessage = event => {
-                        if (event.data?.type === 'http-request') parent.postMessage(event.data, '*');
+                        if (['http-request','mock-http'].includes(event.data?.type)) parent.postMessage(event.data, '*');
                         else parent.postMessage({type:'result', payload:event.data}, '*');
                     };
                     worker.onerror = event => parent.postMessage({type:'failure', error:event.message || 'Worker failed'}, '*');
@@ -183,11 +193,21 @@ export function executeTransform(code, input, mocks, { signal, timeout = 5000, l
         function cancel() { fail('Transform cancelled.'); }
         function receive(event) {
             if (event.source !== frame.contentWindow) return;
-            if (event.data?.type === 'ready') frame.contentWindow.postMessage({ code, input, mocks, live: live === true }, '*');
+            if (event.data?.type === 'ready') frame.contentWindow.postMessage({ code, input, mocks, live: live === true, inspect: Boolean(onNetwork) }, '*');
+            if (event.data?.type === 'mock-http' && live !== true && onNetwork && ++requestCount <= 50) {
+                const {id, request, response, error, duration} = event.data;
+                try { onNetwork(networkEntry(request,{id,mode:'mock',response,error,duration})); } catch {}
+            }
             if (event.data?.type === 'http-request' && live === true) {
                 const { id, request } = event.data;
+                const started = performance.now();
                 const reply = payload => {
-                    if (!network.signal.aborted) frame.contentWindow?.postMessage({ type: 'http-response', id, ...payload }, '*');
+                    if (!network.signal.aborted) {
+                        if (onNetwork && requestCount <= 50) {
+                            try { onNetwork(networkEntry(request,{id,mode:'live',...payload,duration:performance.now()-started})); } catch {}
+                        }
+                        frame.contentWindow?.postMessage({ type: 'http-response', id, ...payload }, '*');
+                    }
                 };
                 if (++requestCount > 20) reply({ error: 'Live HTTP request limit (20 per run) exceeded.' });
                 else liveHttp(request, { signal: network.signal }).then(
