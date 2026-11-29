@@ -59,6 +59,13 @@ await Promise.all([
         external: ['./runtime/*', './app.js', 'worker_threads'],
     })),
 ]);
+// Keep example recipe downloads available to existing workspaces without overwriting files.
+await mkdir(join(output,'examples'),{recursive:true});
+for(const key of ['example-daily-brief','example-energy-dashboard']) {
+    const directory=join(root,'plugins',key);
+    const entries=await Promise.all((await filesIn(directory)).map(async path=>[relative(directory,path).replaceAll('\\','/'),await readFile(path)]));
+    await writeFile(join(output,'examples',key+'.zip'),zipSync(Object.fromEntries(entries)));
+}
 const assets = await filesIn(output);
 const hash = createHash('sha256');
 for (const path of assets) hash.update(await readFile(path));

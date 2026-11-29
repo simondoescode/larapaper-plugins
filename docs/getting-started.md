@@ -29,7 +29,7 @@ The editor is a browser-first workspace for **Blade** plugins. It runs a local P
 
 ## Example recipes
 
-Daily brief demonstrates shared styles, arrays, empty states and size-aware layout. Energy dashboard demonstrates nested metrics, bar charts and missing data. All data is fictional and neither example needs API credentials. Existing sample workspaces do not automatically receive newly bundled examples; create a fresh starter or import the examples separately rather than clearing your workspace.
+Daily brief demonstrates shared styles, arrays, empty states and size-aware layout. Energy dashboard demonstrates nested metrics, bar charts and missing data. All data is fictional and neither example needs API credentials. Existing workspaces are not overwritten: use Help → Import Daily brief / Energy dashboard to add missing examples, or download [Daily brief](https://simondoescode.github.io/larapaper-plugins/examples/example-daily-brief.zip) and [Energy dashboard](https://simondoescode.github.io/larapaper-plugins/examples/example-energy-dashboard.zip) and import their ZIPs.
 
 ## Troubleshooting
 

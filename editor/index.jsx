@@ -227,7 +227,7 @@ function App() {
                     model={model} reports={reports} onReport={onReport} transformData={applied} />
             </Box>}
         </Box>
-        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onCreate={()=>manage('create')} onClose={closeWelcome}/>}
+        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>manage('create')} onClose={closeWelcome}/>}
         {operation && <PluginDialog operation={operation} model={model}
             onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
     </Box>;

@@ -1,7 +1,7 @@
 @php
     $today = is_array($data['today'] ?? null) ? $data['today'] : [];
     $week = is_array($data['week'] ?? null) ? array_slice(array_values(array_filter($data['week'],'is_array')),0,7) : [];
-    $peak = max(1, ...array_map(static fn($day) => is_numeric($day['kwh'] ?? null) ? max(0,(float)$day['kwh']) : 0, $week));
+    $peak = max([1, ...array_map(static fn($day) => is_numeric($day['kwh'] ?? null) ? max(0,(float)$day['kwh']) : 0, $week)]);
 @endphp
 <div class="energy">
     <h1>Energy overview</h1>
