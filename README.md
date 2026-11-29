@@ -61,6 +61,14 @@ The device frame stays at the full 800 × 480 aspect ratio so you can see each w
 
 Open **Widget setup → Settings** to edit custom fields in the visual editor. Add, remove or reorder fields, edit names, keys, types, help text, defaults and common choice options, or use **Preview form** to try the configuration controls. Preview values are temporary. Switch to **YAML** for advanced properties and use the existing Save, Reset, Copy and Show changes actions. Both custom-field lists and full recipe mappings are supported. Unknown properties are retained; YAML formatting may be normalized by visual edits. Invalid YAML must be corrected in code mode. This is a configuration preview, not a full emulation of server-side form behavior.
 
+### Validate a plugin and edit code
+
+Open **Widget setup → Validate** to check the current sample JSON, YAML and custom field keys, JavaScript syntax and every supported Blade layout. The editor renders each layout with its draft and measures possible scroll overflow using a script-disabled frame. Overflow checks are advisory and may be unavailable when assets cannot load. The saved recipe export is smoke-tested for ZIP output; this does not guarantee that a particular LaraPaper server will accept it. Save drafts before exporting.
+
+Use **Ctrl+Space** (or automatic completion while typing) for Blade directives, common TRMNL classes, fixture variables, transform helpers and custom fields. **Format** pretty-prints JSON, serializes valid YAML and reindents Blade/JavaScript using CodeMirror; it is not a full semantic formatter. **Docs** links to reference material.
+
+The playground's **HTTP inspector** lists completed mock and live requests with status, method, duration and masked headers/query values. Expand a request to see a bounded response preview. Known secret JSON keys are masked, but response text and URL paths can still contain private information. Inspector records are session-only and can be cleared.
+
 ### Test a JavaScript transform
 
 Open **Widget setup → Playground**. The editor reads the current transform.js and settings.yml drafts, including both custom-field-only and full recipe YAML formats. Fill in the generated test fields and edit the raw input JSON (the selected fixture is a starting point; many fixtures already contain transformed data). Field values are merged into `trmnl.plugin_settings.custom_fields_values`. Test values are in memory only, and are not written into plugin files or archives.

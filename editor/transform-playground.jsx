@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, RotateCcw, Copy, FlaskConical } from 'lucide-react';
-import { Alert, Box, Button, Checkbox, FormControlLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
+import { Play, RotateCcw, Copy, FlaskConical, Network, Trash2 } from 'lucide-react';
+import { Accordion, AccordionSummary, AccordionDetails, Alert, Box, Button, Checkbox, FormControlLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import { buildInput, executeTransform, isRecord, previewPayload, readFields } from './transform-playground.mjs';
 
 export function TransformPlayground({ transform, settings, fixture, applied, onApply, onClear }) {
@@ -10,6 +10,7 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
     const [values, setValues] = useState({});
     const [result, setResult] = useState(null);
     const [logs, setLogs] = useState([]);
+    const [requests, setRequests] = useState([]);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -36,13 +37,14 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
         const controller = new AbortController();
         request.current?.abort();
         request.current = controller;
-        setBusy(true); setError(''); setLogs([]); setResult(null); setCopied(false);
+        setBusy(true); setError(''); setLogs([]); setRequests([]); setResult(null); setCopied(false);
         try {
             const input = buildInput(JSON.parse(raw), schema.fields, values);
             const live = httpMode === 'live';
             const responses = live ? {} : JSON.parse(mocks);
             const outcome = await executeTransform(transform, input, responses, {
                 signal: controller.signal, live, timeout: live ? 30000 : 5000,
+                onNetwork: entry => { if (!controller.signal.aborted) setRequests(previous => [...previous, entry].slice(-50)); },
             });
             if (controller.signal.aborted) return;
             setLogs(outcome.logs || []);
@@ -126,6 +128,36 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
             <TextField aria-label="Transform output JSON" value={result} multiline minRows={4} maxRows={14} fullWidth size="small"
                 slotProps={{ input: { readOnly: true }, htmlInput: { style: { fontFamily: 'monospace', fontSize: 13 } } }} />
         </>}
+        <Stack direction="row" spacing={1} sx={{alignItems:'center'}}>
+            <Network size={18}/><Typography variant="subtitle2" sx={{flex:1}}>HTTP inspector ({requests.length})</Typography>
+            <Button size="small" startIcon={<Trash2 size={16}/>} disabled={!requests.length || busy} onClick={()=>setRequests([])}>Clear</Button>
+        </Stack>
+        {!requests.length && <Typography variant="caption" color="text.secondary">Run a transform to inspect completed mock or live requests.</Typography>}
+        {requests.length > 0 && <Typography variant="caption" color="text.secondary">Header values and query parameters are masked. Response bodies and URL paths may still contain private data. Nothing is saved.</Typography>}
+        {requests.map((entry,index)=><Accordion key={index} disableGutters variant="outlined" sx={{minWidth:0}}>
+            <AccordionSummary>
+                <Stack spacing={0.25} sx={{minWidth:0,width:'100%'}}>
+                    <Stack direction="row" spacing={1} sx={{alignItems:'center',flexWrap:'wrap'}}>
+                        <Typography variant="caption" color={entry.error || entry.status>=400?'error.main':'success.main'} fontWeight={600}>{entry.status ?? 'Failed'}</Typography>
+                        <Typography variant="caption">{entry.method} · {entry.mode} · {entry.duration} ms</Typography>
+                    </Stack>
+                    <Typography variant="caption" sx={{overflowWrap:'anywhere'}}>{entry.url}</Typography>
+                </Stack>
+            </AccordionSummary>
+            <AccordionDetails>
+                <Stack spacing={1}>
+                    {entry.error && <Alert severity="error">{entry.error}</Alert>}
+                    <Typography variant="caption">Request headers</Typography>
+                    <Box component="pre" sx={{m:0,whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12}}>{JSON.stringify(Object.fromEntries(entry.requestHeaders),null,2)}</Box>
+                    <Typography variant="caption">Response headers</Typography>
+                    <Box component="pre" sx={{m:0,whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12}}>{JSON.stringify(Object.fromEntries(entry.responseHeaders),null,2)}</Box>
+                    {entry.body && <details><summary>Reveal response body (may contain private data)</summary>
+                        <Box component="pre" sx={{m:0,p:1,whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,maxHeight:240,overflow:'auto',bgcolor:'action.hover'}}>{entry.body}</Box>
+                        <Typography variant="caption">Preview limited to 16,000 characters.</Typography>
+                    </details>}
+                </Stack>
+            </AccordionDetails>
+        </Accordion>)}
         {logs.length > 0 && <>
             <Typography variant="subtitle2">Console ({logs.length})</Typography>
             <Box component="pre" sx={{ m: 0, p: 1, bgcolor: 'action.hover', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, maxHeight: 240, overflow: 'auto' }}>{logs.map(log => '[' + log.level + '] ' + log.text).join('\n')}</Box>
