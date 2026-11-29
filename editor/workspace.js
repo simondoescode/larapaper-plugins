@@ -197,6 +197,14 @@ export function useWorkspace(initialSample, initialSize) {
         }
     }
 
+    async function reloadApp() {
+        if (pendingSaves.current.size || pendingPlugin.current) throw new Error('Finish the current save or operation first.');
+        if (!hosted || !persistedDrafts.current || draftError) throw new Error('Browser drafts could not be verified. Save or back up your work before reloading.');
+        // Wait for the current draft snapshot to be committed before leaving the page.
+        await hosted.writeDrafts(Object.entries(state.drafts));
+        await hosted.reloadApp();
+    }
+
     async function reloadFolder() {
         if (pendingSaves.current.size || pendingPlugin.current) throw new Error('Finish the current save or operation first.');
         await requestJson(route({ hosted: 'reload-folder' }));
@@ -270,7 +278,7 @@ export function useWorkspace(initialSample, initialSize) {
 
     return {
         ...state, loading, error, notice, draftError, load, save, manage, exportPlugin, importZip, backupWorkspace, discardConflict,
-        reloadFolder, switchFolder,
+        reloadFolder, switchFolder, reloadApp,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),
     };

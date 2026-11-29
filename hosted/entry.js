@@ -1,5 +1,6 @@
 import { readDrafts, writeDrafts, readFolders, writeFolders } from './store.js';
 import { describeFolder } from './folders.js';
+import { reloadApp } from './reload.js';
 
 const folderKey = 'larapaper-folder:' + new URL('./', import.meta.url).pathname;
 const canOpenFolder = typeof window.showDirectoryPicker === 'function';
@@ -98,11 +99,11 @@ const draftScope = activeFolder ? 'drafts:' + activeFolder.id : 'drafts';
 globalThis.larapaperHosted = {
     request, readDrafts: () => readDrafts(draftScope), writeDrafts: changes => writeDrafts(changes, draftScope),
     canOpenFolder, activeFolder: activeFolder && { name: activeFolder.name, single: Boolean(activeFolder.single) },
-    folderError, openFolder, closeFolder, readFolders,
+    folderError, openFolder, closeFolder, readFolders, reloadApp,
 };
 
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register(new URL('./sw.js', import.meta.url)).catch(console.error);
+    navigator.serviceWorker.register(new URL('./sw.js', import.meta.url), { updateViaCache: 'none' }).catch(console.error);
 }
 
 import('./app.js').catch(() => {
