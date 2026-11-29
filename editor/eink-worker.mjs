@@ -5,7 +5,7 @@ import { renderEinkPng } from './eink-magick.mjs';
 self.onmessage = async ({ data }) => {
     try {
         await initializeImageMagick(new URL(data.wasmUrl));
-        const png = renderEinkPng(data.png);
+        const png = renderEinkPng(data.png, data.dither);
         self.postMessage({ png }, [png.buffer]);
     } catch (error) {
         self.postMessage({ error: String(error?.message ?? error) });
