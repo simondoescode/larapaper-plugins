@@ -70,3 +70,22 @@ export async function writeWorkspace(version, files) {
     });
 }
 
+
+export const readHistory = async scope => (await read(scope)) ?? {};
+export async function updateHistory(scope, change) {
+    const db = await openDatabase();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction(store,'readwrite');
+        const storage=tx.objectStore(store);
+        const request=storage.get(scope);
+        let result;
+        request.onsuccess=()=>{
+            try {
+                result=change(request.result ?? {});
+                storage.put(result,scope);
+            } catch(error) {tx.abort();}
+        };
+        tx.oncomplete=()=>resolve(result);
+        tx.onabort=()=>reject(tx.error ?? new Error('Could not save version history.'));
+    });
+}
