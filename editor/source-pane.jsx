@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle } from 'lucide-react';
+import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2 } from 'lucide-react';
 import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
+import { SettingsEditor } from './settings-editor';
 import { TransformPlayground } from './transform-playground';
 import { fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
@@ -11,6 +12,9 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     const source = useRef(null);
     const [copyStatus, setCopyStatus] = useState('');
     const changed = draft.text !== draft.original;
+    const settings = file.name === 'settings.yml' && Boolean(file.language);
+    const [visual, setVisual] = useState(true);
+    const showVisual = settings && visual && !compared && !issue;
 
     async function copy() {
         try {
@@ -32,13 +36,16 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
 
     function reset() {
         if (compared) toggleDiff();
-        editor.current.reset(draft.original);
+        if (editor.current) editor.current.reset(draft.original);
+        else edit(file, draft.original);
     }
 
     return <Box className={file.language ? 'source-file is-editable' : 'source-file'}>
         <Stack direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
             {draft.text !== null && <>
+                {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
+                    disabled={compared || Boolean(issue)} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
                 {file.language && (changed || compared) && <Button size="small" startIcon={compared ? <EyeOff size={16} aria-hidden="true" /> : <GitCompare size={16} aria-hidden="true" />} aria-pressed={compared} onClick={toggleDiff}>
                     {compared ? 'Hide changes' : 'Show changes'}
                 </Button>}
@@ -57,6 +64,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
             {saveStatus.error}
         </Alert>}
         {draft.text === null || draft.text === undefined ? <Alert severity="error">Could not read this file.</Alert>
+            : showVisual ? <SettingsEditor text={draft.text} disabled={Boolean(saveStatus?.pending)} onEdit={value => edit(file, value)} />
             : file.language ? <CodeEditor ref={editor} file={file} text={draft.text} original={draft.original}
                 dark={dark} compared={compared} snapshots={snapshots} issue={issue} jump={jump}
                 onEdit={value => edit(file, value)} />
