@@ -18,11 +18,13 @@ test('ImageMagick WASM produces a native-size four-shade 2-bit PNG', () => {
         }
         const source = ImageMagick.read(Buffer.concat([header, pixels]), MagickFormat.Ppm,
             image => image.write(MagickFormat.Png, bytes => new Uint8Array(bytes)));
-        const result = renderEinkPng(source);
+        for (const dither of [false, true]) {
+        const result = renderEinkPng(source, dither);
         const ihdr = new DataView(result.buffer, result.byteOffset, result.byteLength);
         assert.equal(ihdr.getUint32(16), w);
         assert.equal(ihdr.getUint32(20), h);
         assert.equal(result[24], 2);
+        assert.equal(result[25], 0); // PNG grayscale, not indexed
         ImageMagick.read(result, MagickFormat.Png, image => {
             image.getPixels(p => {
                 const shades = new Set();
@@ -34,5 +36,16 @@ test('ImageMagick WASM produces a native-size four-shade 2-bit PNG', () => {
                 assert.equal(shades.size, 4);
             });
         });
+        }
     }
+});
+
+test('dithering is opt-in and flat backgrounds stay uniform without it', () => {
+    const header = Buffer.from('P6\n64 64\n255\n');
+    const pixels = Buffer.alloc(64 * 64 * 3, 120);
+    const source = ImageMagick.read(Buffer.concat([header, pixels]), MagickFormat.Ppm,
+        image => image.write(MagickFormat.Png, bytes => new Uint8Array(bytes)));
+    const shades = png => ImageMagick.read(png, MagickFormat.Png, image => image.histogram().size);
+    assert.equal(shades(renderEinkPng(source)), 1);
+    assert.ok(shades(renderEinkPng(source, true)) > 1);
 });

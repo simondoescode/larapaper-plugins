@@ -11,8 +11,8 @@ function captureDocument(html) {
     return '<!doctype html>' + doc.documentElement.outerHTML;
 }
 
-function processPixels(pixels, width, height, signal) {
-    if (typeof Worker === 'undefined') return Promise.resolve(ditherRgba(pixels, width, height));
+function processPixels(pixels, width, height, signal, dither) {
+    if (typeof Worker === 'undefined') return Promise.resolve(ditherRgba(pixels, width, height, dither));
     return new Promise((resolve, reject) => {
         let worker, url, timer;
         const finish = (error, result) => {
@@ -26,16 +26,16 @@ function processPixels(pixels, width, height, signal) {
         if (signal.aborted) return abort();
         signal.addEventListener('abort', abort, { once: true });
         try {
-            const source = 'const dither = (' + ditherRgba.toString() + ');self.onmessage=({data})=>{const out=dither(data.pixels,data.width,data.height);self.postMessage(out,[out.buffer]);}';
+            const source = 'const dither = (' + ditherRgba.toString() + ');self.onmessage=({data})=>{const out=dither(data.pixels,data.width,data.height,data.dither);self.postMessage(out,[out.buffer]);}';
             url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
             worker = new Worker(url);
             worker.onmessage = event => finish(null, event.data);
-            worker.onerror = () => finish(null, ditherRgba(pixels, width, height));
-            timer = setTimeout(() => finish(null, ditherRgba(pixels, width, height)), 5000);
+            worker.onerror = () => finish(null, ditherRgba(pixels, width, height, dither));
+            timer = setTimeout(() => finish(null, ditherRgba(pixels, width, height, dither)), 5000);
             // Keep a copy on the main thread for browsers that block blob workers.
-            worker.postMessage({ pixels, width, height });
+            worker.postMessage({ pixels, width, height, dither });
         } catch {
-            finish(null, ditherRgba(pixels, width, height));
+            finish(null, ditherRgba(pixels, width, height, dither));
         }
     });
 }
@@ -49,7 +49,7 @@ function editorAsset(name) {
     return url.href;
 }
 
-function magickWorker(png, signal) {
+function magickWorker(png, signal, dither) {
     return new Promise((resolve, reject) => {
         let worker, timer, settled = false;
         const finish = (error, result) => {
@@ -68,15 +68,15 @@ function magickWorker(png, signal) {
             worker.onmessage = ({ data }) => data.png ? finish(null, data.png) : finish(new Error(data.error));
             worker.onerror = () => finish(new Error('ImageMagick worker unavailable.'));
             timer = setTimeout(() => finish(new Error('ImageMagick timed out.')), 10000);
-            worker.postMessage({ png, wasmUrl: editorAsset('magick.wasm') }, [png.buffer]);
+            worker.postMessage({ png, dither, wasmUrl: editorAsset('magick.wasm') }, [png.buffer]);
         } catch (error) { finish(error); }
     });
 }
 
-async function magickCapture(canvas, signal) {
+async function magickCapture(canvas, signal, dither) {
     const blob = await new Promise((resolve, reject) => canvas.toBlob(
         value => value ? resolve(value) : reject(new Error('Could not encode capture.')), 'image/png'));
-    const bytes = await magickWorker(new Uint8Array(await blob.arrayBuffer()), signal);
+    const bytes = await magickWorker(new Uint8Array(await blob.arrayBuffer()), signal, dither);
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
@@ -108,6 +108,8 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
             if (!doc?.body) throw new Error('Cannot access the capture frame.');
             const work = async () => {
                 await doc.fonts?.ready;
+                // Match Docker: only explicit image markers enable dithering for the slot.
+                const dither = Boolean(doc.querySelector('img.image-dither, img.image--dither'));
                 await Promise.all([...doc.images].map(async image => {
                     image.loading = 'eager';
                     await image.decode();
@@ -125,14 +127,14 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
                 });
                 if (signal.aborted) return;
                 try {
-                    return await magickCapture(canvas, signal);
+                    return await magickCapture(canvas, signal, dither);
                 } catch {
                     if (signal.aborted) return;
                     setFallback(true);
                 }
                 const context = canvas.getContext('2d', { willReadFrequently: true });
                 const image = context.getImageData(0, 0, width, height);
-                image.data.set(await processPixels(image.data, width, height, signal));
+                image.data.set(await processPixels(image.data, width, height, signal, dither));
                 if (signal.aborted) return;
                 context.putImageData(image, 0, 0);
                 return canvas.toDataURL('image/png');
@@ -159,7 +161,7 @@ export function EinkPreview({ html, title, width, height, scale, compare }) {
         {result && <img className="eink-image" src={result} alt={title + ' · four-shade preview'}
             width={width} height={height} style={style} />}
         {!result && !error && <LinearProgress aria-label="Processing 2-bit preview" sx={{ position: 'absolute', inset: '0 0 auto', zIndex: 1 }} />}
-        {result && fallback && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 36px', zIndex: 1, fontSize: '0.75rem' }}>ImageMagick unavailable; using the browser dithering fallback.</Alert>}
+        {result && fallback && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 36px', zIndex: 1, fontSize: '0.75rem' }}>ImageMagick unavailable; using the approximate browser fallback.</Alert>}
         {error && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 0', zIndex: 1, fontSize: '0.75rem' }}>{error}</Alert>}
         {result && !compare && <Stack sx={{ position: 'absolute', inset: 'auto 4px 4px auto', zIndex: 1 }}>
             <Button component="a" href={result} download={'trmnl-' + width + 'x' + height + '.png'}

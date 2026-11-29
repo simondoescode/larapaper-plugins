@@ -28,3 +28,8 @@ test('handles all four native slot sizes deterministically', () => {
         }
     }
 });
+
+test('fallback does not diffuse error when dithering is disabled', () => {
+    const pixels = new Uint8ClampedArray([40,40,40,255,40,40,40,255]);
+    assert.deepEqual([...ditherRgba(pixels, 2, 1, false)], [0,0,0,255,0,0,0,255]);
+});
