@@ -1,0 +1,36 @@
+{
+  "today": {
+    "kwh": 8.4,
+    "cost": 2.1
+  },
+  "week": [
+    {
+      "label": "Mon",
+      "kwh": 7.2
+    },
+    {
+      "label": "Tue",
+      "kwh": 8.4
+    },
+    {
+      "label": "Wed",
+      "kwh": 6.1
+    },
+    {
+      "label": "Thu",
+      "kwh": 9.2
+    },
+    {
+      "label": "Fri",
+      "kwh": 5.8
+    },
+    {
+      "label": "Sat",
+      "kwh": 8.5
+    },
+    {
+      "label": "Sun",
+      "kwh": 7.7
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Plus, RefreshCw, Search, Command } from 'lucide-react';
+import { Plus, RefreshCw, Search, Command, CircleHelp } from 'lucide-react';
 import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
@@ -9,6 +9,8 @@ import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu 
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
 import { CommandPalette, GlobalSearch, WorkspaceTabs } from './productivity';
+import { Welcome } from './welcome';
+import { onboardingKey, version } from './release.mjs';
 import { rememberTab } from './productivity.mjs';
 import { Divider } from './ui';
 import { route, useWorkspace } from './workspace';
@@ -86,6 +88,8 @@ function App() {
     const [operation, setOperation] = useState(null);
     const [openTabs,setOpenTabs]=useState([]);
     const [tool,setTool]=useState(null);
+    const [welcome,setWelcome]=useState(()=>storage(onboardingKey)!=='seen');
+    function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
     useEffect(()=>{if(view&&!loading)setOpenTabs(old=>rememberTab(old.filter(t=>catalog.some(p=>p.key===t.plugin)),view,tab));},[view,tab,loading]);
     useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();setTool('commands');}else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();setTool('search');}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[]);
 
@@ -155,6 +159,7 @@ function App() {
         }
     }
     const commands=[
+        {id:'help',label:'Getting started and help',run:()=>setWelcome(true)},
         {id:'search',label:'Search workspace',hint:'Ctrl/⌘+Shift+F',run:()=>setTool('search'),disabled:!view},
         {id:'theme',label:dark?'Switch to light mode':'Switch to dark mode',run:()=>setMode(dark?'light':'dark')},
         {id:'sidebar',label:'Toggle plugin sidebar',run:toggleSidebar},
@@ -189,6 +194,7 @@ function App() {
                     <Box sx={{flex:1}}/>
                     <Button size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} sx={{minWidth:32}}><Command size={18}/></Button>
                     <Button size="small" aria-label="Search workspace" disabled={!view} onClick={()=>setTool('search')} sx={{minWidth:32}}><Search size={18}/></Button>
+                    <Button size="small" aria-label="Help and getting started" title={'LaraPaper Editor v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
                     {isHosted && <WorkspaceMenu model={model} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
@@ -221,6 +227,7 @@ function App() {
                     model={model} reports={reports} onReport={onReport} transformData={applied} />
             </Box>}
         </Box>
+        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onCreate={()=>manage('create')} onClose={closeWelcome}/>}
         {operation && <PluginDialog operation={operation} model={model}
             onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
     </Box>;

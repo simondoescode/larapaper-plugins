@@ -1,0 +1,26 @@
+{
+  "title": "Daily brief",
+  "date": "Monday",
+  "events": [
+    {
+      "time": "08:30",
+      "title": "Team catch-up"
+    },
+    {
+      "time": "10:00",
+      "title": "Project planning"
+    },
+    {
+      "time": "12:30",
+      "title": "Lunch"
+    },
+    {
+      "time": "15:00",
+      "title": "Review"
+    },
+    {
+      "time": "18:00",
+      "title": "Read a book"
+    }
+  ]
+}

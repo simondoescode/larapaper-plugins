@@ -1,4 +1,8 @@
-# LaraPaper Plugins
+# LaraPaper Plugin Editor
+
+**v1.0 release candidate** · [Open the editor](https://simondoescode.github.io/larapaper-plugins/) · [Getting started](docs/getting-started.md) · [Changelog](CHANGELOG.md)
+
+A browser-first development workspace for LaraPaper Blade plugins. The original family calendar, Google Photos and Home Assistant plugins remain included alongside two new self-contained example recipes.
 
 Blade templates for a rolling family calendar, Google Photos, and Home Assistant, with a browser preview for the TRMNL OG display and its mashup slots.
 
@@ -33,7 +37,7 @@ In browsers that support the File System Access API (such as desktop Chrome and 
 
 Open the published GitHub Pages app (or the locally served hosted build at [http://localhost:8080](http://localhost:8080)). Choose a plugin, sample state and layout. Edit Blade, Sample JSON, transform and settings in **Widget setup**. The browser preview renders the selected JSON payload. Use Ctrl+F or Cmd+F inside the editor to find text, and drag the divider to resize the panes. **Copy** copies the current draft and **Reset** restores the saved file. Save your files in the browser and use **Back up workspace** or **Export ZIP** to move your work elsewhere.
 
-In **Display**, toggle **TRMNL OG (2-bit)** to simulate the four-shade e-ink output in any layout, including Compare. HTML is captured at native slot resolution and processed by ImageMagick WebAssembly in a dedicated browser worker using the original Docker renderer’s fixed four-shade palette, grayscale quantization and 2-bit grayscale PNG encoding. Floyd–Steinberg dithering is enabled for a slot only if its rendered template contains an image with class `image-dither` or `image--dither`. In Single view, **PNG** downloads the simulated slot image. If WASM cannot load or process the image, the approximate browser fallback is used and the editor displays a warning; fallback PNGs are regular browser PNGs. No native ImageMagick installation, screenshot server or Docker is required. The pinned WASM library and worker are bundled and cached for offline use after the PWA cache is ready. Remote images need CORS permission for capture; the HTML-to-image capture can differ from the original native Chromium screenshot (especially CSS, SVG and fonts). If capture fails, the editor keeps the HTML visible and shows a warning. Check final fidelity against LaraPaper or the physical device.
+In **Display**, choose **2-bit e-ink** from Rendering with the TRMNL OG profile to simulate the four-shade e-ink output in any layout, including Compare. HTML is captured at native slot resolution and processed by ImageMagick WebAssembly in a dedicated browser worker using the original Docker renderer’s fixed four-shade palette, grayscale quantization and 2-bit grayscale PNG encoding. Floyd–Steinberg dithering is enabled for a slot only if its rendered template contains an image with class `image-dither` or `image--dither`. In Single view, **PNG** downloads the simulated slot image. If WASM cannot load or process the image, the approximate browser fallback is used and the editor displays a warning; fallback PNGs are regular browser PNGs. No native ImageMagick installation, screenshot server or Docker is required. The pinned WASM library and worker are bundled and cached for offline use after the PWA cache is ready. Remote images need CORS permission for capture; the HTML-to-image capture can differ from the original native Chromium screenshot (especially CSS, SVG and fonts). If capture fails, the editor keeps the HTML visible and shows a warning. Check final fidelity against LaraPaper or the physical device.
 
 The gutter marks edited lines and errors. **Show changes** compares the draft with the loaded file, including removed lines. Click an error with a source line in the editor footer to jump to it. The preview keeps the last successful render while you fix errors.
 
@@ -54,7 +58,7 @@ Select **Compare** in the Display toolbar to see all four layouts with the same 
 | Half horizontal (top/bottom) | 780 × 225 px |
 | Quadrant | 385 × 225 px |
 
-The device frame stays at the full 800 × 480 aspect ratio so you can see each widget in context. The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
+With the OG profile, the device frame stays at the full 800 × 480 aspect ratio so you can see each widget in context. The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
 
 
 ### Edit plugin settings visually
@@ -160,3 +164,7 @@ Choose **Test** in Display. Select synthetic data scenarios and optionally inclu
 ### Productivity tools
 
 Open the command palette with Ctrl/Command+K or the toolbar icon. Search workspace source files with Ctrl/Command+Shift+F; results include unsaved drafts and jump to the corresponding plugin, fixture, layout and line. Literal replacements create drafts only and require confirmation; save each file individually. Search indexes recognized Blade layouts, shared markup, transforms, settings and JSON fixtures, bounded to 1,000 files/8 MB; partial searches disable bulk replacement. Plugin tabs retain the last visited fixture, layout and source section during the session, and show a dot for unsaved drafts. Closing a tab does not discard changes. The Blade/Shared Assets button imports images and WOFF/WOFF2 fonts (200 KB each, 30 assets/3 MB per plugin) into local IndexedDB and inserts self-contained data URLs or font-face CSS. Imported assets themselves are not exported; inserted markup is. Large embedded images count toward existing draft and recipe size limits.
+
+## Release readiness
+
+The first-run guide can be reopened with the Help icon or command palette. New browser workspaces include the Daily Brief and Energy Dashboard examples, each with two fixtures. Existing browser workspaces are not overwritten. See the [release checklist](docs/release-checklist.md) before publishing a v1.0 tag. CI checks example renders and runs a hosted production smoke test. The repository has no declared distribution licence; choose one explicitly before broader redistribution.
