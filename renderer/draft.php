@@ -87,7 +87,7 @@ function readPreviewDraft(): array
         draftError('The preview request contains invalid JSON.', 400);
     }
     if (!is_array($draft) || $draft === []
-        || array_diff(array_keys($draft), ['blade', 'data'])
+        || array_diff(array_keys($draft), ['blade', 'data', 'shared'])
         || array_filter($draft, fn (mixed $value) => !is_string($value))) {
         draftError('Send a Blade template or sample JSON draft as text.', 400);
     }

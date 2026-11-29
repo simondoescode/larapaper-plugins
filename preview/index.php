@@ -95,6 +95,7 @@ if ($hasPlugin) {
         basename($state['fixture']) => $state['fixture'],
         'transform.js' => $pluginDirectory . '/transform.js',
         'settings.yml' => $pluginDirectory . '/settings.yml',
+        'shared.blade.php' => $pluginDirectory . '/shared.blade.php',
     ];
 }
 if ($isSave) {
@@ -132,13 +133,19 @@ if ($isScreen) {
         unset($data['_preview']);
         $files = new Filesystem();
         $cache = sys_get_temp_dir() . '/larapaper-preview-' . hash('sha256', $root);
-        if (isset($draft['blade'])) {
+        $sharedPath = $pluginDirectory . '/shared.blade.php';
+        $shared = $draft['shared'] ?? (is_file($sharedPath) ? file_get_contents($sharedPath) : '');
+        $sharedLines = 0;
+        if (isset($draft['blade']) || $shared !== '') {
             $draftDirectory = sys_get_temp_dir() . '/larapaper-draft-' . bin2hex(random_bytes(16));
             if (!@mkdir($draftDirectory, 0700)) {
                 throw new RuntimeException('Could not open temporary workspace for the draft.');
             }
             $template = $draftDirectory . '/draft.blade.php';
-            if (@file_put_contents($template, $draft['blade']) !== strlen($draft['blade'])) {
+            $layoutSource = $draft['blade'] ?? file_get_contents($templates[$size]);
+            $sharedLines = $shared !== '' ? substr_count($shared, "\n") + 1 : 0;
+            $source = $shared !== '' ? $shared . "\n" . $layoutSource : $layoutSource;
+            if (@file_put_contents($template, $source) !== strlen($source)) {
                 throw new RuntimeException('Could not prepare the draft template.');
             }
             $cache = $draftDirectory;
@@ -153,7 +160,10 @@ if ($isScreen) {
             while ($error instanceof ViewException && $error->getPrevious() !== null) {
                 $error = $error->getPrevious();
             }
-            $renderLocation = ['editor' => 'blade', 'line' => draftBladeLine($error, $compiler, $template)];
+            $line = draftBladeLine($error, $compiler, $template);
+            $renderLocation = $line !== null && $line <= ($sharedLines ?? 0)
+                ? ['editor' => 'shared', 'line' => $line]
+                : ['editor' => 'blade', 'line' => $line === null ? null : $line - ($sharedLines ?? 0)];
         }
         $renderError = $error->getMessage();
     } finally {

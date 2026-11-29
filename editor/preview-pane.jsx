@@ -17,10 +17,10 @@ function screenError(detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, report, compare, eink }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, eink }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
-    const hasDraft = draftBlade !== undefined || draftData !== undefined;
+    const hasDraft = draftBlade !== undefined || draftData !== undefined || draftShared !== undefined;
     const [output, setOutput] = useState(null);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);
@@ -45,7 +45,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
                 if (hasDraft) Object.assign(options, {
                     method: 'POST',
                     headers: { ...headers, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ blade: draftBlade, data: draftData }),
+                    body: JSON.stringify({ blade: draftBlade, data: draftData, shared: draftShared }),
                 });
                 const response = await previewRequest(url, options);
                 const type = response.headers.get('Content-Type') ?? '';
@@ -54,7 +54,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
                     if (!request.signal.aborted) onReport(key, {
                         sample, error: {
                             message: detail.error,
-                            file: detail.editor === 'data' ? fixture.id : detail.editor === 'blade' ? template : null,
+                            file: detail.editor === 'data' ? fixture.id : detail.editor === 'blade' ? template : detail.editor === 'shared' ? shared?.id : null,
                             ...(detail.editor === 'data' && !detail.line && draftData !== undefined
                                 ? sampleErrorPosition(draftData) : { line: detail.line }),
                         },
@@ -78,7 +78,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
             clearTimeout(timer);
             request.abort();
         };
-    }, [key, template, revision, sample, fixture.id, fixtureRevision, draftBlade, draftData, hasDraft, onReport]);
+    }, [key, template, revision, sample, fixture.id, fixtureRevision, draftBlade, draftData, draftShared, shared?.id, shared?.revision, hasDraft, onReport]);
 
     const title = view.sampleLabel + ' · ' + label;
     const emptySlots = key === 'full' ? 0 : key === 'quadrant' ? 3 : 1;
@@ -109,6 +109,7 @@ export function PreviewPane({
 }) {
     const [eink, setEink] = useState(false);
     const fixture = view.sections.find(section => section.key === 'data').files[0];
+    const shared = view.sections.find(section => section.key === 'shared')?.files[0];
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
         <Typography id="preview-title" variant="subtitle1" component="h2" fontWeight={600}>Display</Typography>
@@ -135,6 +136,7 @@ export function PreviewPane({
                 const matching = report?.sample === view.sample ? report : null;
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={transformData ?? model.drafts[fixture.id]?.text}
+                    shared={shared} draftShared={model.drafts[shared?.id]?.text}
                     onReport={onReport} report={matching} compare={compare} eink={eink} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;

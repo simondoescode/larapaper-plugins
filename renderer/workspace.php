@@ -83,6 +83,14 @@ function previewWorkspace(
         $sections[3]['note'] = 'Add settings.yml to record the plugin’s data strategy.';
     }
 
+    $sharedPath = $directory . '/shared.blade.php';
+    $shared = workspaceFile($root, $prefix . 'shared.blade.php', 'shared.blade.php', $sharedPath, 'blade', $savePaths);
+    if (!file_exists($sharedPath) && !is_link($sharedPath)) {
+        $shared['text'] = '';
+        $shared['revision'] = hash('sha256', 'larapaper:missing-shared');
+        $shared['writable'] = canCreateSharedPreviewFile($root, $sharedPath);
+    }
+    $sections[] = ['key' => 'shared', 'label' => 'Shared', 'files' => [$shared], 'note' => 'Shared Blade is prepended to every layout, just as in LaraPaper. Use it for styles, variables and reusable markup. Save to create the file.'];
     $views = [];
     $revisions = [];
     foreach ($templates as $key => $path) {

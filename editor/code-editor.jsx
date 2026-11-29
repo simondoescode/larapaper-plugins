@@ -252,6 +252,11 @@ export const CodeEditor = forwardRef(function CodeEditor({
             }
             view.focus();
         },
+        insert(text) {
+            const { view } = current.current;
+            view.dispatch(view.state.replaceSelection(text));
+            view.focus();
+        },
         selectText() {
             const { view } = current.current;
             view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
