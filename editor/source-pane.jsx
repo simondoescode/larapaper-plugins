@@ -6,6 +6,7 @@ import { PluginValidation } from './plugin-validation';
 import { completionData } from './smart-editor.mjs';
 import { SettingsEditor } from './settings-editor';
 import { TransformPlayground } from './transform-playground';
+import { ComponentLibrary, DataExplorer } from './authoring';
 import { fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
 
@@ -41,10 +42,11 @@ function FileHistory({ file, versions, current, onRestore, onClear, onClose }) {
     </Dialog>;
 }
 
-function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump, completion, versions, clearHistory }) {
+function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump, completion, versions, clearHistory, fixture, previewData }) {
     const editor = useRef(null);
     const source = useRef(null);
     const [copyStatus, setCopyStatus] = useState('');
+    const [authoring,setAuthoring] = useState(null);
     const [historyOpen,setHistoryOpen] = useState(false);
     const [formatError, setFormatError] = useState('');
     const changed = draft.text !== draft.original;
@@ -83,6 +85,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
                 {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
                     disabled={compared || Boolean(issue)} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
                 {file.writable && <Button size="small" startIcon={<History size={16}/>} disabled={saveStatus?.pending} onClick={()=>setHistoryOpen(true)}>History</Button>}
+                {file.language === 'blade' && !compared && <><Button size="small" startIcon={<Code2 size={16}/>} onClick={()=>setAuthoring('components')}>Components</Button><Button size="small" startIcon={<BookOpen size={16}/>} onClick={()=>setAuthoring('data')}>Data explorer</Button></>}
                 {file.language && !showVisual && !compared && <Button size="small" startIcon={<WandSparkles size={16}/>} onClick={() => {
                     try { setFormatError(''); editor.current?.format(); } catch (error) { setFormatError(error.message); }
                 }}>Format</Button>}
@@ -98,6 +101,8 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
                 </Button>}
             </>}
         </Stack>
+        {authoring === 'components' && <ComponentLibrary onClose={()=>setAuthoring(null)} onInsert={value=>editor.current?.insert(value)}/>}
+        {authoring === 'data' && <DataExplorer fixture={fixture} previewData={previewData} onClose={()=>setAuthoring(null)} onInsert={value=>{editor.current?.insert(value);setAuthoring(null);}}/>}
         {historyOpen && <FileHistory file={file} versions={versions} current={draft.text} onRestore={value=>edit(file,value)} onClear={()=>clearHistory(file.id)} onClose={()=>setHistoryOpen(false)}/>}
         {formatError && <Alert severity="warning" onClose={()=>setFormatError('')}>Could not format: {formatError}</Alert>}
         {copyStatus && <Typography role="status" variant="caption">{copyStatus}</Typography>}
@@ -115,7 +120,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     </Box>;
 }
 
-export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump, applied, onApply, onClear, onSaveFixture }) {
+export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump, applied, onApply, onClear, onSaveFixture, previewData }) {
     const snapshots = useRef(new Map());
     const [comparisons, setComparisons] = useState({});
     const section = view.sections.find(item => item.key === tab) ?? view.sections[0];
@@ -158,7 +163,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
                 return <SourceFile key={file.id} file={file} draft={draft} compared={compared}
                     toggleDiff={() => setComparisons(current => ({ ...current, [file.id]: compared ? null : draft.original }))}
                     saveStatus={model.saves[file.id]} edit={model.edit} save={model.save} discardConflict={model.discardConflict}
-                    dark={dark} snapshots={snapshots.current} completion={completion} versions={model.history[file.id] ?? []} clearHistory={model.clearHistory} issue={issue?.file === file.id ? issue : null} jump={jump} />;
+                    dark={dark} snapshots={snapshots.current} completion={completion} fixture={fixture} previewData={previewData} versions={model.history[file.id] ?? []} clearHistory={model.clearHistory} issue={issue?.file === file.id ? issue : null} jump={jump} />;
             })}
         </Box>}
         <Stack className="source-status" direction="row" useFlexGap spacing={0.5}

@@ -14,6 +14,15 @@ function canSavePreviewFile(string $root, string $path): bool
         && is_writable(dirname($path));
 }
 
+function canCreateSharedPreviewFile(string $root, string $path): bool
+{
+    $directory = dirname($path);
+    return basename($path) === 'shared.blade.php'
+        && dirname($directory) === $root . '/plugins'
+        && realpath($directory) === $directory && is_writable($directory)
+        && !file_exists($path) && !is_link($path);
+}
+
 function savePreviewFile(string $root, array $paths): never
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -39,6 +48,27 @@ function savePreviewFile(string $root, array $paths): never
         draftError('This file is no longer available. Copy your draft before reloading.', 409);
     }
     $path = $paths[$filename];
+    if ($filename === 'shared.blade.php' && $revision === hash('sha256', 'larapaper:missing-shared')) {
+        if (!canCreateSharedPreviewFile($root, $path)) draftError('Shared markup changed on disk. Reload before saving.', 409);
+        $file = @fopen($path, 'xb');
+        if ($file === false) draftError('Could not create shared markup. Reload before saving.', 409);
+        $written = false;
+        try {
+            $written = @fwrite($file, $content) === strlen($content) && fflush($file);
+            if ($written && fileowner($path) === 0) {
+                $owner = fileowner(dirname($path));
+                $group = filegroup(dirname($path));
+                $written = $owner !== false && $group !== false && setPluginOwnership($path, $owner, $group);
+            }
+        } finally {
+            fclose($file);
+            if (!$written) @unlink($path);
+        }
+        if (!$written) draftError('Could not write shared markup.', 500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['revision' => hash('sha256', $content)]);
+        exit;
+    }
     if (!canSavePreviewFile($root, $path)) {
         draftError('This plugin file is read-only or unavailable.', 403);
     }

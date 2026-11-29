@@ -28,7 +28,7 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer install --no-dev --prefer-dist --no-interaction
-      - run: php -l renderer/plugins.php && php -l renderer/starters.php
+      - run: php -l renderer/plugins.php && php -l renderer/starters.php && php -l renderer/workspace.php && php -l renderer/save.php && php -l renderer/draft.php && php -l preview/index.php
       - run: |
           php -r 'require "renderer/starters.php"; foreach (["blank","calendar","weather","photo","dashboard","chart","api"] as $kind) { $files = previewStarterFiles($kind); json_decode($files["fixtures/sample.json"], true, 512, JSON_THROW_ON_ERROR); if (!trim($files["full.blade.php"])) exit(1); }'
       - run: npm ci --prefix editor && npm test --prefix editor && npm run build --prefix editor

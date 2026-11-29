@@ -168,7 +168,7 @@ function App() {
             {view && <Box className="preview-workspace" style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
                 <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
                     report={sourceReport} jump={jump} setJump={setJump}
-                    applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
+                    previewData={applied} applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
                     onClear={() => setTransformPreview(null)} onSaveFixture={view.canAddState ? data => manage('create-state', active, data) : undefined} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
