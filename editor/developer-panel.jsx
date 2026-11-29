@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Box,Button,IconButton,Stack,Tab,Tabs,Tooltip,Typography,Alert} from '@mui/material';
 import {ChevronDown,ChevronUp,Maximize2,Minimize2,Trash2} from 'lucide-react';
 import {PluginValidation} from './plugin-validation';
@@ -10,6 +10,7 @@ import {clampPanelHeight} from './studio.mjs';
 export function DeveloperPanel({view,model,panel,onPanel,profile,states,reports,output,onClearOutput,onJump,transformData,onTransform,onClearTransform,onSaveFixture,onTestApply}){
     const [maximized,setMaximized]=useState(false);
     const [visited,setVisited]=useState({});
+    useEffect(()=>{if(panel.open)setVisited(old=>old[panel.tab]?old:{...old,[panel.tab]:true});else setMaximized(false);},[panel.open,panel.tab]);
     const visible={...visited,[panel.tab]:panel.open||visited[panel.tab]};
     const files=view.sections.flatMap(s=>s.files);
     const draftText=file=>file?fileDraft(file,model.drafts).text:'';
@@ -28,7 +29,7 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,states,reports,
             onKeyDown={e=>{const values={ArrowUp:panel.height+5,ArrowDown:panel.height-5,Home:20,End:70};if(e.key in values){e.preventDefault();resize(values[e.key]);}}}/>}
         <Stack className="studio-panel-toolbar" direction="row" alignItems="center">
             <Tabs value={panel.open?panel.tab:false} onChange={(_,tab)=>select(tab)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Developer tools" sx={{flex:1,minWidth:0}}>
-                {[['problems','Problems'+(problems.length?' ('+problems.length+')':'')],['output','Output'],['transform','Transform'],['tests','Test results']].map(([id,label])=><Tab key={id} id={'dev-tab-'+id} aria-controls={'dev-body-'+id} value={id} label={label} onClick={()=>select(id)}/>)}
+                {[['problems','Problems'+(problems.length?' ('+problems.length+')':'')],['output','Output'],['transform','Transform'],['tests','Test results']].map(([id,label])=><Tab key={id} id={'dev-tab-'+id} aria-controls={'dev-body-'+id} value={id} label={label}/>)}
             </Tabs>
             {panel.open&&<Tooltip title={maximized?'Restore developer panel':'Maximize developer panel'}><IconButton size="small" aria-label={maximized?'Restore developer panel':'Maximize developer panel'} onClick={()=>setMaximized(v=>!v)}>{maximized?<Minimize2 size={15}/>:<Maximize2 size={15}/>}</IconButton></Tooltip>}
             <Tooltip title={panel.open?'Collapse developer panel':'Expand developer panel'}><IconButton size="small" aria-label={panel.open?'Collapse developer panel':'Expand developer panel'} aria-expanded={panel.open} onClick={toggle}>{panel.open?<ChevronDown size={17}/>:<ChevronUp size={17}/>}</IconButton></Tooltip>

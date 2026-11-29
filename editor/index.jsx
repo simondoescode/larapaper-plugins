@@ -220,7 +220,7 @@ function App() {
         if(!file)return;
         const size=file.section==='blade'?key:view.size;
         const sample=file.section==='data'?file.sample:view.sample;
-        if(await openWorkspaceTab({...file,size,sample})){setJump({...error});if(narrow)setPanel(old=>({...old,open:false}));}
+        if(await openWorkspaceTab({...file,size,sample})){setJump({...error});setPanel(old=>({...old,open:false}));}
     }
     const commands=[
         {id:'help',label:'Getting started and help',run:()=>setWelcome(true)},

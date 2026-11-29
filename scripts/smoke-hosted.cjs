@@ -52,7 +52,7 @@ const assert=require('node:assert/strict');
         await page.getByRole('region',{name:'JSON data explorer'}).waitFor();
         await page.getByRole('navigation',{name:'Studio activity'}).getByRole('button',{name:'Explorer',exact:true}).click();
         const panel=page.getByRole('region',{name:'Developer panel',exact:true});
-        await panel.getByRole('tab',{name:'Problems',exact:true}).click();
+        await panel.getByRole('tab',{name:/^Problems(?: \(\d+\))?$/}).click();
         await panel.getByRole('button',{name:'Validate plugin',exact:true}).waitFor();
         await page.locator('.source-pane').waitFor({state:'visible'});
         await panel.getByRole('tab',{name:'Output',exact:true}).click();
