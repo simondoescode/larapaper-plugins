@@ -1,5 +1,5 @@
 // Four equally spaced display levels; diffuse in native pixel coordinates.
-export function ditherRgba(rgba, width, height) {
+export function ditherRgba(rgba, width, height, dither = true) {
     const gray = new Float32Array(width * height);
     for (let i = 0; i < gray.length; i++) {
         const p = i * 4;
@@ -11,7 +11,7 @@ export function ditherRgba(rgba, width, height) {
             const i = y * width + x;
             const value = Math.max(0, Math.min(255, gray[i]));
             const level = Math.round(value / 85) * 85;
-            const error = value - level;
+            const error = dither ? value - level : 0;
             rgba.fill(level, i * 4, i * 4 + 3);
             rgba[i * 4 + 3] = 255;
             if (x + 1 < width) gray[i + 1] += error * 7 / 16;
