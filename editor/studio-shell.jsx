@@ -1,5 +1,5 @@
 import {Box,Button,IconButton,Stack,Tooltip,Typography} from '@mui/material';
-import {Files,Search,ShieldCheck,FlaskConical,Monitor,Sun,Moon,PanelLeft,PanelRight,PanelsTopLeft,Code2,WifiOff,CheckCircle2,AlertCircle,Command,Settings2} from 'lucide-react';
+import {X,FileCode,Braces,FileJson,Layers,Files,Search,ShieldCheck,FlaskConical,Monitor,Sun,Moon,PanelLeft,PanelRight,PanelsTopLeft,Code2,WifiOff,CheckCircle2,AlertCircle,Command,Settings2} from 'lucide-react';
 
 export function StudioMark({size=24}){
     return <Box component="svg" viewBox="0 0 32 32" aria-hidden="true" sx={{width:size,height:size,flexShrink:0,display:'block'}}>
@@ -49,5 +49,21 @@ export function StudioStatus({view,model,report,online,isHosted,folder,version,t
         {!online&&<span><WifiOff size={13}/> Offline</span>}
         {language&&<span className="studio-desktop-status">{({blade:'Blade',data:'JSON',settings:'YAML',transform:'JavaScript'})[language]??language}</span>}
         <span>v{version}</span>
+    </Box>;
+}
+
+export function FileTabs({tabs,active,drafts,loading,onOpen,onClose}){
+    return <Box className="studio-file-tabs" role="group" aria-label="Open files">
+        {tabs.map(t=>{
+            const Icon=({blade:FileCode,data:Braces,settings:Settings2,shared:Layers,transform:FileJson})[t.kind]??FileCode;
+            const duplicate=tabs.some(other=>other.id!==t.id&&other.name===t.name);
+            const dirty=Boolean(drafts[t.id]);
+            return <Box key={t.id} className={'studio-file-tab'+(active===t.id?' active':'')} title={t.id}>
+                <Button className="studio-file-tab-open" size="small" color="inherit" disabled={loading} aria-label={'Switch to '+t.id} aria-current={active===t.id?'page':undefined} onClick={()=>onOpen(t)} startIcon={<Icon size={15} className={'studio-file-icon file-'+t.kind}/>}>
+                    <span>{t.name}</span>{duplicate&&<small>{t.plugin}</small>}{dirty&&<span aria-label="Unsaved" className="studio-tab-dirty">●</span>}
+                </Button>
+                <IconButton size="small" aria-label={'Close '+t.id} disabled={loading} onClick={()=>onClose(t)}><X size={13}/></IconButton>
+            </Box>;
+        })}
     </Box>;
 }
