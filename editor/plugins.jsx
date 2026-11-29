@@ -169,7 +169,7 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
     </>;
 }
 
-export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, onReload, ...props }) {
+export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, onReload, sidebarView='explorer',onSelectView,hasView,toolContent,...props }) {
     const [reloading, setReloading] = useState(false);
     const [reloadError, setReloadError] = useState('');
     async function reload() {
@@ -182,23 +182,25 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             setReloading(false);
         }
     }
-    const width = docked && !open ? 0 : drawerWidth;
-    return <Drawer variant={docked ? 'permanent' : 'temporary'} open={open} onClose={onClose}
+    const width = docked && !open ? 0 : sidebarView==='explorer'?drawerWidth:300;
+    return <Drawer variant={docked ? 'permanent' : 'temporary'} ModalProps={{keepMounted:true}} open={open} onClose={onClose}
         sx={docked ? { width, flexShrink: 0 } : undefined}
         slotProps={{ paper: {
-            id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Plugins',
+            id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Studio sidebar',
             sx: { width, height: '100%', overflow: 'hidden', bgcolor: 'workspace.sidebar', ...(docked && { position: 'relative', visibility:open?'visible':'hidden',border:open?undefined:0 }) },
         } }}>
         <Stack direction="row" sx={{
             minHeight: 40, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
             px: open ? 1.5 : 0, gap: 1,
         }}>
-            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap><span className="studio-explorer-label">EXPLORER</span></Typography>}
+            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap><span className="studio-explorer-label">{({explorer:'EXPLORER',search:'SEARCH',assets:'ASSETS',components:'COMPONENTS',data:'DATA'})[sidebarView]}</span></Typography>}
             <SidebarToggle open={open} docked={docked} onClick={onToggle} />
         </Stack>
+        {!docked&&open&&<TextField select size="small" label="Sidebar view" value={sidebarView} onChange={e=>onSelectView(e.target.value)} sx={{mx:1,mb:1}}>{[['explorer','Explorer'],['search','Search'],['assets','Assets'],['components','Components'],['data','Data explorer']].map(([value,label])=><MenuItem key={value} value={value} disabled={value!=='explorer'&&!hasView}>{label}</MenuItem>)}</TextField>}
         <Divider />
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
-            {(open || docked) && <PluginList expanded={open} {...props} />}
+            <Box hidden={sidebarView!=='explorer'}>{(open || docked) && <PluginList expanded={open} {...props} />}</Box>
+            <Box hidden={sidebarView==='explorer'}>{toolContent}</Box>
         </Box>
         <Divider />
         {onReload && <Box sx={{ px: open ? 1 : 0, pt: 1 }}>

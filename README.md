@@ -178,3 +178,5 @@ Display settings groups device, orientation, depth and overflow controls; fixtur
 LaraPaper Studio introduces Paper Light and Midnight Ink, a compact activity rail and file explorer, a status bar, saved layout preferences, focus modes and dedicated mobile Files / Code / Preview navigation. See the [Studio design system](docs/studio-design-system.md) for the design tokens and subsequent workbench iterations.
 
 Studio file tabs now span plugins and restore per workspace, with independent plugin/fixture folder expansion, breadcrumbs and duplicate filename disambiguation. Closing a tab does not discard its draft.
+
+Studio's activity rail now provides docked search, assets, components and data exploration. Snippets insert at the current editable Blade cursor; on phones the sidebar is a tool-selectable drawer.
