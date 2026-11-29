@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentSelection } from '@codemirror/commands';
+import { autocompletion, completionKeymap } from '@codemirror/autocomplete';
+import { suggestions, formatStructured } from './smart-editor.mjs';
 import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonLanguage, jsonParseLinter } from '@codemirror/lang-json';
 import { php } from '@codemirror/lang-php';
@@ -125,12 +127,14 @@ function draftGutter(original) {
 }
 
 export const CodeEditor = forwardRef(function CodeEditor({
-    file, text, original, dark, compared, issue, jump, snapshots, onEdit,
+    file, text, original, dark, compared, issue, jump, snapshots, onEdit, completion,
 }, ref) {
     const host = useRef(null);
     const current = useRef(null);
     const onChange = useRef(onEdit);
     onChange.current = onEdit;
+    const contextData = useRef(completion);
+    contextData.current = completion;
 
     useLayoutEffect(() => {
         const theme = new Compartment();
@@ -148,10 +152,19 @@ export const CodeEditor = forwardRef(function CodeEditor({
                     highlightActiveLine(),
                     highlightActiveLineGutter(),
                     history(),
+                    autocompletion({ override: file.language === 'data' ? undefined : [context => {
+                        const line = context.state.doc.lineAt(context.pos);
+                        const before = line.text.slice(0, context.pos - line.from);
+                        const token = context.matchBefore(file.language === 'blade' && /\$data\[/.test(before)
+                            ? /\$data(?:\[['"][\w-]*['"]?\]?)*$/ : /[@$\w.-]*/);
+                        if (!context.explicit && (!token || token.from === token.to)) return null;
+                        const options = suggestions(file.language, before, contextData.current);
+                        return { from: token?.from ?? context.pos, options };
+                    }] }),
                     indentOnInput(),
                     theme.of([]),
                     diff.of([]),
-                    keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap]),
+                    keymap.of([...completionKeymap, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
                     EditorView.contentAttributes.of({ 'aria-label': file.name, spellcheck: 'false' }),
                     EditorView.updateListener.of(update => {
                         if (update.docChanged && !current.current.syncing) onChange.current(update.state.doc.toString());
@@ -222,6 +235,21 @@ export const CodeEditor = forwardRef(function CodeEditor({
         reset(baseline) {
             const { view } = current.current;
             view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: baseline } });
+            view.focus();
+        },
+        format() {
+            const { view } = current.current;
+            const source = view.state.doc.toString();
+            const formatted = formatStructured(file.language, source);
+            if (formatted !== null) {
+                if (formatted !== source) view.dispatch({changes:{from:0,to:source.length,insert:formatted}});
+            } else {
+                const selection = view.state.selection;
+                view.dispatch({selection:{anchor:0,head:view.state.doc.length}});
+                indentSelection(view);
+                const clamp = position => Math.min(position, view.state.doc.length);
+                view.dispatch({selection:{anchor:clamp(selection.main.anchor),head:clamp(selection.main.head)}});
+            }
             view.focus();
         },
         selectText() {
