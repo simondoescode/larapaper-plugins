@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw, Search, Command } from 'lucide-react';
 import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
@@ -8,6 +8,8 @@ import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles
 import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
+import { CommandPalette, GlobalSearch, WorkspaceTabs } from './productivity';
+import { rememberTab } from './productivity.mjs';
 import { Divider } from './ui';
 import { route, useWorkspace } from './workspace';
 import { hosted, isHosted } from './transport';
@@ -82,6 +84,10 @@ function App() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const sidebarOpen = docked ? dockOpen : mobileOpen;
     const [operation, setOperation] = useState(null);
+    const [openTabs,setOpenTabs]=useState([]);
+    const [tool,setTool]=useState(null);
+    useEffect(()=>{if(view&&!loading)setOpenTabs(old=>rememberTab(old.filter(t=>catalog.some(p=>p.key===t.plugin)),view,tab));},[view,tab,loading]);
+    useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();setTool('commands');}else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();setTool('search');}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[]);
 
     useEffect(() => {
         if (!workspace) return;
@@ -109,8 +115,22 @@ function App() {
         model.load(sample, size);
     }
 
+    async function openWorkspaceTab(entry) {
+        if(entry.plugin===view?.plugin||loading)return;
+        setJump(null);
+        if(await model.load(entry.sample,entry.size))setTab(entry.section);
+    }
+    function closeWorkspaceTab(entry) {
+        if(loading)return;
+        const remaining=openTabs.filter(t=>t.plugin!==entry.plugin);
+        if(!remaining.length)return;
+        if(entry.plugin===view?.plugin){openWorkspaceTab(remaining.at(-1)).then(()=>setOpenTabs(old=>old.filter(t=>t.plugin!==entry.plugin)));}
+        else setOpenTabs(remaining);
+    }
     function openPlugin(plugin) {
-        if (plugin.key !== view?.plugin) changeView(plugin.states[0].sample, view?.size ?? 'full');
+        const existing=openTabs.find(t=>t.plugin===plugin.key);
+        if(existing)openWorkspaceTab(existing);
+        else if (plugin.key !== view?.plugin) { chooseTab('blade');changeView(plugin.states[0].sample, view?.size ?? 'full'); }
         setMobileOpen(false);
     }
 
@@ -128,6 +148,24 @@ function App() {
         setOperation({ mode, plugin, fixtureContent });
     }
 
+    async function openSearchResult(match){
+        const file=match.file;
+        if(await model.load(file.sample,file.size)){
+            setTab(file.section);setJump({file:file.id,line:match.line,column:match.column});
+        }
+    }
+    const commands=[
+        {id:'search',label:'Search workspace',hint:'Ctrl/⌘+Shift+F',run:()=>setTool('search'),disabled:!view},
+        {id:'theme',label:dark?'Switch to light mode':'Switch to dark mode',run:()=>setMode(dark?'light':'dark')},
+        {id:'sidebar',label:'Toggle plugin sidebar',run:toggleSidebar},
+        {id:'new',label:'New plugin',disabled:!workspace?.canManage,run:()=>manage('create')},
+        {id:'compare',label:compare?'Single layout preview':'Compare all layouts',disabled:!view,run:()=>setCompare(!compare)},
+        ...((view?.sections??[]).map(s=>({id:'section-'+s.key,label:'Open '+s.label,run:()=>chooseTab(s.key)}))),
+        {id:'playground',label:'Open transform playground',disabled:!view,run:()=>chooseTab('playground')},
+        {id:'validate',label:'Validate plugin',disabled:!view,run:()=>chooseTab('validation')},
+        ...((view?.sections.find(s=>s.key===tab)?.files??[]).filter(file=>file.writable&&model.drafts[file.id]&&!model.saves[file.id]?.pending&&!model.saves[file.id]?.conflict).map(file=>({id:'save-'+file.id,label:'Save '+file.name,run:()=>model.save(file)}))),
+        ...catalog.map(p=>({id:'plugin-'+p.key,label:'Open plugin: '+p.label,run:()=>openPlugin(p)})),
+    ];
     const layouts = view?.layouts.filter(layout => compare || layout.key === view.size) ?? [];
     const applicableReports = layouts.map(layout => reports[layout.key]).filter(report => report?.sample === view?.sample);
     const sourceReport = applicableReports.find(report => report.error?.line)
@@ -148,10 +186,16 @@ function App() {
                         {active?.label ?? 'Plugins'}
                     </Typography>
                     {hosted?.activeFolder && <Typography variant="caption" color="text.secondary" noWrap>Local folder</Typography>}
+                    <Box sx={{flex:1}}/>
+                    <Button size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} sx={{minWidth:32}}><Command size={18}/></Button>
+                    <Button size="small" aria-label="Search workspace" disabled={!view} onClick={()=>setTool('search')} sx={{minWidth:32}}><Search size={18}/></Button>
                     {isHosted && <WorkspaceMenu model={model} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
             </AppBar>
+            {!!openTabs.length && <WorkspaceTabs tabs={openTabs} active={view?.plugin} drafts={model.drafts} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>}
+            {tool==='commands'&&<CommandPalette commands={commands} onClose={()=>setTool(null)}/>}
+            {tool==='search'&&<GlobalSearch model={model} onOpen={openSearchResult} onClose={()=>setTool(null)}/>}
             {model.error && <Alert severity="error" action={<Button color="inherit" startIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={model.retry}>Retry</Button>}>
                 {model.error}
             </Alert>}

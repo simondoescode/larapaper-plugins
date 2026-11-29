@@ -43,6 +43,51 @@ if (($_GET['plugins'] ?? '') === '1') {
     updatePreviewPlugins($pluginsDirectory, $plugins);
 }
 
+if (($_GET['sourceIndex'] ?? '') === '1') {
+    $files = [];
+    $bytes = 0;
+    $truncated = false;
+    foreach ($plugins as $key => $plugin) {
+        $directory = dirname($plugin['template']);
+        $first = $key . '/' . array_key_first($plugin['states']);
+        $sources = [];
+        foreach (['full','half_horizontal','half_vertical','quadrant','shared'] as $layoutKey) {
+            $name = $layoutKey . '.blade.php';
+            $sources[] = [$directory . '/' . $name, $name, 'blade', $layoutKey === 'shared' ? 'shared' : 'blade', $first, $layoutKey === 'shared' ? 'full' : $layoutKey];
+        }
+        foreach (['js','php','py','rb'] as $ext) {
+            $name = 'transform.' . $ext;
+            $sources[] = [$directory . '/' . $name, $name, $ext === 'js' ? 'transform' : null, 'transform', $first, 'full'];
+        }
+        $sources[] = [$directory . '/settings.yml','settings.yml','settings','settings',$first,'full'];
+        foreach ($plugin['states'] as $stateKey => $stateInfo) {
+            $sources[] = [$stateInfo['fixture'], 'fixtures/' . basename($stateInfo['fixture']), 'data', 'data', $key . '/' . $stateKey, 'full'];
+        }
+        foreach ($sources as [$path,$relative,$language,$section,$sample,$size]) {
+            $missingShared = $relative === 'shared.blade.php' && canCreateSharedPreviewFile($root,$path);
+            if (!$missingShared && (!is_file($path) || realpath($path) !== $path)) continue;
+            $length = $missingShared ? 0 : filesize($path);
+            if ($length === false || $length > 1024*1024 || count($files) >= 1000 || $bytes + $length > 8*1024*1024) {
+                $truncated = true;
+                continue;
+            }
+            $source = $missingShared ? '' : @file_get_contents($path);
+            if ($source === false) { $truncated = true; continue; }
+            // Empty optional layouts fall back to full and cannot be edited through this route.
+            if ($section === 'blade' && $size !== 'full' && $source === '') continue;
+            $bytes += strlen($source);
+            $files[] = ['id'=>$key.'/'.$relative,'name'=>basename($relative),'text'=>$source,'language'=>$language,
+                'revision'=>$missingShared ? hash('sha256','larapaper:missing-shared') : hash('sha256',$source),
+                'writable'=>$language !== null && ($missingShared || canSavePreviewFile($root,$path)),
+                'section'=>$section,'sample'=>$sample,'size'=>$size];
+        }
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['files'=>$files,'truncated'=>$truncated], JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
 $defaultPlugin = array_key_first($plugins);
 $defaultState = array_key_first($plugins[$defaultPlugin]['states'] ?? []);
 $selected = $_GET['sample'] ?? ($defaultPlugin . '/' . $defaultState);
