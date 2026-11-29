@@ -105,7 +105,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, onReport, r
 
 export function PreviewPane({
     view, layouts, compare, setCompare, chooseSize, states, chooseState, addState,
-    model, reports, onReport,
+    model, reports, onReport, transformData,
 }) {
     const [eink, setEink] = useState(false);
     const fixture = view.sections.find(section => section.key === 'data').files[0];
@@ -128,12 +128,13 @@ export function PreviewPane({
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
+        {transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(layout => {
                 const report = reports[layout.key];
                 const matching = report?.sample === view.sample ? report : null;
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
-                    draftBlade={model.drafts[layout.template]?.text} draftData={model.drafts[fixture.id]?.text}
+                    draftBlade={model.drafts[layout.template]?.text} draftData={transformData ?? model.drafts[fixture.id]?.text}
                     onReport={onReport} report={matching} compare={compare} eink={eink} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;
