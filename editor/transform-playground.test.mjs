@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFields, buildInput, previewPayload, transformWorker } from './transform-playground.mjs';
+import { readFields, buildInput, previewPayload, transformWorker, liveHttp } from './transform-playground.mjs';
 
 test('accepts a custom fields list and full recipe settings', () => {
     const yaml = '- keyname: token\n  name: API token\n  field_type: password\n  help_text: Test only\n';
@@ -52,4 +52,33 @@ test('worker executes async transforms with mocked HTTP and captures console and
         globalThis.onmessage = handler;
         Object.assign(console, previous.console);
     }
+});
+
+test('live HTTP forwards read-only requests without cookies or redirects', async () => {
+    let calls = 0;
+    const fetcher = async (url, init) => {
+        calls++;
+        assert.equal(url, 'https://example.test/api/states');
+        assert.equal(init.method, 'GET');
+        assert.equal(init.headers.get('authorization'), 'Bearer test');
+        assert.equal(init.credentials, 'omit');
+        assert.equal(init.redirect, 'error');
+        assert.equal(init.cache, 'no-store');
+        return new Response('{"ok":true}', {status: 200, headers: {'content-type':'application/json'}});
+    };
+    const request = {url:'https://example.test/api/states', headers:[['Authorization','Bearer test']]};
+    const outcome = await liveHttp(request, {fetcher});
+    assert.equal(outcome.status, 200);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(outcome.body)), {ok:true});
+    await assert.rejects(liveHttp({...request, method:'POST'}, {fetcher}), /GET and HEAD/);
+    await assert.rejects(liveHttp({...request, url:'file:///tmp/test'}, {fetcher}), /HTTP\(S\)/);
+    await assert.rejects(liveHttp({...request, url:'https://user:pass@example.test'}, {fetcher}), /embedded credentials/);
+    assert.equal(calls, 1);
+    const second = await liveHttp({...request, url:'https://other.test/api'}, {fetcher: async url => {
+        assert.equal(url, 'https://other.test/api');
+        return new Response('ok');
+    }});
+    assert.equal(second.status, 200);
+    await assert.rejects(liveHttp(request, {fetcher:async () => {throw new Error('blocked');}}), /CORS/);
+    await assert.rejects(liveHttp(request, {fetcher:async () => new Response('a'.repeat(2_000_001))}), /2 MB/);
 });

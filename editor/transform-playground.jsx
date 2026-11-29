@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, RotateCcw, Copy, FlaskConical } from 'lucide-react';
-import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, FormControlLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import { buildInput, executeTransform, isRecord, previewPayload, readFields } from './transform-playground.mjs';
 
 export function TransformPlayground({ transform, settings, fixture, applied, onApply, onClear }) {
     const [raw, setRaw] = useState(fixture || '{}');
     const [mocks, setMocks] = useState('{}');
+    const [httpMode, setHttpMode] = useState('mock');
     const [values, setValues] = useState({});
     const [result, setResult] = useState(null);
     const [logs, setLogs] = useState([]);
@@ -38,8 +39,11 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
         setBusy(true); setError(''); setLogs([]); setResult(null); setCopied(false);
         try {
             const input = buildInput(JSON.parse(raw), schema.fields, values);
-            const responses = JSON.parse(mocks);
-            const outcome = await executeTransform(transform, input, responses, { signal: controller.signal });
+            const live = httpMode === 'live';
+            const responses = live ? {} : JSON.parse(mocks);
+            const outcome = await executeTransform(transform, input, responses, {
+                signal: controller.signal, live, timeout: live ? 30000 : 5000,
+            });
             if (controller.signal.aborted) return;
             setLogs(outcome.logs || []);
             if (outcome.error) throw new Error(outcome.error);
@@ -66,7 +70,7 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
         <Typography variant="body2" color="text.secondary">
             Run the current JavaScript draft against test input and settings. Successful results update every display layout without changing the saved fixture.
         </Typography>
-        <Alert severity="info">Test data only. HTTP requests use the mock responses below; no live network access. Values are held in this session, not saved to plugin files. Use dummy credentials.</Alert>
+        <Alert severity="info">Test values are held in this session, not saved to plugin files. Mock mode is offline by default. Only run trusted transforms with real credentials.</Alert>
         <Typography variant="subtitle2">Custom field values</Typography>
         {schema.error && <Alert severity="error">Settings YAML: {schema.error}</Alert>}
         {!schema.error && !schema.fields.length && <Typography variant="body2" color="text.secondary">No custom fields defined in settings.yml.</Typography>}
@@ -92,14 +96,24 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
         </Stack>
         <TextField aria-label="Raw transform input JSON" value={raw} onChange={event => setRaw(event.target.value)} disabled={busy}
             multiline minRows={5} maxRows={14} size="small" fullWidth slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 13 } } }} />
+        <Typography variant="subtitle2" id="http-mode-label">HTTP request mode</Typography>
+        <RadioGroup row aria-labelledby="http-mode-label" value={httpMode} onChange={event => setHttpMode(event.target.value)}>
+            <FormControlLabel value="mock" control={<Radio size="small" disabled={busy} />} label="Mock responses" />
+            <FormControlLabel value="live" control={<Radio size="small" disabled={busy} />} label="Live requests" />
+        </RadioGroup>
+        {httpMode === 'live' ? <>
+            <Alert severity="warning">Live requests can send test data and credentials to any HTTP(S) destination. Only GET and HEAD are supported. Browser CORS, HTTPS and local network permission rules still apply. Never enter production credentials into an untrusted transform.</Alert>
+        </> : <>
         <Typography variant="subtitle2">Mock HTTP responses (JSON)</Typography>
         <Typography variant="caption" color="text.secondary">Map exact request URLs to objects with body and optional status. Body can be a JSON value or text.</Typography>
         <TextField aria-label="Mock HTTP responses JSON" value={mocks} onChange={event => setMocks(event.target.value)} disabled={busy}
             placeholder={'{"https://example.test/api":{"status":200,"body":[]}}'} multiline minRows={3} maxRows={10} size="small" fullWidth
             slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 13 } } }} />
+        </>}
         {!transform && <Alert severity="warning">This plugin has no JavaScript transform. Other transform languages are not supported in the browser playground.</Alert>}
         <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
             <Button variant="contained" startIcon={<Play size={16} />} disabled={busy || !transform || Boolean(schema.error)} onClick={run}>{busy ? 'Running…' : 'Run transform'}</Button>
+            {busy && <Button onClick={() => { request.current?.abort(); setBusy(false); }}>Cancel</Button>}
             <Button startIcon={<RotateCcw size={16} />} disabled={!applied || busy} onClick={onClear}>Use saved fixture</Button>
         </Stack>
         {applied && <Alert severity="success">Display is using the last successful transform result. Run again after editing test input or settings.</Alert>}
