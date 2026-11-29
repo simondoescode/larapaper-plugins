@@ -56,6 +56,25 @@ Select **Compare** in the Display toolbar to see all four layouts with the same 
 
 The device frame stays at the full 800 × 480 aspect ratio so you can see each widget in context. The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
 
+
+### Test a JavaScript transform
+
+Open **Widget setup → Playground**. The editor reads the current transform.js and settings.yml drafts, including both custom-field-only and full recipe YAML formats. Fill in the generated test fields and edit the raw input JSON (the selected fixture is a starting point; many fixtures already contain transformed data). Field values are merged into `trmnl.plugin_settings.custom_fields_values`. Test values are in memory only, and are not written into plugin files or archives.
+
+Use dummy credentials and mock any HTTP requests. For example, set the Home Assistant URL to `http://homeassistant.test:8123`, a dummy token, and entity IDs. In **Mock HTTP responses**, enter:
+
+```json
+{
+  "http://homeassistant.test:8123/api/states": {
+    "status": 200,
+    "body": [{"entity_id":"sensor.temperature","state":"21","attributes":{"unit_of_measurement":"°C"}}]
+  }
+}
+```
+
+Choose **Run transform** to execute the draft's async `run(input)` function in an isolated worker. The playground displays console output, errors and returned JSON, and successful object results replace the display data temporarily for all layouts and 2-bit mode. **Use saved fixture** restores the normal fixture/draft preview; the output does not overwrite it. Copy the output JSON manually if you want to keep it. The runner times out after five seconds, uses mock fetch only and does not support other transform languages or live server requests. Verify actual polling and network behavior on LaraPaper.
+
+
 ## Plugin files
 
 | Folder | Sample data |
