@@ -20,15 +20,15 @@ if ($path !== '/' && $path !== '/index.php') {
 
 $root = dirname(__DIR__);
 $editorDirectory = getenv('PREVIEW_EDITOR_ASSETS') ?: $root . '/editor/dist';
-$editorAssets = ['app.css' => 'text/css', 'app.js' => 'text/javascript'];
+$editorAssets = ['app.css' => 'text/css', 'app.js' => 'text/javascript', 'eink-worker.js' => 'text/javascript', 'magick.wasm' => 'application/wasm'];
 $hasEditorAssets = is_file($editorDirectory . '/app.css') && is_file($editorDirectory . '/app.js');
 $asset = $_GET['asset'] ?? null;
 if ($asset !== null) {
-    if (!is_string($asset) || !isset($editorAssets[$asset]) || !$hasEditorAssets) {
+    if (!is_string($asset) || !isset($editorAssets[$asset]) || !$hasEditorAssets || !is_file($editorDirectory . '/' . $asset)) {
         http_response_code(404);
         exit;
     }
-    header('Content-Type: ' . $editorAssets[$asset] . '; charset=utf-8');
+    header('Content-Type: ' . $editorAssets[$asset]);
     header('Cache-Control: no-cache');
     readfile($editorDirectory . '/' . $asset);
     exit;
