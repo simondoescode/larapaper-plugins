@@ -20,7 +20,7 @@ const assert=require('node:assert/strict');
         await page.getByText('Device and diagnostics',{exact:true}).waitFor();
         await page.keyboard.press('Escape');
         await page.getByRole('button',{name:'Command palette'}).click();
-        await page.getByRole('textbox',{name:'Search commands'}).fill('search workspace');
+        await page.getByRole('dialog').getByRole('textbox',{name:'Search commands'}).fill('search workspace');
         await page.keyboard.press('Enter');
         await page.getByRole('dialog').getByText('Search workspace',{exact:true}).waitFor();
         await page.getByRole('textbox',{name:'Find text'}).fill('Energy overview');
@@ -34,7 +34,7 @@ const assert=require('node:assert/strict');
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile page overflows horizontally');
         // The active service worker must have completed its initial atomic cache.
         await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
-        await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:90000});
+        await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:90000});
         await page.context().setOffline(true);
         await page.reload({waitUntil:'domcontentloaded'});
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});

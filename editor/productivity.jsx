@@ -12,7 +12,7 @@ export function CommandPalette({commands,onClose}) {
     const run=command=>{if(command){onClose();command.run();}};
     return <Dialog open fullWidth maxWidth="sm" onClose={onClose}>
         <DialogTitle>Command palette</DialogTitle>
-        <DialogContent><TextField autoFocus fullWidth size="small" placeholder="Type a command or plugin name…" inputProps={{'aria-label':'Search commands'}} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0);}} onKeyDown={e=>{
+        <DialogContent><TextField autoFocus fullWidth size="small" placeholder="Type a command or plugin name…" slotProps={{htmlInput:{'aria-label':'Search commands'}}} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0);}} onKeyDown={e=>{
             if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setIndex(i=>Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowDown'?1:-1))));}
             if(e.key==='Enter'){e.preventDefault();run(items[index]);}
         }}/>
