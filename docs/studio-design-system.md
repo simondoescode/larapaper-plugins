@@ -1,0 +1,20 @@
+# LaraPaper Studio design system
+
+Studio combines an IDE-like workbench with restrained e-ink character. Prefer thin dividers, compact controls, direct navigation and physical-looking display frames. No gradients, decorative cards or unnecessary motion.
+
+## Palette and typography
+
+Paper Light uses paper #f4f2e9, ash #e9e5da, ink #24231f and burnt orange #ad4518. Midnight Ink uses charcoal #24231f, warm surface #2b2925 and orange #f0a36f. Sage, muted gold and violet distinguish file types. UI uses system typography with a monospace code stack; no new font downloads. UI text and controls should remain legible and keyboard accessible. Respect reduced motion.
+
+## Workbench foundation (first PR)
+
+- Desktop activity rail, expandable active-plugin explorer, file names and dirty indicators.
+- Compact command bar, workspace tabs, file-labelled section tabs and status strip.
+- Workbench / code-only / preview-only focus modes. Preserve mounted editor and preview state when hiding panels. Remember layout, divider ratio and density.
+- Phone Files / Code / Preview navigation and touch-sized controls.
+- Warm syntax colours, dotted preview workbench and orange pixel-inspired icon.
+- Existing plugin actions, source editing, search, fixtures, transform, tests and exports remain accessible.
+
+## Next workbench iterations
+
+Unify plugin/section tabs into independent file tabs across plugins; move search and assets/components into dedicated sidebar views; add persistent resizable bottom panel for problems, transform and test output; richer preview zoom/rulers/pixel inspection; restore recently opened files. The current explorer lists files for the active plugin, not an independent arbitrary filesystem editor. File selection uses the existing sample/layout model. Physical desktop and phone visual checks are required before declaring the redesign complete.

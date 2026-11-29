@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
-import { Plus, ChevronLeft, X, Moon, Sun, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2 } from 'lucide-react';
+import { Plus, ChevronLeft, X, Moon, Sun, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2, ChevronDown, FileCode, Braces, Settings2, Layers, FileJson } from 'lucide-react';
 import {
     Alert, Avatar, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
     FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem,
     Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { hslToRgb, rgbToHex } from '@mui/material/styles';
+import { explorerFiles } from './studio.mjs';
 import { hosted, isHosted } from './transport';
 
-const drawerWidth = 272;
+const drawerWidth = 238;
 const railWidth = 56;
 
 export function PluginBadge({ name, size = 28 }) {
@@ -107,7 +108,7 @@ export function WorkspaceMenu({ model }) {
     </Box>;
 }
 
-function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage }) {
+function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,onOpenFile }) {
     const [menu, setMenu] = useState(null);
     const ids = Object.keys(drafts);
 
@@ -119,14 +120,14 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
 
     return <>
         {expanded && <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
-            <Typography variant="subtitle2" component="h2">Plugins</Typography>
+            <Typography variant="caption" component="h2" fontWeight={700}>PLUGINS</Typography>
             {canManage && <Button size="small" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => onManage('create')}>New plugin</Button>}
         </Stack>}
         <List aria-label="Plugins" sx={{ px: expanded ? 0 : 0.5 }}>
             {catalog.map(plugin => {
                 const unsaved = ids.some(id => id.startsWith(plugin.key + '/'));
                 const selected = active === plugin.key;
-                return <ListItem key={plugin.key} disablePadding secondaryAction={expanded &&
+                return <Box key={plugin.key}><ListItem disablePadding secondaryAction={expanded &&
                     <IconButton edge="end" aria-label={'Actions for ' + plugin.label} aria-haspopup="menu"
                         aria-expanded={menu?.plugin.key === plugin.key} onClick={event => setMenu({ anchor: event.currentTarget, plugin })}>
                         <EllipsisVertical size={20} aria-hidden="true" />
@@ -135,17 +136,19 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
                         <ListItemButton selected={selected} aria-current={selected ? 'true' : undefined}
                             aria-label={expanded ? undefined : plugin.label}
                             onClick={() => onOpen(plugin)}
-                            sx={expanded ? { gap: 1.25, minHeight: 44 } : { justifyContent: 'center', px: 0, minHeight: 44, borderRadius: 1.5 }}>
+                            sx={expanded ? { gap: 0.75, minHeight: 30, py:0.25 } : { justifyContent: 'center', px: 0, minHeight: 44, borderRadius: 1.5 }}>
                             <Badge variant="dot" color="warning" invisible={expanded || !unsaved}
                                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
-                                <PluginBadge name={plugin.label} />
+                                {expanded?(selected?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} />}
                             </Badge>
-                            {expanded && <ListItemText primary={plugin.label} secondary={unsaved ? 'Unsaved draft' : undefined}
+                            {expanded && <ListItemText primary={plugin.label} secondary={unsaved?'Unsaved draft':undefined}
                                 slotProps={{ primary: { sx: { fontWeight: selected ? 600 : undefined } } }}
-                                sx={{ overflowWrap: 'anywhere' }} />}
+                                sx={{ overflowWrap: 'anywhere', '& .MuiListItemText-primary':{fontSize:'0.78rem'} }} />}
                         </ListItemButton>
                     </Tooltip>
-                </ListItem>;
+                </ListItem>
+                {expanded&&selected&&<Box role="group" aria-label={plugin.label+' files'}>{explorerFiles(view,plugin).map(file=>{const Icon=({blade:FileCode,data:Braces,settings:Settings2,shared:Layers,transform:FileJson})[file.kind]??FileCode;const current=view?.sections.find(s=>s.key===activeSection)?.files.some(f=>f.id===file.id);return <ListItemButton key={file.id} selected={current} aria-label={'Open '+file.name} onClick={()=>onOpenFile(file)} sx={{pl:3.5,pr:1,py:0.25,minHeight:28,gap:0.75}}><Icon size={15} className={'studio-file-icon file-'+file.kind}/><Typography variant="caption" noWrap sx={{flex:1}}>{file.kind==='data'?'fixtures/'+file.name:file.name}</Typography>{drafts[file.id]&&<Typography component="span" color="primary" aria-label="Unsaved">●</Typography>}</ListItemButton>;})}</Box>}
+                </Box>;
             })}
         </List>
         <Menu anchorEl={menu?.anchor ?? null} open={Boolean(menu)} onClose={() => setMenu(null)}>
@@ -170,18 +173,18 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             setReloading(false);
         }
     }
-    const width = docked && !open ? railWidth : drawerWidth;
+    const width = docked && !open ? 0 : drawerWidth;
     return <Drawer variant={docked ? 'permanent' : 'temporary'} open={open} onClose={onClose}
         sx={docked ? { width, flexShrink: 0 } : undefined}
         slotProps={{ paper: {
             id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Plugins',
-            sx: { width, height: '100%', overflow: 'hidden', bgcolor: 'workspace.sidebar', ...(docked && { position: 'relative' }) },
+            sx: { width, height: '100%', overflow: 'hidden', bgcolor: 'workspace.sidebar', ...(docked && { position: 'relative', visibility:open?'visible':'hidden',border:open?undefined:0 }) },
         } }}>
         <Stack direction="row" sx={{
-            minHeight: 56, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
+            minHeight: 40, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
             px: open ? 1.5 : 0, gap: 1,
         }}>
-            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap>LaraPaper preview</Typography>}
+            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap><span className="studio-explorer-label">EXPLORER</span></Typography>}
             <SidebarToggle open={open} docked={docked} onClick={onToggle} />
         </Stack>
         <Divider />

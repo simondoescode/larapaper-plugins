@@ -1,4 +1,4 @@
-# LaraPaper Plugin Editor
+# LaraPaper Studio
 
 **v1.0 release candidate** · [Open the editor](https://simondoescode.github.io/larapaper-plugins/) · [Getting started](docs/getting-started.md) · [Changelog](CHANGELOG.md)
 
@@ -172,3 +172,7 @@ The first-run guide can be reopened with the Help icon or command palette. New b
 ### Stability and performance
 
 Display settings groups device, orientation, depth and overflow controls; fixture management lives in the state menu. ImageMagick captures reuse a bounded, idle-evicted worker, and cancelled queued PHP requests are skipped. Offline status is shown explicitly. See the [stability audit](docs/stability-audit.md) for changes, measurement plan and outstanding manual checks.
+
+### Studio workbench
+
+LaraPaper Studio introduces Paper Light and Midnight Ink, a compact activity rail and file explorer, a status bar, saved layout preferences, focus modes and dedicated mobile Files / Code / Preview navigation. See the [Studio design system](docs/studio-design-system.md) for the design tokens and subsequent workbench iterations.

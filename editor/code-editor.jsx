@@ -32,17 +32,26 @@ const darkTheme = EditorView.theme({
 }, { dark: true });
 
 const darkHighlightStyle = HighlightStyle.define([
-    { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: '#d1b7ef' },
-    { tag: [tags.string, tags.regexp], color: '#b5d69b' },
+    { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: '#e6a16c' },
+    { tag: [tags.string, tags.regexp], color: '#b6c99d' },
     { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.escape], color: '#edbc87' },
-    { tag: [tags.propertyName, tags.attributeName, tags.function(tags.variableName)], color: '#a4d5e7' },
-    { tag: [tags.tagName, tags.typeName, tags.className], color: '#9bd2bd' },
-    { tag: [tags.comment, tags.meta], color: '#a5b7ac', fontStyle: 'italic' },
+    { tag: [tags.propertyName, tags.attributeName, tags.function(tags.variableName)], color: '#b5c9dd' },
+    { tag: [tags.tagName, tags.typeName, tags.className], color: '#a8c6ad' },
+    { tag: [tags.comment, tags.meta], color: '#b5ac9a', fontStyle: 'italic' },
     { tag: tags.invalid, color: '#ffa9a2' },
 ]);
 
+const paperHighlightStyle=HighlightStyle.define([
+    {tag:[tags.keyword,tags.modifier,tags.operatorKeyword],color:'#963f16'},
+    {tag:[tags.string,tags.regexp],color:'#3c642e'},
+    {tag:[tags.number,tags.bool,tags.null,tags.atom,tags.escape],color:'#81551e'},
+    {tag:[tags.propertyName,tags.attributeName,tags.function(tags.variableName)],color:'#285878'},
+    {tag:[tags.tagName,tags.typeName,tags.className],color:'#37614a'},
+    {tag:[tags.comment,tags.meta],color:'#676154',fontStyle:'italic'},
+    {tag:tags.invalid,color:'#a62924'},
+]);
 function themeExtension(dark) {
-    return dark ? [darkTheme, syntaxHighlighting(darkHighlightStyle)] : syntaxHighlighting(defaultHighlightStyle);
+    return dark ? [darkTheme, syntaxHighlighting(darkHighlightStyle)] : syntaxHighlighting(paperHighlightStyle);
 }
 
 const bladeDirectives = new MatchDecorator({
