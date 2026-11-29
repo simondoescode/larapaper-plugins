@@ -7,6 +7,7 @@ import {route,fileDraft} from './workspace';
 import {hosted,previewRequest} from './transport';
 import {slotDimensions} from './display-profiles.mjs';
 import {EinkPreview} from './eink-preview';
+import {ToolSurface} from './tool-surface';
 
 async function request(params,options) {
     const response=await previewRequest(route(params),options);
@@ -77,7 +78,7 @@ function Regression({result,profile,scope,onApply}) {
         </Box>}
     </Stack>;
 }
-export function TestingDialog({view,model,states,profile,transformData,onApply,onClose}) {
+export function TestingDialog({view,model,states,profile,transformData,onApply,onClose,embedded=false}) {
     const [selected,setSelected]=useState(['original','empty','missing','nulls','long','large','error']);
     const [allStates,setAllStates]=useState(false);
     const [time,setTime]=useState('');
@@ -128,9 +129,7 @@ export function TestingDialog({view,model,states,profile,transformData,onApply,o
     }
     function cancel(){runRef.current?.abort();runRef.current=null;setProgress(null);}
     const chosen=results.find(r=>r.id===active);
-    return <Dialog open fullWidth maxWidth="lg" onClose={onClose}>
-        <DialogTitle>Plugin testing</DialogTitle>
-        <DialogContent><Stack spacing={2} sx={{pt:1}}>
+    return <ToolSurface embedded={embedded} title="Plugin testing" onClose={onClose} maxWidth="lg"><Stack spacing={2} sx={{pt:1}}>
             <Typography color="text.secondary" variant="body2">Run the actual Blade renderer with temporary data across all four layouts. Test renders never overwrite fixtures or run live API requests.</Typography>
             <Box sx={{display:'flex',flexWrap:'wrap'}}>{scenarios.map(s=><FormControlLabel key={s.id} label={s.label} control={<Checkbox checked={selected.includes(s.id)} disabled={!!progress} onChange={()=>toggle(s.id)}/>}/>)}</Box>
             <FormControlLabel label="Include all saved fixture states (up to 10)" control={<Checkbox checked={allStates} disabled={!!progress} onChange={e=>setAllStates(e.target.checked)}/>}/>
@@ -153,8 +152,6 @@ export function TestingDialog({view,model,states,profile,transformData,onApply,o
                     </Stack>)}
                 </Box>
             </>}
-            {chosen&&!chosen.error&&<Regression key={chosen.id} result={chosen} profile={profile} scope={scope} onApply={payload=>{onApply(payload);onClose();}}/>}
-        </Stack></DialogContent>
-        <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
-    </Dialog>;
+            {chosen&&!chosen.error&&<Regression key={chosen.id} result={chosen} profile={profile} scope={scope} onApply={payload=>{onApply(payload);if(!embedded)onClose();}}/>}
+        </Stack></ToolSurface>;
 }

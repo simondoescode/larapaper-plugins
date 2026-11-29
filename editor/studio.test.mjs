@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {studioLayout,explorerFiles,restoreFileTabs,reconcileFileTabs,rememberFileTab,currentFile,closeFileTab} from './studio.mjs';
+import {panelLayout,clampPanelHeight,appendRenderOutput,studioLayout,explorerFiles,restoreFileTabs,reconcileFileTabs,rememberFileTab,currentFile,closeFileTab} from './studio.mjs';
 test('layout preferences are validated and clamped',()=>{
     assert.deepEqual(studioLayout('bad'),{share:50,focus:'workbench',density:'compact'});
     assert.deepEqual(studioLayout('{"share":100,"focus":"preview","density":"comfortable"}'),{share:65,focus:'preview',density:'comfortable'});
@@ -32,4 +32,16 @@ test('currentFile picks the requested transform file and ignores tool panels',()
     const view={plugin:'a',sample:'a/busy',size:'full',sections:[{key:'transform',files:[{id:'a/transform.js',name:'transform.js'},{id:'a/transform.php',name:'transform.php'}]}]};
     assert.equal(currentFile(view,'transform','a/transform.php').id,'a/transform.php');
     assert.equal(currentFile(view,'validation',null),null);
+});
+
+test('developer panel settings validate stored size and tab',()=>{
+    assert.deepEqual(panelLayout('bad'),{open:false,tab:'problems',height:36});
+    assert.deepEqual(panelLayout('{"open":true,"tab":"tests","height":100}'),{open:true,tab:'tests',height:70});
+    assert.equal(clampPanelHeight(-10),20);
+});
+test('render output keeps only completed events and bounds the session log',()=>{
+    let log=[];
+    assert.equal(appendRenderOutput(log,'full',{pending:true,sample:'a/b'},1),log);
+    for(let i=0;i<110;i++)log=appendRenderOutput(log,'full',{sample:'a/b',error:i===109?{message:'bad template'}:undefined},i);
+    assert.equal(log.length,100);assert.equal(log[0].at,10);assert.equal(log.at(-1).message,'bad template');assert.equal(log.at(-1).error,true);
 });

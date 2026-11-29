@@ -26,3 +26,7 @@ The explorer receives lightweight file descriptors with each workspace catalog. 
 ## Iteration 3: docked sidebar tools
 
 Search, Assets, Components and JSON Data Explorer share the activity sidebar. Search queries and component configuration remain mounted between tool switches. Search results open the corresponding editor and leave desktop search visible. Assets are scoped to the current plugin and insertion targets the live editable Blade cursor; non-Blade targets are disabled and diff mode is rejected. Phones use the existing drawer with a tool selector. The source toolbar routes to the same panels. Existing file dialogs such as history and export are unchanged.
+
+## Iteration 4: bottom developer panel
+
+Problems, Output, Transform and Test Results sit beneath the editor/preview. A keyboard-accessible drag separator adjusts the height (20–70%); the panel can collapse or maximize. Height, last tab and open state persist. The editor selection stays unchanged when tools open; tool state is scoped to the active fixture and resets on fixture changes. Validation includes shared drafts. Output is a bounded, in-memory history of completed preview renders, not a general PHP console. Test scenario application uses the current device profile, and transform/test payloads remain temporary. Transform network and console output stays in the Transform tool. Browser smoke checks panel navigation, maximize, collapse and keyboard resize.

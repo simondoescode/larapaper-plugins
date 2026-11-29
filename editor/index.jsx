@@ -5,7 +5,9 @@ import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
 import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark, FileTabs } from './studio-shell';
-import { studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
+import { DeveloperPanel } from './developer-panel';
+import { deviceProfile } from './display-profiles.mjs';
+import { panelKey, panelLayout, appendRenderOutput, studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
@@ -79,7 +81,7 @@ function App() {
     const { mode, systemMode, setMode } = useColorScheme();
     const dark = (mode === 'system' ? systemMode : mode) === 'dark';
     const [compare, setCompare] = useState(query.get('compare') === '1');
-    const [tab, setTab] = useState(()=>['blade','data','shared','settings','transform','none','playground','validation'].includes(query.get('section'))?query.get('section'):'blade');
+    const [tab, setTab] = useState(()=>['blade','data','shared','settings','transform','none'].includes(query.get('section'))?query.get('section'):'blade');
     const [selectedFile,setSelectedFile]=useState(query.get('file'));
     const [jump, setJump] = useState(null);
     const [transformPreview, setTransformPreview] = useState(null);
@@ -87,6 +89,16 @@ function App() {
     const applied = transformPreview?.sample === view?.sample && transformPreview?.folder === folder ? transformPreview?.data : undefined;
     useEffect(() => { setTransformPreview(null); }, [view?.sample, folder]);
     const [reports, setReports] = useState({});
+    const [output,setOutput]=useState([]);
+    const [panel,setPanel]=useState(()=>{const saved=panelLayout(storage(panelKey));return ['validation','playground'].includes(query.get('section'))?{...saved,open:true,tab:query.get('section')==='validation'?'problems':'transform'}:saved;});
+    useEffect(()=>remember(panelKey,JSON.stringify(panel)),[panel]);
+    const [displaySettings,setDisplaySettings]=useState({profileId:'og',orientation:'landscape',depth:null});
+    const profile=deviceProfile(displaySettings.profileId,displaySettings.orientation,displaySettings.depth);
+    const [testData,setTestData]=useState(null);
+    const testPayload=testData?.sample===view?.sample?testData?.payload:undefined;
+    useEffect(()=>setTestData(null),[view?.sample,applied]);
+    function openDeveloper(tab){setPanel(old=>({...old,tab,open:true}));}
+    function applyTransform(data){setTestData(null);setTransformPreview({sample:view.sample,folder,data});}
     const [layout,setLayout]=useState(()=>studioLayout(storage(layoutKey)));
     const {share,focus,density}=layout;
     const setShare=share=>setLayout(old=>({...old,share}));
@@ -133,6 +145,7 @@ function App() {
 
     const onReport = useCallback((key, report) => {
         setReports(previous => ({ ...previous, [key]: report }));
+        if(!report.pending){const at=Date.now();setOutput(old=>appendRenderOutput(old,key,report,at));}
     }, []);
 
     function toggleSidebar() {
@@ -173,6 +186,7 @@ function App() {
         else if(plugin.states[0]){chooseTab('blade');changeView(plugin.states[0].sample,'full');setMobileOpen(false);}
     }
     function chooseTab(next,id=null) {
+        if(next==='playground'||next==='validation'){openDeveloper(next==='playground'?'transform':'problems');return;}
         if(narrow)setMobileView('code');
         if(focus==='preview')setFocus('workbench');
         setJump(null);
@@ -201,6 +215,13 @@ function App() {
             chooseTab(file.section,file.id);setJump({file:file.id,line:match.line,column:match.column});if(!docked)setMobileOpen(false);
         }
     }
+    async function jumpToProblem(key,error){
+        const file=active?.files?.find(f=>f.id===error.file);
+        if(!file)return;
+        const size=file.section==='blade'?key:view.size;
+        const sample=file.section==='data'?file.sample:view.sample;
+        if(await openWorkspaceTab({...file,size,sample})){setJump({...error});if(narrow)setPanel(old=>({...old,open:false}));}
+    }
     const commands=[
         {id:'help',label:'Getting started and help',run:()=>setWelcome(true)},
         {id:'workbench',label:'Layout: Workbench',run:()=>setFocus('workbench')},
@@ -215,7 +236,10 @@ function App() {
         {id:'compare',label:compare?'Single layout preview':'Compare all layouts',disabled:!view,run:()=>setCompare(!compare)},
         ...((view?.sections??[]).map(s=>({id:'section-'+s.key,label:'Open '+s.label,run:()=>chooseTab(s.key)}))),
         {id:'playground',label:'Open transform playground',disabled:!view,run:()=>chooseTab('playground')},
-        {id:'validate',label:'Validate plugin',disabled:!view,run:()=>chooseTab('validation')},
+        {id:'validate',label:'Validate plugin',disabled:!view,run:()=>openDeveloper('problems')},
+        {id:'output',label:'Show render output',disabled:!view,run:()=>openDeveloper('output')},
+        {id:'tests',label:'Show test results',disabled:!view,run:()=>openDeveloper('tests')},
+        {id:'toggle-panel',label:'Toggle developer panel',disabled:!view,run:()=>setPanel(old=>({...old,open:!old.open}))},
         ...((view?.sections.find(s=>s.key===tab)?.files??[]).filter(file=>file.id===activeFile?.id&&file.writable&&model.drafts[file.id]&&!model.saves[file.id]?.pending&&!model.saves[file.id]?.conflict).map(file=>({id:'save-'+file.id,label:'Save '+file.name,run:()=>model.save(file)}))),
         ...catalog.map(p=>({id:'plugin-'+p.key,label:'Open plugin: '+p.label,run:()=>openPlugin(p)})),
         ...catalog.flatMap(p=>(p.files??[]).map(file=>({id:'file-'+file.id,label:'Open '+file.name+' · '+p.label,keywords:file.id,run:()=>openExplorerFile(file)}))),
@@ -226,7 +250,7 @@ function App() {
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
     return <Box className={'app-shell studio-shell density-'+density}>
-        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onAssets={()=>selectSidebar('assets')} onComponents={()=>selectSidebar('components')} onData={()=>selectSidebar('data')} onValidate={()=>chooseTab('validation')} onPlayground={()=>chooseTab('playground')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('commands')}/>
+        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onAssets={()=>selectSidebar('assets')} onComponents={()=>selectSidebar('components')} onData={()=>selectSidebar('data')} onValidate={()=>openDeveloper('problems')} onPlayground={()=>openDeveloper('transform')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('commands')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
@@ -235,7 +259,7 @@ function App() {
                 {view&&sidebarView!=='search'&&sidebarView!=='explorer'&&<Box className="studio-insert-target"><Typography variant="caption" color="text.secondary">{bladeSelected?'Insert into '+activeFile.name:'Open an editable Blade file to insert snippets.'}</Typography>{insertNotice&&<Typography role="status" variant="caption" color="primary">{insertNotice}</Typography>}</Box>}
                 {view&&visitedTools.assets&&<Box hidden={sidebarView!=='assets'}><AssetManager key={view.plugin} embedded plugin={view.plugin} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
                 {view&&visitedTools.components&&<Box hidden={sidebarView!=='components'}><ComponentLibrary embedded canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
-                {view&&visitedTools.data&&<Box hidden={sidebarView!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={applied} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
+                {view&&visitedTools.data&&<Box hidden={sidebarView!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={testPayload??applied} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
             </>} view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
@@ -275,16 +299,16 @@ function App() {
             {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
                 <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>openSidebar('explorer')} onTool={openSidebar} insertTarget={insertTarget}
                     report={sourceReport} jump={jump} setJump={setJump}
-                    previewData={applied} applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
-                    onClear={() => setTransformPreview(null)} onSaveFixture={view.canAddState ? data => manage('create-state', active, data) : undefined} />
+                    previewData={testPayload??applied} onDeveloper={openDeveloper} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
                     chooseSize={chooseSize} states={active.states}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)} renameState={() => manage('rename-state', active)} deleteState={() => manage('delete-state', active)}
-                    model={model} reports={reports} onReport={onReport} transformData={applied} />
+                    model={model} reports={reports} onReport={onReport} transformData={applied} testPayload={testPayload} onClearTest={()=>setTestData(null)} onOpenTests={()=>openDeveloper('tests')} displaySettings={displaySettings} setDisplaySettings={setDisplaySettings} />
             </Box>}
+            {view&&<DeveloperPanel key={view.sample} view={view} model={model} panel={panel} onPanel={setPanel} profile={profile} states={active.states} reports={reports} output={output} onClearOutput={()=>setOutput([])} onJump={jumpToProblem} transformData={applied} onTransform={applyTransform} onClearTransform={()=>setTransformPreview(null)} onSaveFixture={view.canAddState?data=>manage('create-state',active,data):undefined} onTestApply={payload=>setTestData({sample:view.sample,payload})}/>}
             {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>openSidebar('explorer')}/>}
-            <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>chooseTab('validation')}/>
+            <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>openDeveloper('problems')}/>
         </Box>
         {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>manage('create')} onClose={closeWelcome}/>}
         {operation && <PluginDialog operation={operation} model={model}
