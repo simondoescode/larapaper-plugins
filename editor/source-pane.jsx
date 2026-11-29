@@ -80,7 +80,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     </Box>;
 }
 
-export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump, applied, onApply, onClear }) {
+export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump, applied, onApply, onClear, onSaveFixture }) {
     const snapshots = useRef(new Map());
     const [comparisons, setComparisons] = useState({});
     const section = view.sections.find(item => item.key === tab) ?? view.sections[0];
@@ -110,7 +110,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
             <Tab value="validation" label="Validate" icon={<ShieldCheck size={16}/>} iconPosition="start" id="tab-validation" aria-controls="panel-validation" />
         </Tabs>
         <Box role="tabpanel" id="panel-playground" aria-labelledby="tab-playground" className="source-panel" sx={{ display: playground ? undefined : 'none', overflow: 'auto' }}>
-            <TransformPlayground key={view.sample} transform={transform} settings={settings} fixture={fixture} applied={applied} onApply={onApply} onClear={onClear} />
+            <TransformPlayground key={view.sample} transform={transform} settings={settings} fixture={fixture} applied={applied} onApply={onApply} onClear={onClear} onSaveFixture={onSaveFixture} />
         </Box>
         {validation && <Box role="tabpanel" id="panel-validation" aria-labelledby="tab-validation" className="source-panel" sx={{overflow:'auto'}}>
             <PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform}/>
