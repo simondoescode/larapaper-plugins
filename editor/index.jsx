@@ -4,6 +4,8 @@ import { Plus, RefreshCw, Search, Command, CircleHelp } from 'lucide-react';
 import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
+import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark } from './studio-shell';
+import { studioLayout, layoutKey } from './studio.mjs';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
@@ -25,25 +27,28 @@ const query = new URLSearchParams(window.location.search);
 const themeKey = 'larapaper-theme';
 const sidebarKey = 'larapaper-plugins-sidebar';
 const theme = createTheme({
+    typography: {fontFamily:'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',fontSize:13,button:{textTransform:'none',fontWeight:500}},
+    shape:{borderRadius:4},
+    components:{MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{minHeight:28}}},MuiTab:{styleOverrides:{root:{minHeight:34,minWidth:0,padding:'6px 12px',textTransform:'none'}}},MuiTabs:{styleOverrides:{root:{minHeight:34}}}},
     colorSchemes: {
         light: {
             palette: {
-                primary: { main: '#2e6656', contrastText: '#fff' },
-                background: { default: '#fbfcfa', paper: '#fff' },
-                text: { primary: '#22302a', secondary: '#4e6157' },
-                divider: '#d8e3db',
-                action: { hover: 'rgba(46, 102, 86, 0.07)', selected: 'rgba(46, 102, 86, 0.13)' },
-                workspace: { sidebar: '#eff5ef', display: '#edf3ef' },
+                primary: { main: '#ad4518', contrastText: '#fff' },
+                background: { default: '#f4f2e9', paper: '#fff' },
+                text: { primary: '#24231f', secondary: '#5e594f' },
+                divider: '#d5d0c4',
+                action: { hover: 'rgba(173, 69, 24, 0.08)', selected: 'rgba(173, 69, 24, 0.14)' },
+                workspace: { sidebar: '#e9e5da', display: '#e8e4d9' },
             },
         },
         dark: {
             palette: {
-                primary: { main: '#a5d7c2', contrastText: '#173429' },
-                background: { default: '#1b231f', paper: '#222d26' },
-                text: { primary: '#e8f0eb', secondary: '#b6c9be' },
-                divider: '#3b4b41',
-                action: { hover: 'rgba(165, 215, 194, 0.08)', selected: 'rgba(165, 215, 194, 0.15)' },
-                workspace: { sidebar: '#223029', display: '#263731' },
+                primary: { main: '#f0a36f', contrastText: '#29231e' },
+                background: { default: '#24231f', paper: '#2b2925' },
+                text: { primary: '#eee8da', secondary: '#bbb3a5' },
+                divider: '#48443c',
+                action: { hover: 'rgba(240, 163, 111, 0.08)', selected: 'rgba(240, 163, 111, 0.15)' },
+                workspace: { sidebar: '#2c2a25', display: '#333029' },
             },
         },
     },
@@ -80,7 +85,13 @@ function App() {
     const applied = transformPreview?.sample === view?.sample && transformPreview?.folder === folder ? transformPreview?.data : undefined;
     useEffect(() => { setTransformPreview(null); }, [view?.sample, folder]);
     const [reports, setReports] = useState({});
-    const [share, setShare] = useState(40);
+    const [layout,setLayout]=useState(()=>studioLayout(storage(layoutKey)));
+    const {share,focus,density}=layout;
+    const setShare=share=>setLayout(old=>({...old,share}));
+    const setFocus=focus=>setLayout(old=>({...old,focus}));
+    const [mobileView,setMobileView]=useState('preview');
+    const narrow=useMediaQuery('(max-width:767px)');
+    useEffect(()=>remember(layoutKey,JSON.stringify(layout)),[layout]);
     const docked = useMediaQuery('(min-width:1100px)');
     const [dockOpen, setDockOpen] = useState(() => storage(sidebarKey) !== 'false');
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -142,10 +153,19 @@ function App() {
     }
 
     function chooseTab(next) {
+        if(narrow)setMobileView('code');
+        if(focus==='preview')setFocus('workbench');
         setJump(null);
         setTab(next);
     }
 
+    async function openExplorerFile(file){
+        if(loading)return;
+        if(file.sample===view?.sample&&file.size===view?.size){chooseTab(file.section);setJump({file:file.id,line:1});}
+        else if(await model.load(file.sample,file.size)){chooseTab(file.section);setJump({file:file.id,line:1});}
+        setMobileOpen(false);
+    }
+    function focusPreview(){if(narrow)setMobileView('preview');else setFocus(focus==='preview'?'workbench':'preview');}
     function chooseSize(size) {
         if (compare && size !== view.size) chooseTab('blade');
         changeView(view.sample, size);
@@ -158,11 +178,15 @@ function App() {
     async function openSearchResult(match){
         const file=match.file;
         if(await model.load(file.sample,file.size)){
-            setTab(file.section);setJump({file:file.id,line:match.line,column:match.column});
+            chooseTab(file.section);setJump({file:file.id,line:match.line,column:match.column});
         }
     }
     const commands=[
         {id:'help',label:'Getting started and help',run:()=>setWelcome(true)},
+        {id:'workbench',label:'Layout: Workbench',run:()=>setFocus('workbench')},
+        {id:'code-only',label:'Layout: Code only',run:()=>{setFocus('code');setMobileView('code');}},
+        {id:'preview-only',label:'Layout: Display only',run:()=>{setFocus('preview');setMobileView('preview');}},
+        {id:'density',label:density==='compact'?'Use comfortable density':'Use compact density',run:()=>setLayout(old=>({...old,density:old.density==='compact'?'comfortable':'compact'}))},
         {id:'search',label:'Search workspace',hint:'Ctrl/⌘+Shift+F',run:()=>setTool('search'),disabled:!view},
         {id:'theme',label:dark?'Switch to light mode':'Switch to dark mode',run:()=>setMode(dark?'light':'dark')},
         {id:'sidebar',label:'Toggle plugin sidebar',run:toggleSidebar},
@@ -179,24 +203,25 @@ function App() {
     const sourceReport = applicableReports.find(report => report.error?.line)
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
-    return <Box className="app-shell">
+    return <Box className={'app-shell studio-shell density-'+density}>
+        <ActivityRail open={sidebarOpen} onExplorer={toggleSidebar} onSearch={()=>setTool('search')} onValidate={()=>chooseTab('validation')} onPlayground={()=>chooseTab('playground')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('commands')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
-            onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
+            view={view} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
-                <Toolbar variant="dense" disableGutters sx={{ minHeight: 56, px: {xs:0.75,sm:1.5}, gap: {xs:0.25,sm:1.25} }}>
-                    {!docked && <SidebarToggle open={mobileOpen} onClick={toggleSidebar} />}
-                    {active && <PluginBadge name={active.label} size={32} />}
-                    <Typography variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:{xs:'1rem',sm:'1.25rem'}}}>
+                <Toolbar variant="dense" disableGutters sx={{ minHeight: 40, px: {xs:0.75,sm:1}, gap: {xs:0.25,sm:0.75} }}>
+                    {narrow && <StudioMark size={24}/>}
+                    <Typography variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
                         {active?.label ?? 'Plugins'}
                     </Typography>
                     {hosted?.activeFolder && <Typography variant="caption" color="text.secondary" noWrap>Local folder</Typography>}
                     <Box sx={{flex:1}}/>
-                    <Button size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} sx={{minWidth:32}}><Command size={18}/></Button>
-                    <Button size="small" aria-label="Search workspace" disabled={!view} onClick={()=>setTool('search')} sx={{minWidth:32}}><Search size={18}/></Button>
+                    <Button className="studio-command" color="inherit" size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} startIcon={<Search size={16}/>} sx={{minWidth:32}}><span>Search or run a command</span><kbd>Ctrl K</kbd></Button>
+                    {!narrow&&view&&<LayoutControls focus={focus} onChange={setFocus}/>}
+
                     <Button size="small" aria-label="Help and getting started" title={'LaraPaper Editor v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
                     {isHosted && <WorkspaceMenu model={model} />}
                 </Toolbar>
@@ -219,7 +244,7 @@ function App() {
                     ? !sidebarOpen && <Button variant="contained" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => manage('create')}>New plugin</Button>
                     : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
             </Stack>}
-            {view && <Box className="preview-workspace" style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
+            {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
                 <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
                     report={sourceReport} jump={jump} setJump={setJump}
                     previewData={applied} applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
@@ -230,6 +255,8 @@ function App() {
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)} renameState={() => manage('rename-state', active)} deleteState={() => manage('delete-state', active)}
                     model={model} reports={reports} onReport={onReport} transformData={applied} />
             </Box>}
+            {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>setMobileOpen(true)}/>}
+            <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>chooseTab('validation')}/>
         </Box>
         {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>manage('create')} onClose={closeWelcome}/>}
         {operation && <PluginDialog operation={operation} model={model}

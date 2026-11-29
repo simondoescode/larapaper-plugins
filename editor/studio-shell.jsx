@@ -1,0 +1,53 @@
+import {Box,Button,IconButton,Stack,Tooltip,Typography} from '@mui/material';
+import {Files,Search,ShieldCheck,FlaskConical,Monitor,Sun,Moon,PanelLeft,PanelRight,PanelsTopLeft,Code2,WifiOff,CheckCircle2,AlertCircle,Command,Settings2} from 'lucide-react';
+
+export function StudioMark({size=24}){
+    return <Box component="svg" viewBox="0 0 32 32" aria-hidden="true" sx={{width:size,height:size,flexShrink:0,display:'block'}}>
+        <rect width="32" height="32" rx="5" fill="#bd521c"/>
+        <path fill="#fff" d="M12 7H9v3H6v4H3v4h3v4h3v3h3v-4H9v-4H6v-2h3v-4h3z M20 7h3v3h3v4h3v4h-3v4h-3v3h-3v-4h3v-4h3v-2h-3v-4h-3z M17 9h3l-5 14h-3z"/>
+    </Box>;
+}
+export function ActivityRail({open,onExplorer,onSearch,onValidate,onPlayground,onPreview,onTheme,dark,hasView,onSettings}){
+    const items=[
+        [Files,'Explorer',onExplorer,open,false],
+        [Search,'Find in workspace',onSearch,false,!hasView],
+        [FlaskConical,'Transform playground',onPlayground,false,!hasView],
+        [ShieldCheck,'Validate plugin',onValidate,false,!hasView],
+        [Monitor,'Focus preview',onPreview,false,!hasView],
+    ];
+    return <Box component="nav" className="studio-rail" aria-label="Studio activity">
+        <StudioMark size={26}/>
+        <Stack spacing={0.25} sx={{width:'100%',mt:1}}>
+            {items.map(([Icon,label,action,selected,disabled])=><Tooltip title={label} placement="right" key={label}><span><IconButton className={'rail-action'+(selected?' is-active':'')} aria-label={label} aria-pressed={label==='Explorer'?selected:undefined} disabled={disabled} onClick={action}><Icon size={20}/></IconButton></span></Tooltip>)}
+        </Stack>
+        <Box sx={{flex:1}}/>
+        <Tooltip title={dark?'Paper Light':'Midnight Ink'} placement="right"><IconButton className="rail-action" aria-label="Switch Studio theme" onClick={onTheme}>{dark?<Sun size={19}/>:<Moon size={19}/>}</IconButton></Tooltip>
+        <Tooltip title="Studio settings" placement="right"><IconButton className="rail-action" aria-label="Studio settings" onClick={onSettings}><Settings2 size={19}/></IconButton></Tooltip>
+    </Box>;
+}
+export function LayoutControls({focus,onChange}){
+    return <Stack direction="row" spacing={0} className="studio-layout-controls">
+        {[[PanelsTopLeft,'workbench','Workbench'],[Code2,'code','Code only'],[Monitor,'preview','Display only']].map(([Icon,value,label])=><Tooltip title={label} key={value}><IconButton size="small" aria-label={label} aria-pressed={focus===value} onClick={()=>onChange(value)} sx={{color:focus===value?'primary.main':'text.secondary'}}><Icon size={17}/></IconButton></Tooltip>)}
+    </Stack>;
+}
+export function MobileNav({active,onChange,onFiles}){
+    return <Box component="nav" className="studio-mobile-nav" aria-label="Mobile workspace">
+        {[[Files,'files','Files'],[Code2,'code','Code'],[Monitor,'preview','Preview']].map(([Icon,value,label])=><Button key={value} color={active===value?'primary':'inherit'} aria-pressed={active===value} onClick={value==='files'?onFiles:()=>onChange(value)} startIcon={<Icon size={18}/>} sx={{flex:1,minHeight:46}}>{label}</Button>)}
+    </Box>;
+}
+export function StudioStatus({view,model,report,online,isHosted,folder,version,tab,onProblems}){
+    const dirty=Object.keys(model.drafts).length;
+    const pending=Object.values(model.saves).some(s=>s.pending);
+    const failed=Object.values(model.saves).some(s=>s.error||s.conflict);
+    const saveLabel=pending?'Saving…':failed?'Save needs attention':dirty?dirty+' unsaved file'+(dirty===1?'':'s'):'No unsaved files';
+    const language=view?.sections.find(s=>s.key===tab)?.files[0]?.language;
+    return <Box component="footer" className="studio-status" aria-label="Workspace status">
+        <span>{folder?'Local folder':isHosted?'Browser workspace':'Local preview'}</span>
+        <span className={dirty||failed?'studio-dirty':''}>{saveLabel}</span>
+        {view&&<Button color="inherit" size="small" onClick={onProblems} sx={{minWidth:0,p:0,fontSize:'inherit'}}>{report?.error?<AlertCircle size={13}/>:<CheckCircle2 size={13}/>}<span>{report?.error?'Preview error':report?.pending?'Rendering…':'Preview ready'}</span></Button>}
+        <Box sx={{flex:1}}/>
+        {!online&&<span><WifiOff size={13}/> Offline</span>}
+        {language&&<span className="studio-desktop-status">{({blade:'Blade',data:'JSON',settings:'YAML',transform:'JavaScript'})[language]??language}</span>}
+        <span>v{version}</span>
+    </Box>;
+}

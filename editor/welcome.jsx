@@ -17,7 +17,7 @@ export function Welcome({catalog,canManage,isHosted,onOpenPlugin,onCreate,onClos
     const [importing,setImporting]=useState(false),[error,setError]=useState('');
     async function install(example){setImporting(true);setError('');try{await onImportExample(example.key);onClose();}catch(e){setError(e.message);}finally{setImporting(false);}}
     return <Dialog open fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="welcome-title">
-        <DialogTitle id="welcome-title"><Typography variant="overline" color="text.secondary">LaraPaper Plugin Editor · v{version}</Typography><Typography variant="h5" component="span" display="block" fontWeight={600}>Build better e-ink plugins</Typography></DialogTitle>
+        <DialogTitle id="welcome-title"><Typography variant="overline" color="text.secondary">LaraPaper Studio · v{version}</Typography><Typography variant="h5" component="span" display="block" fontWeight={600}>Build better e-ink plugins</Typography></DialogTitle>
         <DialogContent><Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">A browser-based development workspace for LaraPaper Blade plugins. No Docker or server connection is needed for the hosted editor.</Typography>
             <Stack direction="row" spacing={0.5} aria-label={'Step '+(step+1)+' of '+guide.length}>{guide.map((g,i)=><Box key={g.title} sx={{height:4,flex:1,borderRadius:1,bgcolor:i<=step?'primary.main':'action.disabledBackground'}}/>)}</Stack>

@@ -22,8 +22,8 @@ export function CommandPalette({commands,onClose}) {
     </Dialog>;
 }
 export function WorkspaceTabs({tabs,active,drafts,onOpen,onClose}) {
-    return <Stack direction="row" spacing={0.5} sx={{overflowX:'auto',flexShrink:0,borderBottom:1,borderColor:'divider',px:1,py:0.5}} aria-label="Open plugins">
-        {tabs.map(t=><Stack key={t.plugin} direction="row" sx={{flexShrink:0,alignItems:'center',borderRadius:1,bgcolor:t.plugin===active?'action.selected':'transparent'}}>
+    return <Stack direction="row" spacing={0.5} sx={{overflowX:'auto',flexShrink:0,borderBottom:1,borderColor:'divider',px:0,py:0}} aria-label="Open plugins">
+        {tabs.map(t=><Stack key={t.plugin} direction="row" sx={{flexShrink:0,alignItems:'center',borderRadius:0,borderTop:2,borderColor:t.plugin===active?'primary.main':'transparent',bgcolor:t.plugin===active?'background.paper':'transparent'}}>
             <Button size="small" color="inherit" aria-current={t.plugin===active?'page':undefined} onClick={()=>onOpen(t)} sx={{textTransform:'none',whiteSpace:'nowrap'}}>{t.label}{Object.keys(drafts).some(id=>id.startsWith(t.plugin+'/'))?' •':''}</Button>
             <Button size="small" color="inherit" aria-label={'Close '+t.label} disabled={tabs.length===1} onClick={()=>onClose(t)} sx={{minWidth:28,p:0.5}}><X size={14}/></Button>
         </Stack>)}

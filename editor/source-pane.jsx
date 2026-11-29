@@ -144,10 +144,10 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
     }
 
     return <Box component="section" id="source-pane" className="source-pane" aria-labelledby="source-title">
-        <Typography id="source-title" variant="subtitle1" component="h2" fontWeight={600}>Widget setup</Typography>
+        <Typography id="source-title" className="studio-pane-heading" variant="subtitle2" component="h2" fontWeight={600}>Widget setup</Typography>
         <Tabs value={playground ? 'playground' : validation ? 'validation' : section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
             aria-label="Widget files">
-            {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
+            {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.files.length===1&&item.files[0].name!=='Sample settings.yml'?item.files[0].name:item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
             <Tab value="playground" label="Playground" id="tab-playground" aria-controls="panel-playground" />
             <Tab value="validation" label="Validate" icon={<ShieldCheck size={16}/>} iconPosition="start" id="tab-validation" aria-controls="panel-validation" />
         </Tabs>
