@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Plus, RefreshCw, Search, Command, CircleHelp } from 'lucide-react';
 import {
@@ -10,12 +10,13 @@ import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles
 import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
-import { CommandPalette, GlobalSearch } from './productivity';
+import { CommandPalette, GlobalSearch, AssetManager } from './productivity';
+import { ComponentLibrary, DataExplorer } from './authoring';
 import { Welcome } from './welcome';
 import { onboardingKey, version } from './release.mjs';
 
 import { Divider } from './ui';
-import { route, useWorkspace } from './workspace';
+import { route, useWorkspace, fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
 import '@fontsource/roboto/latin-300.css';
 import '@fontsource/roboto/latin-400.css';
@@ -105,11 +106,21 @@ function App() {
     const [online,setOnline]=useState(navigator.onLine);
     useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
     const [tool,setTool]=useState(null);
+    const [sidebarView,setSidebarView]=useState('explorer');
+    const [visitedTools,setVisitedTools]=useState({});
+    const insertTarget=useRef(null);
+    const [insertNotice,setInsertNotice]=useState('');
+    const bladeSelected=Boolean(activeFile&&['blade','shared'].includes(activeFile.section)&&view?.sections.find(s=>s.key===activeFile.section)?.files.find(f=>f.id===activeFile.id)?.writable);
+    const fixtureFile=view?.sections.find(s=>s.key==='data')?.files[0];
+    const fixtureText=fixtureFile?fileDraft(fixtureFile,model.drafts).text:'{}';
+    function openSidebar(name){setSidebarView(name);setVisitedTools(old=>({...old,[name]:true}));setInsertNotice('');if(docked){setDockOpen(true);remember(sidebarKey,'true');}else setMobileOpen(true);}
+    function selectSidebar(name){if(sidebarOpen&&sidebarView===name)toggleSidebar();else openSidebar(name);}
+    function insertSnippet(value){if(!bladeSelected||insertTarget.current?.id!==activeFile.id||!insertTarget.current.insert(value)){setInsertNotice('Open an editable Blade file and exit diff mode before inserting.');return;}setInsertNotice('Inserted into '+activeFile.name+' · unsaved draft');if(!docked){setMobileOpen(false);setMobileView('code');}if(focus==='preview')setFocus('workbench');}
     const [welcome,setWelcome]=useState(()=>storage(onboardingKey)!=='seen');
     function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
     useEffect(()=>{if(workspace&&!loading)setOpenTabs(old=>rememberFileTab(reconcileFileTabs(old,catalog),currentFile(view,tab,selectedFile)));},[workspace,tab,selectedFile,loading]);
     useEffect(()=>{if(workspace&&!loading)remember(tabsKey,JSON.stringify(visibleTabs.map(({id,sample,size})=>({id,sample,size}))));},[openTabs,workspace,loading,tabsKey]);
-    useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();setTool('commands');}else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();setTool('search');}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[]);
+    useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();setTool('commands');}else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();openSidebar('search');}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[docked]);
 
     useEffect(() => {
         if (!workspace) return;
@@ -186,7 +197,7 @@ function App() {
     async function openSearchResult(match){
         const file=match.file;
         if(await model.load(file.sample,file.size)){
-            chooseTab(file.section,file.id);setJump({file:file.id,line:match.line,column:match.column});
+            chooseTab(file.section,file.id);setJump({file:file.id,line:match.line,column:match.column});if(!docked)setMobileOpen(false);
         }
     }
     const commands=[
@@ -195,7 +206,8 @@ function App() {
         {id:'code-only',label:'Layout: Code only',run:()=>{setFocus('code');setMobileView('code');}},
         {id:'preview-only',label:'Layout: Display only',run:()=>{setFocus('preview');setMobileView('preview');}},
         {id:'density',label:density==='compact'?'Use comfortable density':'Use compact density',run:()=>setLayout(old=>({...old,density:old.density==='compact'?'comfortable':'compact'}))},
-        {id:'search',label:'Search workspace',hint:'Ctrl/⌘+Shift+F',run:()=>setTool('search'),disabled:!view},
+        {id:'search',label:'Search workspace',hint:'Ctrl/⌘+Shift+F',run:()=>openSidebar('search'),disabled:!view},
+        ...[['assets','Open asset manager'],['components','Open component library'],['data','Open JSON data explorer']].map(([name,label])=>({id:name,label,disabled:!view,run:()=>openSidebar(name)})),
         {id:'theme',label:dark?'Switch to Paper Light':'Switch to Midnight Ink',run:()=>setMode(dark?'light':'dark')},
         {id:'sidebar',label:'Toggle plugin sidebar',run:toggleSidebar},
         {id:'new',label:'New plugin',disabled:!workspace?.canManage,run:()=>manage('create')},
@@ -213,11 +225,17 @@ function App() {
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
     return <Box className={'app-shell studio-shell density-'+density}>
-        <ActivityRail open={sidebarOpen} onExplorer={toggleSidebar} onSearch={()=>setTool('search')} onValidate={()=>chooseTab('validation')} onPlayground={()=>chooseTab('playground')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('commands')}/>
+        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onAssets={()=>selectSidebar('assets')} onComponents={()=>selectSidebar('components')} onData={()=>selectSidebar('data')} onValidate={()=>chooseTab('validation')} onPlayground={()=>chooseTab('playground')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('commands')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
-            view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
+            sidebarView={sidebarView} onSelectView={openSidebar} hasView={Boolean(view)} toolContent={<>
+                {visitedTools.search&&<Box hidden={sidebarView!=='search'}><GlobalSearch embedded active={sidebarOpen&&sidebarView==='search'} model={model} onOpen={openSearchResult}/></Box>}
+                {view&&sidebarView!=='search'&&sidebarView!=='explorer'&&<Box className="studio-insert-target"><Typography variant="caption" color="text.secondary">{bladeSelected?'Insert into '+activeFile.name:'Open an editable Blade file to insert snippets.'}</Typography>{insertNotice&&<Typography role="status" variant="caption" color="primary">{insertNotice}</Typography>}</Box>}
+                {view&&visitedTools.assets&&<Box hidden={sidebarView!=='assets'}><AssetManager key={view.plugin} embedded plugin={view.plugin} canInsert={bladeSelected} onInsert={insertSnippet}/></Box>}
+                {view&&visitedTools.components&&<Box hidden={sidebarView!=='components'}><ComponentLibrary embedded canInsert={bladeSelected} onInsert={insertSnippet}/></Box>}
+                {view&&visitedTools.data&&<Box hidden={sidebarView!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={applied} canInsert={bladeSelected} onInsert={insertSnippet}/></Box>}
+            </>} view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
@@ -238,7 +256,7 @@ function App() {
             </AppBar>
 
             {tool==='commands'&&<CommandPalette commands={commands} onClose={()=>setTool(null)}/>}
-            {tool==='search'&&<GlobalSearch model={model} onOpen={openSearchResult} onClose={()=>setTool(null)}/>}
+
             {!online&&<Alert severity="info" sx={{py:0}}>Offline · local editing may continue; remote assets and live requests require a connection.</Alert>}
             {model.error && <Alert severity="error" action={<Button color="inherit" startIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={model.retry}>Retry</Button>}>
                 {model.error}
@@ -254,7 +272,7 @@ function App() {
                     : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
             </Stack>}
             {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
-                <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>{if(docked)setDockOpen(true);else setMobileOpen(true);}}
+                <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>openSidebar('explorer')} onTool={openSidebar} insertTarget={insertTarget}
                     report={sourceReport} jump={jump} setJump={setJump}
                     previewData={applied} applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
                     onClear={() => setTransformPreview(null)} onSaveFixture={view.canAddState ? data => manage('create-state', active, data) : undefined} />
@@ -264,7 +282,7 @@ function App() {
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)} renameState={() => manage('rename-state', active)} deleteState={() => manage('delete-state', active)}
                     model={model} reports={reports} onReport={onReport} transformData={applied} />
             </Box>}
-            {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>setMobileOpen(true)}/>}
+            {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>openSidebar('explorer')}/>}
             <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>chooseTab('validation')}/>
         </Box>
         {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>manage('create')} onClose={closeWelcome}/>}

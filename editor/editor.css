@@ -377,3 +377,9 @@
 .studio-file-tab .studio-tab-dirty { color:var(--mui-palette-primary-main); font-size:9px; }
 .studio-breadcrumb { padding:4px 9px; border-bottom:1px solid var(--studio-line); flex-shrink:0; }
 @media(max-width:767px){.studio-editor-heading { flex-wrap:wrap; }.studio-file-tab {max-width:215px;} .studio-file-tab .MuiIconButton-root {padding:8px;} }
+
+.studio-tool-surface { padding:10px 9px; min-width:0; overflow-wrap:anywhere; }
+.studio-tool-surface .MuiTextField-root { min-width:0; }
+.studio-tool-surface .MuiListItemButton-root { padding-inline:5px; align-items:flex-start; }
+.studio-tool-surface .MuiTypography-root { overflow-wrap:anywhere; }
+.studio-insert-target { display:flex; flex-direction:column; gap:3px; padding:8px 9px; background:var(--mui-palette-background-paper); border-bottom:1px solid var(--studio-line); }

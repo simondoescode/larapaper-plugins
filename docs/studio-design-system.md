@@ -22,3 +22,7 @@ Unify plugin/section tabs into independent file tabs across plugins; move search
 ## Iteration 2: file-based navigation
 
 The explorer receives lightweight file descriptors with each workspace catalog. Plugin and fixture folders expand independently without switching the preview. Open files are keyed by full plugin-relative path, not plugin or source section. Tabs show file type, dirty state and plugin name for duplicate filenames, retain the associated preview context, and recover locally per workspace after reload. Closing a tab never discards drafts. The last tab can close without removing the preview. Playground and validation remain tool views pending the bottom-panel iteration. Preview context still follows the selected plugin, fixture and layout; this is not a general filesystem editor.
+
+## Iteration 3: docked sidebar tools
+
+Search, Assets, Components and JSON Data Explorer share the activity sidebar. Search queries and component configuration remain mounted between tool switches. Search results open the corresponding editor and leave desktop search visible. Assets are scoped to the current plugin and insertion targets the live editable Blade cursor; non-Blade targets are disabled and diff mode is rejected. Phones use the existing drawer with a tool selector. The source toolbar routes to the same panels. Existing file dialogs such as history and export are unchanged.
