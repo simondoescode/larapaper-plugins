@@ -3,7 +3,7 @@ import { Plus, ArrowUp, ArrowDown, Trash2, Eye, Settings2 } from 'lucide-react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { readSettings, updateSettings, fieldWarnings } from './settings-editor.mjs';
 
-const types = ['string', 'text', 'password', 'number', 'boolean', 'checkbox', 'select', 'multi_select'];
+const types = ['string', 'url', 'text', 'password', 'number', 'boolean', 'select', 'multi_string', 'code', 'date', 'time', 'time_zone', 'lat_lon'];
 const metadataFields = [
     ['name', 'Recipe name'], ['strategy', 'Data strategy'], ['polling_verb', 'Polling method'],
     ['polling_url', 'Polling URLs'], ['no_screen_padding', 'No screen padding'], ['dark_mode', 'Dark mode'],
@@ -18,18 +18,44 @@ function DefaultValue({ field, change, disabled }) {
     return <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         {field.field_type === 'boolean' || field.field_type === 'checkbox'
             ? <FormControlLabel label="Default checked" control={<Checkbox disabled={disabled} checked={value === true || value === 'true'} onChange={event => change(key, event.target.checked)} />} />
-            : <TextField label="Default value" size="small" fullWidth disabled={disabled} type={field.field_type === 'number' ? 'number' : 'text'}
+            : <TextField label="Default value" size="small" fullWidth disabled={disabled} type={field.field_type === 'number' ? 'number' : field.field_type === 'password' ? 'password' : 'text'}
                 value={value ?? ''} onChange={event => change(key, field.field_type === 'number' && event.target.value !== '' ? Number(event.target.value) : event.target.value)} />}
         {own(field, key) && <Button size="small" disabled={disabled} onClick={() => change(key, undefined)}>Clear</Button>}
+    </Stack>;
+}
+
+function ChoiceOptions({ field, set, disabled }) {
+    const options = field.options ?? [];
+    const valid = Array.isArray(options) && options.every(option => typeof option === 'string' ||
+        (option && typeof option === 'object' && !Array.isArray(option) && Object.keys(option).length === 1 && scalar(Object.values(option)[0])));
+    if (!valid) return <Typography variant="caption" color="text.secondary">Advanced options: edit in YAML.</Typography>;
+    const change = (index, value) => set('options', options.map((option, i) => i === index ? value : option));
+    return <Stack spacing={1}>
+        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="caption">Choice options</Typography>
+            <Button size="small" disabled={disabled} startIcon={<Plus size={16} />} onClick={() => set('options', [...options, 'New option'])}>Add option</Button>
+        </Stack>
+        {options.map((option, i) => {
+            const mapped = typeof option === 'object';
+            const label = mapped ? Object.keys(option)[0] : option;
+            return <Stack key={i} direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                <TextField label={'Option ' + (i+1)} size="small" fullWidth value={label} disabled={disabled}
+                    onChange={event => change(i, mapped ? {[event.target.value]: option[label]} : event.target.value)} />
+                {mapped && <TextField label="Value" size="small" fullWidth value={option[label] ?? ''} disabled={disabled}
+                    onChange={event => change(i, {[label]: typeof option[label] === 'number' && event.target.value !== '' && Number.isFinite(Number(event.target.value)) ? Number(event.target.value) : event.target.value})} />}
+                <IconButton size="small" aria-label={'Remove option ' + (i+1)} disabled={disabled} onClick={() => set('options', options.filter((_, n) => n !== i))}><Trash2 size={16} /></IconButton>
+            </Stack>;
+        })}
+        <FormControlLabel label="Allow multiple choices" control={<Checkbox disabled={disabled} checked={field.multiple === true} onChange={event => set('multiple', event.target.checked)} />} />
     </Stack>;
 }
 
 function PreviewField({ field, index }) {
     const initial = field.default ?? field.default_value ?? '';
     const [value, setValue] = useState(initial);
-    const label = field.name || field.keyname || 'Unnamed field';
+    const label = String(field.name || field.keyname || 'Unnamed field');
     const options = Array.isArray(field.options) ? field.options.flatMap(option => {
-        if (scalar(option)) return [{ label: String(option), value: String(option) }];
+        if (scalar(option)) return [{ label: String(option), value: String(option).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') }];
         if (option && scalar(option.value) && option.value != null) return [{ label: String(option.label ?? option.name ?? option.value), value: String(option.value) }];
         if (option && typeof option === 'object') return Object.entries(option).filter(([, val]) => scalar(val)).map(([name, val]) => ({ label: name, value: String(val) }));
         return [];
@@ -40,9 +66,14 @@ function PreviewField({ field, index }) {
     </Box>;
     const selection = field.field_type === 'select' && options.length > 0;
     const text = scalar(value) ? String(value ?? '') : JSON.stringify(value);
+    if (selection && field.multiple === true) return <TextField label={label} size="small" fullWidth select
+        slotProps={{ select: { multiple: true } }} value={(Array.isArray(value) ? value.map(String) : value === '' ? [] : [String(value)]).filter(item => options.some(option => option.value === item))}
+        onChange={event => setValue(event.target.value)} helperText={String(field.help_text || '')}>
+        {options.map((option, i) => <MenuItem key={i} value={option.value}>{option.label}</MenuItem>)}
+    </TextField>;
     return <TextField id={'settings-preview-' + index} label={label} size="small" fullWidth select={selection}
         type={field.field_type === 'password' ? 'password' : field.field_type === 'number' ? 'number' : 'text'}
-        autoComplete="off" multiline={field.field_type === 'text'} minRows={field.field_type === 'text' ? 2 : undefined}
+        autoComplete="off" placeholder={String(field.placeholder || '')} multiline={['text', 'code'].includes(field.field_type)} minRows={field.field_type === 'text' ? 2 : undefined}
         value={selection && !options.some(option => option.value === text) ? '' : text}
         onChange={event => setValue(event.target.value)}
         helperText={String(field.help_text || '')}>
@@ -98,7 +129,7 @@ export function SettingsEditor({ text, onEdit, disabled }) {
                 return <Box key={index} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
                     <Stack spacing={1.5}>
                         <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5 }}>
-                            <Typography variant="subtitle2" noWrap sx={{ flex: 1 }}>{field.name || field.keyname || 'Field ' + (index + 1)}</Typography>
+                            <Typography variant="subtitle2" noWrap sx={{ flex: 1 }}>{String(field.name || field.keyname || 'Field ' + (index + 1))}</Typography>
                             <Tooltip title="Move up"><span><IconButton size="small" aria-label={'Move field ' + (index + 1) + ' up'} disabled={disabled || index === 0} onClick={() => change({type:'move', index, direction:-1})}><ArrowUp size={16} /></IconButton></span></Tooltip>
                             <Tooltip title="Move down"><span><IconButton size="small" aria-label={'Move field ' + (index + 1) + ' down'} disabled={disabled || index === fields.length - 1} onClick={() => change({type:'move', index, direction:1})}><ArrowDown size={16} /></IconButton></span></Tooltip>
                             <Tooltip title="Remove field"><span><IconButton color="error" size="small" aria-label={'Remove field ' + (index + 1)} disabled={disabled} onClick={() => change({type:'remove', index})}><Trash2 size={16} /></IconButton></span></Tooltip>
@@ -111,8 +142,9 @@ export function SettingsEditor({ text, onEdit, disabled }) {
                             {types.map(item => <MenuItem key={item} value={item}>{item.replaceAll('_', ' ')}</MenuItem>)}
                         </TextField>
                         <TextField label="Help text" value={field.help_text ?? ''} size="small" fullWidth multiline minRows={2} disabled={disabled} onChange={event => set('help_text', event.target.value)} />
+                        {['url', 'string', 'text', 'number', 'code', 'password', 'multi_string'].includes(type) && <TextField label="Placeholder" value={field.placeholder ?? ''} size="small" fullWidth disabled={disabled} onChange={event => set('placeholder', event.target.value)} />}
                         <DefaultValue field={field} change={set} disabled={disabled} />
-                        {['select', 'multi_select'].includes(type) && <Typography variant="caption" color="text.secondary">Edit choice options in YAML. Existing options are preserved.</Typography>}
+                        {type === 'select' && <ChoiceOptions field={field} set={set} disabled={disabled} />}
                         {warnings[index].length > 0 && <Alert severity="warning">{warnings[index].join(' ')}</Alert>}
                     </Stack>
                 </Box>;
