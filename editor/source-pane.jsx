@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, ShieldCheck, BookOpen } from 'lucide-react';
-import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, ShieldCheck, BookOpen, History, Trash2 } from 'lucide-react';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
 import { PluginValidation } from './plugin-validation';
 import { completionData } from './smart-editor.mjs';
@@ -9,10 +9,43 @@ import { TransformPlayground } from './transform-playground';
 import { fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
 
-function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump, completion }) {
+function FileHistory({ file, versions, current, onRestore, onClear, onClose }) {
+    const [index,setIndex] = useState(0);
+    const [confirm,setConfirm] = useState(false);
+    const [confirmClear,setConfirmClear] = useState(false);
+    const version = versions[index];
+    const pane = {m:0,p:1,bgcolor:'action.hover',borderRadius:1,overflow:'auto',maxHeight:'50vh',whiteSpace:'pre',fontSize:12};
+    return <Dialog open fullWidth maxWidth="lg" onClose={onClose} aria-labelledby="history-title">
+        <DialogTitle id="history-title">Version history · {file.name}</DialogTitle>
+        <DialogContent>
+            <Stack spacing={2}>
+                <Typography variant="body2" color="text.secondary">Saved versions are stored locally in this browser. Restore loads a version as a draft; Save writes it to the workspace.</Typography>
+                {!version ? <Alert severity="info">No saved versions yet. History is captured when a file is saved.</Alert> : <>
+                    <TextField select label="Saved version" size="small" fullWidth value={index} onChange={event=>{setIndex(Number(event.target.value));setConfirm(false);}}>
+                        {versions.map((entry,i)=><MenuItem key={i} value={i}>{new Date(entry.at).toLocaleString()} · Version {versions.length-i}{entry.text===current?' (matches current)':''}</MenuItem>)}
+                    </TextField>
+                    <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'1fr 1fr'},gap:2,minWidth:0}}>
+                        <Box sx={{minWidth:0}}><Typography variant="subtitle2">Selected version</Typography><Box component="pre" sx={pane}>{version.text}</Box></Box>
+                        <Box sx={{minWidth:0}}><Typography variant="subtitle2">Current draft</Typography><Box component="pre" sx={pane}>{current}</Box></Box>
+                    </Box>
+                    {confirm && <Alert severity="warning">Replace the current draft with this version? Your saved file remains unchanged until you save.</Alert>}
+                    {confirmClear && <Alert severity="warning">Remove all stored versions of this file? The current file and draft will remain.</Alert>}
+                </>}
+            </Stack>
+        </DialogContent>
+        <DialogActions>
+            {versions.length>0 && <Button color="error" startIcon={<Trash2 size={16}/>} onClick={async()=>{if(!confirmClear){setConfirmClear(true);return;}await onClear();onClose();}}>{confirmClear?'Confirm clear':'Clear history'}</Button>}
+            <Button onClick={onClose}>Close</Button>
+            <Button variant="contained" disabled={!version || version.text===current} startIcon={<RotateCcw size={16}/>} onClick={()=>{if(!confirm){setConfirm(true);return;}onRestore(version.text);onClose();}}>{confirm?'Confirm restore':'Restore as draft'}</Button>
+        </DialogActions>
+    </Dialog>;
+}
+
+function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save, discardConflict, dark, snapshots, issue, jump, completion, versions, clearHistory }) {
     const editor = useRef(null);
     const source = useRef(null);
     const [copyStatus, setCopyStatus] = useState('');
+    const [historyOpen,setHistoryOpen] = useState(false);
     const [formatError, setFormatError] = useState('');
     const changed = draft.text !== draft.original;
     const settings = file.name === 'settings.yml' && Boolean(file.language);
@@ -49,6 +82,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
             {draft.text !== null && <>
                 {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
                     disabled={compared || Boolean(issue)} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
+                {file.writable && <Button size="small" startIcon={<History size={16}/>} disabled={saveStatus?.pending} onClick={()=>setHistoryOpen(true)}>History</Button>}
                 {file.language && !showVisual && !compared && <Button size="small" startIcon={<WandSparkles size={16}/>} onClick={() => {
                     try { setFormatError(''); editor.current?.format(); } catch (error) { setFormatError(error.message); }
                 }}>Format</Button>}
@@ -64,6 +98,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
                 </Button>}
             </>}
         </Stack>
+        {historyOpen && <FileHistory file={file} versions={versions} current={draft.text} onRestore={value=>edit(file,value)} onClear={()=>clearHistory(file.id)} onClose={()=>setHistoryOpen(false)}/>}
         {formatError && <Alert severity="warning" onClose={()=>setFormatError('')}>Could not format: {formatError}</Alert>}
         {copyStatus && <Typography role="status" variant="caption">{copyStatus}</Typography>}
         {saveStatus?.message && <Typography role="status" variant="caption" color="text.secondary">{saveStatus.message}</Typography>}
@@ -123,7 +158,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
                 return <SourceFile key={file.id} file={file} draft={draft} compared={compared}
                     toggleDiff={() => setComparisons(current => ({ ...current, [file.id]: compared ? null : draft.original }))}
                     saveStatus={model.saves[file.id]} edit={model.edit} save={model.save} discardConflict={model.discardConflict}
-                    dark={dark} snapshots={snapshots.current} completion={completion} issue={issue?.file === file.id ? issue : null} jump={jump} />;
+                    dark={dark} snapshots={snapshots.current} completion={completion} versions={model.history[file.id] ?? []} clearHistory={model.clearHistory} issue={issue?.file === file.id ? issue : null} jump={jump} />;
             })}
         </Box>}
         <Stack className="source-status" direction="row" useFlexGap spacing={0.5}
