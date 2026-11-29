@@ -3,9 +3,10 @@
     "private": true,
     "scripts": {
         "build": "esbuild index.jsx --bundle --minify --jsx=automatic --loader:.woff2=dataurl --loader:.woff=dataurl --outfile=dist/app.js",
-        "test": "node --test eink.test.mjs transform-playground.test.mjs settings-editor.test.mjs"
+        "test": "node --test eink.test.mjs transform-playground.test.mjs settings-editor.test.mjs developer-tools.test.mjs"
     },
     "dependencies": {
+        "@codemirror/autocomplete": "6.20.4",
         "@codemirror/commands": "6.11.2",
         "@codemirror/lang-javascript": "6.2.5",
         "@codemirror/lang-json": "6.0.2",
