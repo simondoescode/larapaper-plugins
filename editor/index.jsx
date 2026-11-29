@@ -71,6 +71,10 @@ function App() {
     const [compare, setCompare] = useState(query.get('compare') === '1');
     const [tab, setTab] = useState('blade');
     const [jump, setJump] = useState(null);
+    const [transformPreview, setTransformPreview] = useState(null);
+    const folder = hosted?.activeFolder;
+    const applied = transformPreview?.sample === view?.sample && transformPreview?.folder === folder ? transformPreview?.data : undefined;
+    useEffect(() => { setTransformPreview(null); }, [view?.sample, folder]);
     const [reports, setReports] = useState({});
     const [share, setShare] = useState(40);
     const docked = useMediaQuery('(min-width:1100px)');
@@ -162,12 +166,14 @@ function App() {
             </Stack>}
             {view && <Box className="preview-workspace" style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
                 <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
-                    report={sourceReport} jump={jump} setJump={setJump} />
+                    report={sourceReport} jump={jump} setJump={setJump}
+                    applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
+                    onClear={() => setTransformPreview(null)} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
                     chooseSize={chooseSize} states={active.states}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
-                    model={model} reports={reports} onReport={onReport} />
+                    model={model} reports={reports} onReport={onReport} transformData={applied} />
             </Box>}
         </Box>
         {operation && <PluginDialog operation={operation} model={model}
