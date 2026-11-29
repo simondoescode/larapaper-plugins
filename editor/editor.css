@@ -167,7 +167,8 @@
 }
 
 .device-frame {
-    max-width: 810px;
+    max-width: calc(var(--device-width, 800px) + 10px);
+    width: 100%;
     margin-inline: auto;
     padding: 4px;
     border: 1px solid #919b92;
@@ -178,7 +179,7 @@
 .device-display {
     position: relative;
     isolation: isolate;
-    aspect-ratio: 800 / 480;
+    aspect-ratio: var(--device-ratio, 1.6666667);
     color-scheme: only light;
     background: #f7f4ec;
 }
@@ -191,8 +192,8 @@
 }
 
 .device-slots:not([data-size='full']) {
-    inset: calc(100% * 10 / 480) calc(100% * 10 / 800);
-    gap: calc(100% * 10 / 460) calc(100% * 10 / 780);
+    inset: var(--slot-y, 2.083333%) var(--slot-x, 1.25%);
+    gap: var(--gap-y, 2.173913%) var(--gap-x, 1.282051%);
 }
 
 .device-slots:is([data-size='half_vertical'], [data-size='quadrant']) {
@@ -285,7 +286,7 @@
 
     .preview-displays:not(.is-comparing) .device-frame {
         width: 100%;
-        max-width: min(810px, max(10px, calc((100cqh - 10px) * 5 / 3 + 10px)));
+        max-width: min(calc(var(--device-width, 800px) + 10px), max(10px, calc((100cqh - 10px) * var(--device-ratio, 1.6666667) + 10px)));
     }
 }
 
@@ -294,3 +295,7 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.preview-displays:not(.is-comparing):has(.has-inspection) { overflow:auto; }
+.preview-displays:not(.is-comparing) .device-stage.has-inspection { display:flex; flex-direction:column; flex:none; container-type:normal; align-items:stretch; }
+.preview-displays:not(.is-comparing) .has-inspection .device-frame { max-width:calc(var(--device-width,800px) + 10px); }
