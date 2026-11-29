@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan, FlaskConical } from 'lucide-react';
+import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan, FlaskConical, SlidersHorizontal, MoreVertical } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
-    ToggleButtonGroup, Typography,
+    ToggleButtonGroup, Typography, Menu, MenuItem, IconButton, Popover, Tooltip,
 } from '@mui/material';
 import { route } from './workspace';
 import { isHosted, previewRequest } from './transport';
@@ -123,6 +123,8 @@ export function PreviewPane({
     const [depth,setDepth]=useState(null);
     const [highlight,setHighlight]=useState(false);
     const [testing,setTesting]=useState(false);
+    const [settingsAnchor,setSettingsAnchor]=useState(null);
+    const [stateAnchor,setStateAnchor]=useState(null);
     const [testData,setTestData]=useState(null);
     const testPayload=testData?.sample===view.sample?testData.payload:undefined;
     useEffect(()=>setTestData(null),[view.sample,transformData]);
@@ -131,12 +133,12 @@ export function PreviewPane({
     const shared = view.sections.find(section => section.key === 'shared')?.files[0];
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
-        <Typography id="preview-title" variant="subtitle1" component="h2" fontWeight={600}>Display</Typography>
-        <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack direction="row" spacing={1} sx={{alignItems:'center',justifyContent:'space-between'}}><Typography id="preview-title" variant="subtitle1" component="h2" fontWeight={600}>Display</Typography><Typography variant="caption" color="text.secondary" noWrap>{profile.width} × {profile.height} · {profile.depth}-bit</Typography></Stack>
+        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
                     options={states.map(state => ({ value: state.sample, label: state.label }))} />
-                {view.canAddState && <><Button startIcon={<Plus size={16} aria-hidden="true" />} size="small" onClick={addState}>Add state</Button><Button size="small" startIcon={<Pencil size={16}/>} onClick={renameState}>Rename</Button><Button size="small" color="error" disabled={states.length<=1} startIcon={<Trash2 size={16}/>} onClick={deleteState}>Delete</Button></>}
+                {view.canAddState && <><Tooltip title="Manage fixture states"><IconButton size="small" aria-label="Manage fixture states" aria-haspopup="menu" aria-expanded={Boolean(stateAnchor)} onClick={e=>setStateAnchor(e.currentTarget)}><MoreVertical size={18}/></IconButton></Tooltip><Menu anchorEl={stateAnchor} open={Boolean(stateAnchor)} onClose={()=>setStateAnchor(null)}>{[[addState,'Add state',Plus],[renameState,'Rename state',Pencil],[deleteState,'Delete state',Trash2]].map(([action,label,Icon])=><MenuItem key={label} disabled={action===deleteState&&states.length<=1} onClick={()=>{setStateAnchor(null);action();}} sx={{gap:1}}><Icon size={16}/>{label}</MenuItem>)}</Menu></>}
             </Stack>
             <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
                 aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
@@ -144,10 +146,17 @@ export function PreviewPane({
                 <ToggleButton value="compare" sx={{ gap: 0.75 }}><LayoutGrid size={16} aria-hidden="true" />Compare</ToggleButton>
             </ToggleButtonGroup>
             <Picker label="Rendering" id="rendering" value={mode} onChange={setMode} sx={{minWidth:150}} options={[{value:'html',label:'Original HTML'},{value:'gray',label:'Grayscale'},{value:'eink',label:profile.depth+'-bit e-ink'},{value:'comparison',label:'Compare renders'}]}/>
+            <Button size="small" startIcon={<SlidersHorizontal size={16}/>} aria-expanded={Boolean(settingsAnchor)} onClick={e=>setSettingsAnchor(e.currentTarget)}>Display settings{highlight?' •':''}</Button>
+            <Popover anchorEl={settingsAnchor} open={Boolean(settingsAnchor)} onClose={()=>setSettingsAnchor(null)} anchorOrigin={{vertical:'bottom',horizontal:'right'}} transformOrigin={{vertical:'top',horizontal:'right'}}>
+                <Stack spacing={1.5} sx={{p:2,minWidth:240,maxWidth:'calc(100vw - 48px)'}}>
+                    <Typography variant="subtitle2">Device and diagnostics</Typography>
             <Picker label="Device" id="device-profile" value={profileId} onChange={id=>{setProfileId(id);setDepth(null);}} sx={{minWidth:180}} options={profiles.map(p=>({value:p.id,label:p.label}))}/>
             <Picker label="Orientation" id="orientation" value={orientation} onChange={setOrientation} sx={{minWidth:130}} options={[{value:'landscape',label:'Landscape'},{value:'portrait',label:'Portrait'}]}/>
             <Picker label="Color depth" id="color-depth" value={profile.depth} onChange={setDepth} sx={{minWidth:110}} options={[1,2,4].map(n=>({value:n,label:n+'-bit'}))}/>
             <ToggleButton size="small" value="overflow" selected={highlight} onChange={()=>setHighlight(v=>!v)} aria-label="Highlight overflow" color="primary" sx={{gap:0.75}}><Scan size={16}/>Overflow</ToggleButton>
+                    <Button onClick={()=>{setProfileId('og');setOrientation('landscape');setDepth(null);setHighlight(false);}}>Reset device settings</Button>
+                </Stack>
+            </Popover>
             <Button size="small" startIcon={<FlaskConical size={16}/>} onClick={()=>setTesting(true)}>Test</Button>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
@@ -178,7 +187,7 @@ export function PreviewPane({
                     </CardActionArea>
                     {error}
                 </Card>;
-                return <figure key={layout.key} className="preview-tile" data-layout={layout.key}>
+                return <figure key={layout.key+'-'+view.plugin} className="preview-tile" data-layout={layout.key}>
                     {frame}
                     {error}
                     <Typography component="figcaption" variant="caption" color="text.secondary" sx={{ textAlign: 'end', mt: 1 }}>

@@ -299,3 +299,14 @@
 .preview-displays:not(.is-comparing):has(.has-inspection) { overflow:auto; }
 .preview-displays:not(.is-comparing) .device-stage.has-inspection { display:flex; flex-direction:column; flex:none; container-type:normal; align-items:stretch; }
 .preview-displays:not(.is-comparing) .has-inspection .device-frame { max-width:calc(var(--device-width,800px) + 10px); }
+
+@media (max-width: 560px) {
+ .preview-workspace { padding:8px;gap:12px; }
+ .preview-displays { padding:8px; }
+ .source-pane { min-height: min(600px, 90dvh); }
+ .source-file .file-name { flex-basis:100%; }
+}
+@media (min-width:768px) and (max-height:700px) {
+ .preview-pane { overflow-y:auto; }
+ .preview-displays { min-height:200px; }
+}

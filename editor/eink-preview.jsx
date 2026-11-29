@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Stack, Typography } from '@mui/material';
 import { Download } from 'lucide-react';
 import { toCanvas } from 'html-to-image';
+import { createRenderQueue } from './render-queue.mjs';
 import { inspectOverflow } from './display-profiles.mjs';
 import { ditherRgba, grayscaleRgba } from './eink.mjs';
 
@@ -50,28 +51,9 @@ function editorAsset(name) {
     return url.href;
 }
 
-function magickWorker(png, signal, dither, depth) {
-    return new Promise((resolve, reject) => {
-        let worker, timer, settled = false;
-        const finish = (error, result) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            worker?.terminate();
-            signal.removeEventListener('abort', abort);
-            if (error) reject(error); else resolve(result);
-        };
-        const abort = () => finish(new DOMException('Aborted', 'AbortError'));
-        if (signal.aborted) return abort();
-        signal.addEventListener('abort', abort, { once: true });
-        try {
-            worker = new Worker(editorAsset('eink-worker.js'), { type: 'module' });
-            worker.onmessage = ({ data }) => data.png ? finish(null, data.png) : finish(new Error(data.error));
-            worker.onerror = () => finish(new Error('ImageMagick worker unavailable.'));
-            timer = setTimeout(() => finish(new Error('ImageMagick timed out.')), 10000);
-            worker.postMessage({ png, dither, depth, wasmUrl: editorAsset('magick.wasm') }, [png.buffer]);
-        } catch (error) { finish(error); }
-    });
+const queueMagick=createRenderQueue(()=>new Worker(editorAsset('eink-worker.js'),{type:'module'}));
+function magickWorker(png,signal,dither,depth){
+    return queueMagick({png,dither,depth,wasmUrl:editorAsset('magick.wasm')},[png.buffer],signal);
 }
 
 async function magickCapture(canvas, signal, dither, depth) {

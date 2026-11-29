@@ -168,3 +168,7 @@ Open the command palette with Ctrl/Command+K or the toolbar icon. Search workspa
 ## Release readiness
 
 The first-run guide can be reopened with the Help icon or command palette. New browser workspaces include the Daily Brief and Energy Dashboard examples, each with two fixtures. Existing browser workspaces are not overwritten. See the [release checklist](docs/release-checklist.md) before publishing a v1.0 tag. CI checks example renders and runs a hosted production smoke test. The repository has no declared distribution licence; choose one explicitly before broader redistribution.
+
+### Stability and performance
+
+Display settings groups device, orientation, depth and overflow controls; fixture management lives in the state menu. ImageMagick captures reuse a bounded, idle-evicted worker, and cancelled queued PHP requests are skipped. Offline status is shown explicitly. See the [stability audit](docs/stability-audit.md) for changes, measurement plan and outstanding manual checks.
