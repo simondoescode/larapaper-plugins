@@ -36,7 +36,7 @@ export function GlobalSearch({model,onOpen,onClose,embedded=false,active=true}) 
     useEffect(()=>{
         if(!active)return;
         const controller=new AbortController();
-        setError('');
+        setError('');setIndex(null);
         previewRequest(route({sourceIndex:'1'}),{signal:controller.signal,cache:'no-store'}).then(async response=>{
             if(!response.ok)throw new Error('Could not read workspace sources.');
             const result=await response.json();if(!controller.signal.aborted)setIndex(result);
