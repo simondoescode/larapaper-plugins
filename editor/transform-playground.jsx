@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, RotateCcw, Copy, FlaskConical } from 'lucide-react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
-import { buildInput, executeTransform, isRecord, previewPayload, readFields, parseLiveOrigins } from './transform-playground.mjs';
+import { buildInput, executeTransform, isRecord, previewPayload, readFields } from './transform-playground.mjs';
 
 export function TransformPlayground({ transform, settings, fixture, applied, onApply, onClear }) {
     const [raw, setRaw] = useState(fixture || '{}');
     const [mocks, setMocks] = useState('{}');
     const [httpMode, setHttpMode] = useState('mock');
-    const [origins, setOrigins] = useState('');
     const [values, setValues] = useState({});
     const [result, setResult] = useState(null);
     const [logs, setLogs] = useState([]);
@@ -41,10 +40,9 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
         try {
             const input = buildInput(JSON.parse(raw), schema.fields, values);
             const live = httpMode === 'live';
-            const liveOrigins = live ? parseLiveOrigins(origins) : [];
             const responses = live ? {} : JSON.parse(mocks);
             const outcome = await executeTransform(transform, input, responses, {
-                signal: controller.signal, liveOrigins, timeout: live ? 30000 : 5000,
+                signal: controller.signal, live, timeout: live ? 30000 : 5000,
             });
             if (controller.signal.aborted) return;
             setLogs(outcome.logs || []);
@@ -104,10 +102,7 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
             <FormControlLabel value="live" control={<Radio size="small" disabled={busy} />} label="Live requests" />
         </RadioGroup>
         {httpMode === 'live' ? <>
-            <Alert severity="warning">Live requests send test data and headers to the allowed API origins. Only GET and HEAD are supported. Browser CORS, HTTPS and local network permission rules still apply. Never enter production credentials into an untrusted transform.</Alert>
-            <TextField label="Allowed API origins" value={origins} onChange={event => setOrigins(event.target.value)}
-                disabled={busy} size="small" fullWidth placeholder="http://homeassistant.local:8123"
-                helperText="Enter exact origins separated by commas or spaces. No wildcard, path or query." />
+            <Alert severity="warning">Live requests can send test data and credentials to any HTTP(S) destination. Only GET and HEAD are supported. Browser CORS, HTTPS and local network permission rules still apply. Never enter production credentials into an untrusted transform.</Alert>
         </> : <>
         <Typography variant="subtitle2">Mock HTTP responses (JSON)</Typography>
         <Typography variant="caption" color="text.secondary">Map exact request URLs to objects with body and optional status. Body can be a JSON value or text.</Typography>
