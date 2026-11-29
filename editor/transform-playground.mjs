@@ -35,22 +35,11 @@ export function previewPayload(result, fixture) {
     return JSON.stringify({ ...(fixture?._preview ? { _preview: fixture._preview } : {}), ...result }, null, 2);
 }
 
-export function parseLiveOrigins(value) {
-    const origins = value.split(/\s*,\s*|\s+/).filter(Boolean).map(entry => {
-        const url = new URL(entry);
-        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
-            url.pathname !== '/' || url.search || url.hash) throw new Error('Enter HTTP(S) origins only, for example http://homeassistant.local:8123.');
-        return url.origin;
-    });
-    if (!origins.length) throw new Error('Enter at least one allowed API origin for live requests.');
-    return [...new Set(origins)];
-}
-
-export async function liveHttp(request, origins, { signal, fetcher = globalThis.fetch } = {}) {
+export async function liveHttp(request, { signal, fetcher = globalThis.fetch } = {}) {
     const url = new URL(request.url);
     const method = String(request.method || 'GET').toUpperCase();
     if (!['GET', 'HEAD'].includes(method)) throw new Error('Live playground requests support GET and HEAD only.');
-    if (!origins.includes(url.origin) || url.username || url.password) throw new Error('HTTP origin is not allowed: ' + url.origin);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Live requests require an HTTP(S) URL without embedded credentials.');
     const headers = new Headers(request.headers);
     let response;
     try {
@@ -148,7 +137,7 @@ export function transformWorker() {
 
 // The opaque-origin frame cannot access workspace storage. Its inherited CSP blocks
 // networking in the blob worker; the worker also makes runaway code interruptible.
-export function executeTransform(code, input, mocks, { signal, timeout = 5000, liveOrigins = [] } = {}) {
+export function executeTransform(code, input, mocks, { signal, timeout = 5000, live = false } = {}) {
     if (!isRecord(mocks)) return Promise.reject(new Error('HTTP mocks must be a JSON object keyed by URL.'));
     if (signal?.aborted) return Promise.reject(new Error('Transform cancelled.'));
     return new Promise((resolve, reject) => {
@@ -194,14 +183,14 @@ export function executeTransform(code, input, mocks, { signal, timeout = 5000, l
         function cancel() { fail('Transform cancelled.'); }
         function receive(event) {
             if (event.source !== frame.contentWindow) return;
-            if (event.data?.type === 'ready') frame.contentWindow.postMessage({ code, input, mocks, live: liveOrigins.length > 0 }, '*');
-            if (event.data?.type === 'http-request' && liveOrigins.length) {
+            if (event.data?.type === 'ready') frame.contentWindow.postMessage({ code, input, mocks, live: live === true }, '*');
+            if (event.data?.type === 'http-request' && live === true) {
                 const { id, request } = event.data;
                 const reply = payload => {
                     if (!network.signal.aborted) frame.contentWindow?.postMessage({ type: 'http-response', id, ...payload }, '*');
                 };
                 if (++requestCount > 20) reply({ error: 'Live HTTP request limit (20 per run) exceeded.' });
-                else liveHttp(request, liveOrigins, { signal: network.signal }).then(
+                else liveHttp(request, { signal: network.signal }).then(
                     response => reply({ response }), error => reply({ error: error.message }),
                 );
             }
