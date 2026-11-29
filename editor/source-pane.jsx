@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle } from 'lucide-react';
 import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { CodeEditor } from './code-editor';
+import { TransformPlayground } from './transform-playground';
 import { fileDraft } from './workspace';
 import { hosted, isHosted } from './transport';
 
@@ -63,10 +64,16 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     </Box>;
 }
 
-export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump }) {
+export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJump, applied, onApply, onClear }) {
     const snapshots = useRef(new Map());
     const [comparisons, setComparisons] = useState({});
     const section = view.sections.find(item => item.key === tab) ?? view.sections[0];
+    const playground = tab === 'playground';
+    const files = view.sections.flatMap(item => item.files);
+    const draftText = file => file ? fileDraft(file, model.drafts).text : '';
+    const transform = draftText(files.find(file => file.name === 'transform.js'));
+    const settings = draftText(files.find(file => file.name === 'settings.yml'));
+    const fixture = draftText(view.sections.find(item => item.key === 'data')?.files[0]);
     const issue = report?.error;
     const issueSection = view.sections.find(item => item.files.some(file => file.id === issue?.file));
 
@@ -78,11 +85,15 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
 
     return <Box component="section" id="source-pane" className="source-pane" aria-labelledby="source-title">
         <Typography id="source-title" variant="subtitle1" component="h2" fontWeight={600}>Widget setup</Typography>
-        <Tabs value={section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
+        <Tabs value={playground ? 'playground' : section.key} onChange={(_, next) => setTab(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
             aria-label="Widget files">
             {view.sections.map(item => <Tab key={item.key} value={item.key} label={item.label} id={'tab-' + item.key} aria-controls={'panel-' + item.key} />)}
+            <Tab value="playground" label="Playground" id="tab-playground" aria-controls="panel-playground" />
         </Tabs>
-        <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
+        <Box role="tabpanel" id="panel-playground" aria-labelledby="tab-playground" className="source-panel" sx={{ display: playground ? undefined : 'none', overflow: 'auto' }}>
+            <TransformPlayground key={view.sample} transform={transform} settings={settings} fixture={fixture} applied={applied} onApply={onApply} onClear={onClear} />
+        </Box>
+        {!playground && <Box role="tabpanel" id={'panel-' + section.key} aria-labelledby={'tab-' + section.key} className="source-panel">
             {section.note && <Typography variant="body2" color="text.secondary">{section.note}</Typography>}
             {section.files.map(file => {
                 const draft = fileDraft(file, model.drafts);
@@ -92,7 +103,7 @@ export function SourcePane({ view, dark, model, tab, setTab, report, jump, setJu
                     saveStatus={model.saves[file.id]} edit={model.edit} save={model.save} discardConflict={model.discardConflict}
                     dark={dark} snapshots={snapshots.current} issue={issue?.file === file.id ? issue : null} jump={jump} />;
             })}
-        </Box>
+        </Box>}
         <Stack className="source-status" direction="row" useFlexGap spacing={0.5}
             sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
             <Box role="status">

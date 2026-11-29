@@ -3,7 +3,7 @@
     "private": true,
     "scripts": {
         "build": "esbuild index.jsx --bundle --minify --jsx=automatic --loader:.woff2=dataurl --loader:.woff=dataurl --outfile=dist/app.js",
-        "test": "node --test eink.test.mjs"
+        "test": "node --test eink.test.mjs transform-playground.test.mjs"
     },
     "dependencies": {
         "@codemirror/commands": "6.11.2",
@@ -26,6 +26,7 @@
         "html-to-image": "1.11.13",
         "react": "19.3.1",
         "react-dom": "19.3.1",
-        "lucide-react": "0.468.0"
+        "lucide-react": "0.468.0",
+        "yaml": "1.10.3"
     }
 }
