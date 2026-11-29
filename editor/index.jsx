@@ -124,8 +124,8 @@ function App() {
         changeView(view.sample, size);
     }
 
-    function manage(mode, plugin) {
-        setOperation({ mode, plugin });
+    function manage(mode, plugin, fixtureContent) {
+        setOperation({ mode, plugin, fixtureContent });
     }
 
     const layouts = view?.layouts.filter(layout => compare || layout.key === view.size) ?? [];
@@ -157,6 +157,7 @@ function App() {
             </Alert>}
             {model.notice && <Alert severity="warning">{model.notice}</Alert>}
             {model.draftError && <Alert severity="warning">{model.draftError}</Alert>}
+            {model.historyError && <Alert severity="warning">{model.historyError}</Alert>}
             {!workspace && loading && <Box className="empty-content"><CircularProgress size={26} aria-label="Loading preview" /></Box>}
             {workspace && !view && <Stack className="empty-content" spacing={1.5} sx={{ alignItems: 'center' }}>
                 <Typography component="h2" variant="h6">No plugins yet</Typography>
@@ -168,11 +169,11 @@ function App() {
                 <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab}
                     report={sourceReport} jump={jump} setJump={setJump}
                     applied={applied !== undefined} onApply={data => setTransformPreview({ sample: view.sample, folder, data })}
-                    onClear={() => setTransformPreview(null)} />
+                    onClear={() => setTransformPreview(null)} onSaveFixture={view.canAddState ? data => manage('create-state', active, data) : undefined} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
                     chooseSize={chooseSize} states={active.states}
-                    chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)}
+                    chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)} renameState={() => manage('rename-state', active)} deleteState={() => manage('delete-state', active)}
                     model={model} reports={reports} onReport={onReport} transformData={applied} />
             </Box>}
         </Box>
