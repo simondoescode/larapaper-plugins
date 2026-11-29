@@ -57,6 +57,10 @@ Select **Compare** in the Display toolbar to see all four layouts with the same 
 The device frame stays at the full 800 × 480 aspect ratio so you can see each widget in context. The smaller sizes use the landscape TRMNL OG slot dimensions with the default 10 px spacing. [TRMNL Framework layout tokens](https://trmnl.com/framework/docs/3.4/tokens#layout)
 
 
+### Edit plugin settings visually
+
+Open **Widget setup → Settings** to edit custom fields in the visual editor. Add, remove or reorder fields, edit names, keys, types, help text, defaults and common choice options, or use **Preview form** to try the configuration controls. Preview values are temporary. Switch to **YAML** for advanced properties and use the existing Save, Reset, Copy and Show changes actions. Both custom-field lists and full recipe mappings are supported. Unknown properties are retained; YAML formatting may be normalized by visual edits. Invalid YAML must be corrected in code mode. This is a configuration preview, not a full emulation of server-side form behavior.
+
 ### Test a JavaScript transform
 
 Open **Widget setup → Playground**. The editor reads the current transform.js and settings.yml drafts, including both custom-field-only and full recipe YAML formats. Fill in the generated test fields and edit the raw input JSON (the selected fixture is a starting point; many fixtures already contain transformed data). Field values are merged into `trmnl.plugin_settings.custom_fields_values`. Test values are in memory only, and are not written into plugin files or archives.
