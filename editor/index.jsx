@@ -137,7 +137,7 @@ function App() {
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
-            onOpen={openPlugin} onManage={manage} />
+            onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
