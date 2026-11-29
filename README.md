@@ -72,7 +72,9 @@ Use dummy credentials and mock any HTTP requests. For example, set the Home Assi
 }
 ```
 
-Choose **Run transform** to execute the draft's async `run(input)` function in an isolated worker. The playground displays console output, errors and returned JSON, and successful object results replace the display data temporarily for all layouts and 2-bit mode. **Use saved fixture** restores the normal fixture/draft preview; the output does not overwrite it. Copy the output JSON manually if you want to keep it. The runner times out after five seconds, uses mock fetch only and does not support other transform languages or live server requests. Verify actual polling and network behavior on LaraPaper.
+Choose **Run transform** to execute the draft's async `run(input)` function in an isolated worker. The playground displays console output, errors and returned JSON, and successful object results replace the display data temporarily for all layouts and 2-bit mode. **Use saved fixture** restores the normal fixture/draft preview; the output does not overwrite it. Copy the output JSON manually if you want to keep it. Mock mode times out after five seconds. The playground supports JavaScript transforms only.
+
+To test actual API data, select **Live requests** and enter exact allowed API origins (for example `http://homeassistant.local:8123`). Use trusted transforms only and enter the test token in the generated fields. Live mode allows GET/HEAD only, omits browser cookies, refuses redirects and has a 30-second run timeout, 20-request limit and 2 MB response limit. It keeps the isolated worker's network blocked and brokers requests through the app. Browser CORS and local network permissions apply; some HTTP endpoints may need HTTPS. Do not use a public CORS proxy for private credentials. Switch back to mocks for offline testing. Verify actual polling and network behavior on LaraPaper.
 
 
 ## Plugin files
