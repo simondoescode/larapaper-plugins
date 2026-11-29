@@ -141,7 +141,7 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
                                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
                                 {expanded?(selected?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} />}
                             </Badge>
-                            {expanded && <ListItemText primary={plugin.label} secondary={undefined}
+                            {expanded && <ListItemText primary={plugin.label} secondary={unsaved?'Unsaved draft':undefined}
                                 slotProps={{ primary: { sx: { fontWeight: selected ? 600 : undefined } } }}
                                 sx={{ overflowWrap: 'anywhere', '& .MuiListItemText-primary':{fontSize:'0.78rem'} }} />}
                         </ListItemButton>

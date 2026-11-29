@@ -1,4 +1,4 @@
-# LaraPaper Plugin Editor
+# LaraPaper Studio
 
 **v1.0 release candidate** · [Open the editor](https://simondoescode.github.io/larapaper-plugins/) · [Getting started](docs/getting-started.md) · [Changelog](CHANGELOG.md)
 

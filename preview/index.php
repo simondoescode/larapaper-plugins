@@ -266,7 +266,7 @@ header('Cache-Control: no-cache');
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>LaraPaper preview</title>
+    <title>LaraPaper Studio</title>
     <?php if ($hasEditorAssets): ?>
         <?php $styleVersion = filemtime($editorDirectory . '/app.css'); ?>
         <link rel="stylesheet" href="?asset=app.css&amp;v=<?= $styleVersion ?>">

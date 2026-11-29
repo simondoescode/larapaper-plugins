@@ -355,7 +355,9 @@
  .studio-shell .source-pane { min-height:0; }
  .studio-shell .preview-pane { overflow:auto; }
  .studio-mobile-nav { display:flex; border-top:1px solid var(--studio-line); background:var(--studio-ui); flex-shrink:0; }
- .studio-command { flex:0 0 auto; }
+ .studio-command { flex:0 0 auto; padding-inline:5px!important; }
+ .studio-command .MuiButton-startIcon { margin:0; }
+ .studio-shell .MuiToolbar-root > .MuiBox-root:has(>button) { min-width:0; }
  .studio-command span:not(.MuiButton-startIcon),.studio-command kbd { display:none; }
  .studio-status { gap:7px;font-size:10px; }
  .studio-status .studio-desktop-status { display:none; }

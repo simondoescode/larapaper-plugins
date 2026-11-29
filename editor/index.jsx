@@ -161,8 +161,9 @@ function App() {
 
     async function openExplorerFile(file){
         if(loading)return;
-        if(file.sample===view?.sample&&file.size===view?.size){chooseTab(file.section);setJump({file:file.id,line:1});}
-        else if(await model.load(file.sample,file.size)){chooseTab(file.section);setJump({file:file.id,line:1});}
+        if(file.sample===view?.sample&&file.size===view?.size)chooseTab(file.section);
+        else if(await model.load(file.sample,file.size))chooseTab(file.section);
+        else return;
         setMobileOpen(false);
     }
     function focusPreview(){if(narrow)setMobileView('preview');else setFocus(focus==='preview'?'workbench':'preview');}
@@ -188,7 +189,7 @@ function App() {
         {id:'preview-only',label:'Layout: Display only',run:()=>{setFocus('preview');setMobileView('preview');}},
         {id:'density',label:density==='compact'?'Use comfortable density':'Use compact density',run:()=>setLayout(old=>({...old,density:old.density==='compact'?'comfortable':'compact'}))},
         {id:'search',label:'Search workspace',hint:'Ctrl/⌘+Shift+F',run:()=>setTool('search'),disabled:!view},
-        {id:'theme',label:dark?'Switch to light mode':'Switch to dark mode',run:()=>setMode(dark?'light':'dark')},
+        {id:'theme',label:dark?'Switch to Paper Light':'Switch to Midnight Ink',run:()=>setMode(dark?'light':'dark')},
         {id:'sidebar',label:'Toggle plugin sidebar',run:toggleSidebar},
         {id:'new',label:'New plugin',disabled:!workspace?.canManage,run:()=>manage('create')},
         {id:'compare',label:compare?'Single layout preview':'Compare all layouts',disabled:!view,run:()=>setCompare(!compare)},
@@ -213,7 +214,7 @@ function App() {
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
                 <Toolbar variant="dense" disableGutters sx={{ minHeight: 40, px: {xs:0.75,sm:1}, gap: {xs:0.25,sm:0.75} }}>
-                    {narrow && <StudioMark size={24}/>}
+                    {narrow && <><SidebarToggle open={mobileOpen} onClick={toggleSidebar}/><StudioMark size={24}/></>}
                     <Typography variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
                         {active?.label ?? 'Plugins'}
                     </Typography>
