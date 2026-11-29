@@ -17,7 +17,7 @@ export function readSettings(source) {
 function ensureList(settings) {
     const { doc, path } = settings;
     if (path.length) {
-        if (!doc.getIn(path, true)?.items) doc.setIn(path, []);
+        if (!doc.getIn(path, true)?.items) doc.setIn(path, YAML.createNode([]));
         return doc.getIn(path, true);
     }
     if (!doc.contents?.items) doc.contents = YAML.createNode([]);
@@ -31,7 +31,9 @@ export function updateSettings(source, action) {
     if (action.type === 'metadata') {
         if (!recipe) throw new Error('Recipe settings are only available for full recipe YAML.');
         if (action.value === metadata[action.key]) return source;
-        doc.setIn([action.key], action.value);
+        const node = doc.getIn([action.key], true);
+        if (node && own(node, 'value') && (action.value === null || typeof action.value !== 'object')) node.value = action.value;
+        else doc.setIn([action.key], YAML.createNode(action.value));
     } else {
         if (action.type !== 'add' && (!Number.isInteger(index) || index < 0 || index >= fields.length)) throw new Error('Field no longer exists.');
         const list = ensureList(settings);
@@ -58,7 +60,7 @@ export function updateSettings(source, action) {
                 const fieldPath = [...path, index, action.key];
                 const node = doc.getIn(fieldPath, true);
                 if (node && own(node, 'value') && (action.value === null || typeof action.value !== 'object')) node.value = action.value;
-                else doc.setIn(fieldPath, action.value);
+                else doc.setIn(fieldPath, YAML.createNode(action.value));
                 break;
             }
             case 'unset':
