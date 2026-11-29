@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { recordVersion, moveHistory } from './workspace-history.mjs';
 import { downloadZip, hosted, isHosted, previewRequest } from './transport';
 
 export function route(parameters) {
@@ -64,6 +65,12 @@ function reducer(state, action) {
     const { drafts, saves } = state;
     if (action.type === 'loaded') return { ...state, workspace: action.workspace };
     if (action.type === 'draftsLoaded') return { ...state, drafts: action.drafts };
+    if (action.type === 'fixture') {
+        const nextDrafts = {...drafts}, nextSaves = {...saves};
+        if (action.nextId && nextDrafts[action.id]) nextDrafts[action.nextId] = nextDrafts[action.id];
+        delete nextDrafts[action.id]; delete nextSaves[action.id];
+        return {...state,drafts:nextDrafts,saves:nextSaves};
+    }
     if (action.type === 'plugin') {
         return {
             ...state,
@@ -111,6 +118,15 @@ export function useWorkspace(initialSample, initialSize) {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState(hosted?.folderError ?? '');
     const [draftError, setDraftError] = useState('');
+    const [history, setHistory] = useState({});
+    const [historyError, setHistoryError] = useState('');
+    const historyRef = useRef({});
+    async function changeHistory(change) {
+        try {
+            const result = hosted?.updateHistory ? await hosted.updateHistory(change) : change(historyRef.current);
+            historyRef.current = result; setHistory(result); setHistoryError('');
+        } catch { setHistoryError('Could not record version history. Saved files are unaffected.'); }
+    }
     const loadRequest = useRef(null);
     const requestedView = useRef([initialSample, initialSize]);
     const saveCount = useRef(0);
@@ -158,6 +174,10 @@ export function useWorkspace(initialSample, initialSize) {
                     setDraftError('Could not load browser drafts.');
                 }
             }
+            if (hosted?.readHistory) {
+                try { const versions = await hosted.readHistory(); if (!cancelled) { historyRef.current = versions; setHistory(versions); } }
+                catch { if (!cancelled) setHistoryError('Could not load version history.'); }
+            }
             if (!cancelled) load();
         }
         initialize();
@@ -190,6 +210,7 @@ export function useWorkspace(initialSample, initialSize) {
             });
             saveCount.current += 1;
             dispatch({ type: 'saved', id, text: draft.text, revision: result.revision });
+            await changeHistory(versions => recordVersion(versions, id, draft.original, draft.text));
         } catch (failure) {
             dispatch({ type: 'saveError', id, message: failure.message, conflict: failure.status === 409 });
         } finally {
@@ -254,18 +275,25 @@ export function useWorkspace(initialSample, initialSize) {
         await downloadZip(await previewRequest(route({ hosted: 'backup' })));
     }
 
-    async function manage(operation, key, slug, fromState) {
+    async function manage(operation, key, slug, fromState, options = {}) {
         if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
         if (pendingPlugin.current) return;
         pendingPlugin.current = true;
         try {
             const { view } = state.workspace;
             const result = await post(route({ plugins: '1' }), {
-                action: operation, plugin: key, slug, fromState,
-                state: view?.plugin === key ? view?.sample.split('/')[1] : undefined,
+                action: operation, plugin: key, slug, fromState, ...options,
+                state: options.state ?? (view?.plugin === key ? view?.sample.split('/')[1] : undefined),
             });
             if (operation === 'rename' || operation === 'delete') {
                 dispatch({ type: 'plugin', operation, key, sample: result.sample });
+                await changeHistory(versions => moveHistory(versions,key,operation === 'rename' ? slug : null,true));
+            }
+            if (['rename-state','delete-state'].includes(operation)) {
+                const oldState = options.state ?? view.sample.split('/')[1];
+                const oldId = key + '/fixtures/' + oldState + '.json';
+                dispatch({ type: 'fixture', id: oldId, nextId: operation === 'rename-state' ? key + '/fixtures/' + slug + '.json' : null });
+                await changeHistory(versions => moveHistory(versions,oldId,operation === 'rename-state' ? key + '/fixtures/' + slug + '.json' : null));
             }
             const openResult = ['create', 'duplicate', 'create-state'].includes(operation) || view?.plugin === key;
             const sample = openResult ? result.sample : view?.sample;
@@ -277,7 +305,7 @@ export function useWorkspace(initialSample, initialSize) {
     }
 
     return {
-        ...state, loading, error, notice, draftError, load, save, manage, exportPlugin, importZip, backupWorkspace, discardConflict,
+        ...state, loading, error, notice, draftError, history, historyError, clearHistory: id => changeHistory(versions => moveHistory(versions,id,null)), load, save, manage, exportPlugin, importZip, backupWorkspace, discardConflict,
         reloadFolder, switchFolder, reloadApp,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),
