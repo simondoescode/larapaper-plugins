@@ -3,7 +3,7 @@
     "private": true,
     "scripts": {
         "build": "esbuild index.jsx --bundle --minify --jsx=automatic --loader:.woff2=dataurl --loader:.woff=dataurl --outfile=dist/app.js",
-        "test": "node --test eink.test.mjs transform-playground.test.mjs"
+        "test": "node --test eink.test.mjs transform-playground.test.mjs settings-editor.test.mjs"
     },
     "dependencies": {
         "@codemirror/commands": "6.11.2",
