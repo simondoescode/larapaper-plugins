@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan } from 'lucide-react';
+import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan, FlaskConical } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography,
@@ -9,6 +9,7 @@ import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs';
+import { TestingDialog } from './testing';
 import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
@@ -121,6 +122,10 @@ export function PreviewPane({
     const [orientation,setOrientation]=useState('landscape');
     const [depth,setDepth]=useState(null);
     const [highlight,setHighlight]=useState(false);
+    const [testing,setTesting]=useState(false);
+    const [testData,setTestData]=useState(null);
+    const testPayload=testData?.sample===view.sample?testData.payload:undefined;
+    useEffect(()=>setTestData(null),[view.sample,transformData]);
     const profile=deviceProfile(profileId,orientation,depth);
     const fixture = view.sections.find(section => section.key === 'data').files[0];
     const shared = view.sections.find(section => section.key === 'shared')?.files[0];
@@ -143,17 +148,20 @@ export function PreviewPane({
             <Picker label="Orientation" id="orientation" value={orientation} onChange={setOrientation} sx={{minWidth:130}} options={[{value:'landscape',label:'Landscape'},{value:'portrait',label:'Portrait'}]}/>
             <Picker label="Color depth" id="color-depth" value={profile.depth} onChange={setDepth} sx={{minWidth:110}} options={[1,2,4].map(n=>({value:n,label:n+'-bit'}))}/>
             <ToggleButton size="small" value="overflow" selected={highlight} onChange={()=>setHighlight(v=>!v)} aria-label="Highlight overflow" color="primary" sx={{gap:0.75}}><Scan size={16}/>Overflow</ToggleButton>
+            <Button size="small" startIcon={<FlaskConical size={16}/>} onClick={()=>setTesting(true)}>Test</Button>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
-        {transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
+        {testing && <TestingDialog key={view.sample} view={view} model={model} states={states} profile={profile} transformData={transformData} onApply={payload=>setTestData({sample:view.sample,payload})} onClose={()=>setTesting(false)}/>}
+        {testPayload!==undefined && <Alert severity="info" action={<Button size="small" onClick={()=>setTestData(null)}>Restore data</Button>}>Preview source: test scenario (temporary)</Alert>}
+        {testPayload===undefined && transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(originalLayout => {
                 const layout={...originalLayout,...slotDimensions(profile,originalLayout.key)};
                 const report = reports[layout.key];
                 const matching = report?.sample === view.sample ? report : null;
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
-                    draftBlade={model.drafts[layout.template]?.text} draftData={transformData ?? model.drafts[fixture.id]?.text}
+                    draftBlade={model.drafts[layout.template]?.text} draftData={testPayload ?? transformData ?? model.drafts[fixture.id]?.text}
                     shared={shared} draftShared={model.drafts[shared?.id]?.text}
                     onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;

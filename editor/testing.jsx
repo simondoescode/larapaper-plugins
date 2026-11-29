@@ -1,0 +1,160 @@
+import {useEffect,useRef,useState} from 'react';
+import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,LinearProgress,MenuItem,Stack,TextField,Typography} from '@mui/material';
+import {Camera,Play,Trash2} from 'lucide-react';
+import {scenarios,scenarioPayload,baselineKey} from './scenarios.mjs';
+import {readBaseline,writeBaseline,compareImages} from './baselines.mjs';
+import {route,fileDraft} from './workspace';
+import {hosted,previewRequest} from './transport';
+import {slotDimensions} from './display-profiles.mjs';
+import {EinkPreview} from './eink-preview';
+
+async function request(params,options) {
+    const response=await previewRequest(route(params),options);
+    if(!response.ok) {
+        const detail=await response.json().catch(()=>null);
+        throw new Error(detail?.error??'Preview request failed ('+response.status+').');
+    }
+    return response;
+}
+const fixtureFile=view=>view.sections.find(s=>s.key==='data').files[0];
+function Regression({result,profile,scope,onApply}) {
+    const {width,height}=slotDimensions(profile,result.layout.key);
+    const key=baselineKey(scope,result.sample,result.scenario,result.time,result.layout.key,width,height,profile.depth);
+    const [capture,setCapture]=useState(null);
+    const [baseline,setBaseline]=useState(null);
+    const [diff,setDiff]=useState(null);
+    const [threshold,setThreshold]=useState(0);
+    const [message,setMessage]=useState('');
+    const [loading,setLoading]=useState(true);
+    const [busy,setBusy]=useState(false);
+    const [inspection,setInspection]=useState(null);
+    useEffect(()=>{
+        let alive=true;
+        readBaseline(key).then(value=>{if(alive)setBaseline(value??null);}).catch(error=>{if(alive)setMessage(error.message);}).finally(()=>{if(alive)setLoading(false);});
+        return()=>{alive=false;};
+    },[key]);
+    useEffect(()=>{
+        let alive=true;setDiff(null);
+        if(baseline&&capture&&!capture.fallback)compareImages(baseline.png,capture.png,width,height,threshold).then(value=>{if(alive)setDiff(value);}).catch(error=>{if(alive)setMessage(error.message);});
+        return()=>{alive=false;};
+    },[baseline,capture,width,height,threshold]);
+    async function save(remove=false) {
+        if(!remove&&(!capture||capture.fallback))return;
+        if(baseline&&!window.confirm(remove?'Delete this saved baseline?':'Replace the saved baseline with the current screenshot?'))return;
+        setBusy(true);setMessage('');
+        try {
+            const value=remove?null:{png:capture.png,at:new Date().toISOString()};
+            await writeBaseline(key,value);setBaseline(value);
+        } catch(error){setMessage(error.message);}
+        finally{setBusy(false);}
+    }
+    const parent=useRef(null);
+    const [scale,setScale]=useState(1);
+    useEffect(()=>{
+        const observer=new ResizeObserver(([entry])=>setScale(entry.contentRect.width/width));
+        observer.observe(parent.current);return()=>observer.disconnect();
+    },[width]);
+    return <Stack spacing={1.5}>
+        <Typography variant="subtitle2">Screenshot regression · {width} × {height} · {profile.depth}-bit</Typography>
+        <Box ref={parent} sx={{position:'relative',overflow:'hidden',aspectRatio:width+'/'+height,width:'100%',maxWidth:width,bgcolor:'#fff',border:1,borderColor:'divider'}} className="screen">
+            <EinkPreview html={result.html} title="Current test render" width={width} height={height} scale={scale} compare mode="eink" depth={profile.depth} highlight onCapture={setCapture} onInspection={setInspection}/>
+        </Box>
+        {inspection&&<Alert severity={inspection.items.length?'warning':'success'}>{inspection.items.length?inspection.items.length+' overflowing element(s) detected.':'No element overflow detected.'}</Alert>}
+        {capture?.fallback&&<Alert severity="warning">Approximate browser fallback cannot be saved or compared as an ImageMagick baseline.</Alert>}
+        {message&&<Alert severity="error">{message}</Alert>}
+        <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap:'wrap',alignItems:'center'}}>
+            <Button variant="outlined" startIcon={<Camera size={16}/>} disabled={!capture||capture.fallback||loading||busy} onClick={()=>save()}>{baseline?'Replace baseline':'Save baseline'}</Button>
+            {baseline&&<Button color="error" startIcon={<Trash2 size={16}/>} disabled={busy} onClick={()=>save(true)}>Delete baseline</Button>}
+            <Button onClick={()=>onApply(result.payload)}>Use scenario in display</Button>
+            <TextField select size="small" label="Pixel tolerance" value={threshold} onChange={e=>setThreshold(Number(e.target.value))} sx={{minWidth:130}}>
+                {[0,5,15,30].map(n=><MenuItem key={n} value={n}>{n} / 255</MenuItem>)}
+            </TextField>
+        </Stack>
+        {baseline&&<Typography variant="caption" color="text.secondary">Baseline saved {new Date(baseline.at).toLocaleString()} · local browser storage</Typography>}
+        {diff&&<Alert severity={diff.changed?'warning':'success'}>{diff.changed?diff.percent.toFixed(2)+'% changed ('+diff.changed.toLocaleString()+' of '+diff.total.toLocaleString()+' pixels)':'No pixel differences at this tolerance.'}</Alert>}
+        {baseline&&capture&&<Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1}}>
+            {[['Baseline',baseline.png],['Current',capture.png],['Difference',diff?.diff]].filter(([,src])=>src).map(([label,src])=><Box key={label}><Typography variant="caption">{label}</Typography><Box component="img" src={src} alt={label} sx={{display:'block',width:'100%',border:1,borderColor:'divider'}}/></Box>)}
+        </Box>}
+    </Stack>;
+}
+export function TestingDialog({view,model,states,profile,transformData,onApply,onClose}) {
+    const [selected,setSelected]=useState(['original','empty','missing','nulls','long','large','error']);
+    const [allStates,setAllStates]=useState(false);
+    const [time,setTime]=useState('');
+    const [results,setResults]=useState([]);
+    const [active,setActive]=useState('');
+    const [progress,setProgress]=useState(null);
+    const [error,setError]=useState('');
+    const runRef=useRef(null);
+    const scope=hosted?.baselineScope??'local';
+    useEffect(()=>()=>runRef.current?.abort(),[]);
+    function toggle(id){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+    async function run() {
+        if(runRef.current)return;
+        const controller=new AbortController();runRef.current=controller;
+        const signal=controller.signal;
+        setResults([]);setActive('');setError('');setProgress({done:0,total:0});
+        let done=0;
+        try{
+            const fixtures=allStates?states.slice(0,10):[{sample:view.sample,label:view.sampleLabel}];
+            const total=fixtures.length*selected.length*view.layouts.length;
+            setProgress({done,total});
+            for(const state of fixtures){
+                let source;
+                try{
+                    if(state.sample===view.sample)source=transformData??fileDraft(fixtureFile(view),model.drafts).text;
+                    else{
+                        const response=await request({workspace:'1',sample:state.sample,size:view.size},{signal,cache:'no-store'});
+                        source=fileDraft(fixtureFile((await response.json()).view),model.drafts).text;
+                    }
+                }catch(error){if(signal.aborted)break;source=null;}
+                for(const scenario of selected)for(const layout of view.layouts){
+                    if(signal.aborted)return;
+                    const id=JSON.stringify([state.sample,scenario,layout.key]);
+                    let result={id,sample:state.sample,stateLabel:state.label,scenario,layout,time};
+                    try{
+                        if(source===null)throw new Error('Could not load fixture.');
+                        const payload=scenarioPayload(source,scenario,time);
+                        const shared=view.sections.find(s=>s.key==='shared')?.files[0];
+                        const response=await request({screen:'1',sample:state.sample,size:layout.key},{method:'POST',signal,headers:{Accept:'application/json, text/html','Content-Type':'application/json'},body:JSON.stringify({data:payload,blade:model.drafts[layout.template]?.text,shared:model.drafts[shared?.id]?.text})});
+                        result={...result,payload,html:await response.text()};
+                    }catch(error){result={...result,error:error.message};}
+                    if(signal.aborted)return;
+                    setResults(old=>[...old,result]);setProgress({done:++done,total});
+                }
+            }
+        }catch(error){if(!signal.aborted)setError(error.message);}
+        finally{if(runRef.current===controller){runRef.current=null;if(!signal.aborted)setProgress(null);}}
+    }
+    function cancel(){runRef.current?.abort();runRef.current=null;setProgress(null);}
+    const chosen=results.find(r=>r.id===active);
+    return <Dialog open fullWidth maxWidth="lg" onClose={onClose}>
+        <DialogTitle>Plugin testing</DialogTitle>
+        <DialogContent><Stack spacing={2} sx={{pt:1}}>
+            <Typography color="text.secondary" variant="body2">Run the actual Blade renderer with temporary data across all four layouts. Test renders never overwrite fixtures or run live API requests.</Typography>
+            <Box sx={{display:'flex',flexWrap:'wrap'}}>{scenarios.map(s=><FormControlLabel key={s.id} label={s.label} control={<Checkbox checked={selected.includes(s.id)} disabled={!!progress} onChange={()=>toggle(s.id)}/>}/>)}</Box>
+            <FormControlLabel label="Include all saved fixture states (up to 10)" control={<Checkbox checked={allStates} disabled={!!progress} onChange={e=>setAllStates(e.target.checked)}/>}/>
+            {allStates&&states.length>10&&<Alert severity="info">Only the first 10 fixture states will be tested.</Alert>}
+            <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap:'wrap',alignItems:'center'}}>
+                <TextField type="datetime-local" label="Simulated date and time (UTC)" value={time} disabled={!!progress} onChange={e=>setTime(e.target.value)} slotProps={{inputLabel:{shrink:true}}} size="small"/>
+                <Button disabled={!!progress||!time} onClick={()=>setTime('')}>Use fixture time</Button>
+                <Button variant="contained" startIcon={<Play size={16}/>} disabled={!!progress||!selected.length} onClick={run}>Run tests</Button>
+                {progress&&<Button onClick={cancel}>Cancel</Button>}
+            </Stack>
+            <Typography variant="caption" color="text.secondary">Time overrides TRMNL system.timestamp_utc only; native PHP clocks, JavaScript and upstream event dates are not frozen. A simulated API error is a fixture, not a network failure.</Typography>
+            {error&&<Alert severity="error">{error}</Alert>}
+            {progress&&<><LinearProgress variant={progress.total?'determinate':'indeterminate'} value={progress.total?progress.done/progress.total*100:0}/><Typography variant="caption">{progress.done} / {progress.total} rendered</Typography></>}
+            {results.length>0&&<>
+                <Alert severity={results.some(r=>r.error)?'warning':'success'}>{results.filter(r=>!r.error).length} rendered successfully · {results.filter(r=>r.error).length} errors{progress?' · running':''}. Successful rendering does not guarantee correct content or layout.</Alert>
+                <Box sx={{maxHeight:220,overflow:'auto',border:1,borderColor:'divider',borderRadius:1}}>
+                    {results.map(r=><Stack key={r.id} direction="row" spacing={1} sx={{p:1,alignItems:'center',borderBottom:1,borderColor:'divider',bgcolor:active===r.id?'action.selected':undefined}}>
+                        <Typography variant="body2" sx={{flex:1,overflowWrap:'anywhere'}}>{r.stateLabel} · {scenarios.find(s=>s.id===r.scenario)?.label} · {r.layout.label}{r.error&&<Typography component="span" display="block" color="error" variant="caption">{r.error}</Typography>}</Typography>
+                        <Button size="small" disabled={!!r.error} onClick={()=>setActive(r.id)}>{r.error?'Failed':'Inspect'}</Button>
+                    </Stack>)}
+                </Box>
+            </>}
+            {chosen&&!chosen.error&&<Regression key={chosen.id} result={chosen} profile={profile} scope={scope} onApply={payload=>{onApply(payload);onClose();}}/>}
+        </Stack></DialogContent>
+        <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>;
+}
