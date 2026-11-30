@@ -68,7 +68,7 @@ async function magickCapture(canvas, signal, dither, depth) {
     });
 }
 
-export function EinkPreview({ html, title, width, height, scale, compare, mode='eink', depth=2, highlight=false, onCapture, onInspection }) {
+export function EinkPreview({ html, title, width, height, scale, compare, mode='eink', depth=2, highlight=false, onCapture, onInspection, onFrameworkStatus }) {
     const frame = useRef(null);
     const active = useRef(null);
     const [result, setResult] = useState(null);
@@ -91,6 +91,7 @@ export function EinkPreview({ html, title, width, height, scale, compare, mode='
         try {
             const doc = frame.current?.contentDocument;
             if (!doc?.body) throw new Error('Cannot access the capture frame.');
+            if(onFrameworkStatus){const link=doc.head.querySelector('link[data-studio-framework]');const loaded=Boolean(link?.sheet);onFrameworkStatus(loaded?'loaded':'unavailable');if(!loaded&&mode!=='html')throw new Error('Framework CSS unavailable');}
             const work = async () => {
                 await doc.fonts?.ready;
                 if(mode==='html') {
