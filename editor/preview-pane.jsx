@@ -32,7 +32,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const [inspection,setInspection]=useState(null);
     const [stats,setStats]=useState(null);
     const [frameworkStatus,setFrameworkStatus]=useState(null);
-    const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,layout,undefined,frameworkAsset?.url),[output?.html,framework,frameworkAsset?.url,profile.width,profile.height,profile.depth,key,width,height]);
+    const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,{...layout,width,height},undefined,frameworkAsset?.url),[output?.html,framework,frameworkAsset?.url,profile.width,profile.height,profile.depth,key,width,height]);
     const onStats=useCallback(value=>setStats(value),[]);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);

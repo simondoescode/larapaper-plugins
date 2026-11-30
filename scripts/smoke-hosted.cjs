@@ -7,6 +7,7 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
     const browser=await chromium.launch({headless:true});
     try {
         const page=await browser.newPage();
+        page.on('pageerror',error=>console.error('Browser error:',error.message));
         await page.goto('http://127.0.0.1:8080/?sample=example-daily-brief/busy',{waitUntil:'domcontentloaded'});
         await page.getByRole('heading',{name:'Build better e-ink plugins'}).waitFor({timeout:90000});
         await page.getByRole('button',{name:'Skip',exact:true}).click();

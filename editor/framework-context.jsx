@@ -5,7 +5,7 @@ import {isHosted} from './transport';
 function stored(plugin){try{return frameworkVersion(localStorage.getItem(frameworkKey+':'+plugin));}catch{return 'standalone';}}
 export function useFrameworkContext(plugin){
     const [choice,setChoice]=useState(null);
-    const version=choice?.plugin===plugin?choice.version:stored(plugin);
+    const version=choice&&choice.plugin===plugin?choice.version:stored(plugin);
     const local=isHosted&&offlineFrameworkVersions.includes(version);
     const [asset,setAsset]=useState(null);
     useEffect(()=>{
