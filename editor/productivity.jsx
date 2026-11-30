@@ -6,18 +6,20 @@ import {route,fileDraft} from './workspace';
 import {hosted,previewRequest} from './transport';
 import {ToolSurface} from './tool-surface';
 
-export function CommandPalette({commands,onClose}) {
+export function CommandPalette({commands,onClose,quickOpen=false}) {
     const [query,setQuery]=useState('');
     const [index,setIndex]=useState(0);
     const items=commands.filter(c=>!c.disabled && (c.label+' '+(c.keywords??'')).toLowerCase().includes(query.toLowerCase().trim()));
+    const list=useRef(null);
+    useEffect(()=>{list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});},[index]);
     const run=command=>{if(command){onClose();command.run();}};
     return <Dialog open fullWidth maxWidth="sm" onClose={onClose}>
-        <DialogTitle>Command palette</DialogTitle>
-        <DialogContent><TextField autoFocus fullWidth size="small" placeholder="Type a command or plugin name…" slotProps={{htmlInput:{'aria-label':'Search commands'}}} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0);}} onKeyDown={e=>{
+        <DialogTitle>{quickOpen?'Quick open file':'Command palette'}</DialogTitle>
+        <DialogContent><TextField autoFocus fullWidth size="small" placeholder={quickOpen?'Type a file or plugin name…':'Type a command or plugin name…'} slotProps={{htmlInput:{'aria-label':quickOpen?'Find file':'Search commands'}}} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0);}} onKeyDown={e=>{
             if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setIndex(i=>Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowDown'?1:-1))));}
             if(e.key==='Enter'){e.preventDefault();run(items[index]);}
         }}/>
-        <List dense sx={{maxHeight:360,overflow:'auto'}}>{items.map((c,i)=><ListItemButton key={c.id} selected={i===index} onMouseEnter={()=>setIndex(i)} onClick={()=>run(c)}><ListItemText primary={c.label} secondary={c.hint}/></ListItemButton>)}</List>
+        <List ref={list} dense role="listbox" aria-label={quickOpen?'Matching files':'Matching commands'} sx={{maxHeight:360,overflow:'auto'}}>{items.map((c,i)=><ListItemButton key={c.id} role="option" aria-selected={i===index} selected={i===index} onMouseEnter={()=>setIndex(i)} onClick={()=>run(c)}><ListItemText primary={c.label} secondary={c.hint}/></ListItemButton>)}</List>
         {!items.length&&<Typography color="text.secondary">No matching commands.</Typography>}</DialogContent>
         <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
     </Dialog>;

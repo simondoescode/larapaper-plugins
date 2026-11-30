@@ -187,7 +187,7 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
         sx={docked ? { width, flexShrink: 0 } : undefined}
         slotProps={{ paper: {
             id: 'plugin-sidebar', component: 'aside', 'aria-label': 'Studio sidebar',
-            sx: { width, height: '100%', overflow: 'hidden', bgcolor: 'workspace.sidebar', ...(docked && { position: 'relative', visibility:open?'visible':'hidden',border:open?undefined:0 }) },
+            sx: { width, maxWidth:'calc(100vw - 24px)', height: '100%', overflow: 'hidden', bgcolor: 'workspace.sidebar', ...(docked && { position: 'relative', visibility:open?'visible':'hidden',border:open?undefined:0 }) },
         } }}>
         <Stack direction="row" sx={{
             minHeight: 40, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',

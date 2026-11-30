@@ -425,3 +425,37 @@
 .studio-ink-stats { width:100%; max-width:100%; padding:8px; margin-top:8px; border:1px solid var(--studio-line); background:var(--mui-palette-background-paper); }
 
 .studio-shell .preview-displays:not(.is-comparing) .device-stage.has-rulers:not(.has-zoom):not(.has-inspection) .device-frame { max-width:min(calc(var(--device-width,800px) + 10px), max(10px, calc((100cqh - 10px) * var(--device-ratio,1.6666667) + 10px))); }
+
+/* Workbench polish */
+.studio-startup { min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:#f4f2e9; color:#24231f; font:13px system-ui,sans-serif; }
+.studio-startup strong { font-size:18px; letter-spacing:-.04em; }
+.studio-startup span { color:#5e594f; }
+@media(prefers-color-scheme:dark){.studio-startup{background:#24231f;color:#eee8da}.studio-startup span{color:#bbb3a5}}
+.studio-shell :is(button,a,[role="button"],[role="tab"],[role="separator"],[tabindex]):focus-visible { outline:2px solid var(--mui-palette-primary-main); outline-offset:-2px; }
+.studio-rail { overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
+.studio-rail > * { flex-shrink:0; }
+.studio-file-tabs { position:relative; }
+.studio-shell .preview-pane { overflow-y:auto; overscroll-behavior:contain; }
+.studio-shell .preview-displays { flex-shrink:0; min-height:160px; }
+.studio-shell .studio-status > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.studio-shortcut-list { margin:0; }
+.studio-shortcut-list > div { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--mui-palette-divider); }
+.studio-shortcut-list dd { margin:0; }
+.studio-shortcut-list kbd { font:11px var(--mono); white-space:normal; }
+.density-comfortable .studio-file-tab { min-height:40px; }
+.density-comfortable .studio-rail .rail-action { height:44px; }
+.density-comfortable .studio-editor-heading { min-height:40px; }
+@media(max-width:767px){
+ .studio-shell .preview-displays { flex:1 0 auto; min-height:150px; }
+ .studio-shell .source-panel { padding:6px; }
+ .studio-shell .studio-canvas-toolbar .MuiIconButton-root,.studio-shell .studio-canvas-toolbar .MuiToggleButton-root { min-width:36px; min-height:36px; }
+ .studio-shell .studio-status > span:first-child { display:none; }
+ .studio-shell .studio-status { padding-bottom:max(3px,env(safe-area-inset-bottom)); }
+ .studio-shell .studio-workspace-title { flex:1 1 0; min-width:0; }
+}
+@media(max-width:360px){
+ .studio-shell .MuiToolbar-root { gap:2px; }
+ .studio-shell .MuiToolbar-root .studio-workspace-title { font-size:11px; }
+ .studio-shell .studio-panel-toolbar .MuiTabs-scrollButtons { width:18px; }
+ .studio-shell .studio-editor-heading button { font-size:10px; }
+}
