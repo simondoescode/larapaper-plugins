@@ -11,6 +11,7 @@ export function frameworkClasses(version,profile,layout){
  const modern=version!=='1.2.0';
  return {screen:['screen',...(modern?['screen--og','screen--'+profile.depth+'bit',...(profile.height>profile.width?['screen--portrait']:[])]:[])].join(' '),view:'view view--'+size};
 }
+export function frameworkLabel(version){return version==='standalone'?'Standalone':'TRMNL '+version+' · CSS only';}
 // Render a single slot, not the full mashup. Keep existing user wrappers if present.
 export function frameworkDocument(html,version,profile,layout,Parser=globalThis.DOMParser,localUrl=null){
  const url=localUrl??frameworkUrl(version);if(!url)return html;
