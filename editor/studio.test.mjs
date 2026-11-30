@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {panelLayout,clampPanelHeight,appendRenderOutput,studioLayout,explorerFiles,restoreFileTabs,reconcileFileTabs,rememberFileTab,currentFile,closeFileTab} from './studio.mjs';
+import {shortcutAction,adjacentFile,panelLayout,clampPanelHeight,appendRenderOutput,studioLayout,explorerFiles,restoreFileTabs,reconcileFileTabs,rememberFileTab,currentFile,closeFileTab} from './studio.mjs';
 test('layout preferences are validated and clamped',()=>{
     assert.deepEqual(studioLayout('bad'),{share:50,focus:'workbench',density:'compact'});
     assert.deepEqual(studioLayout('{"share":100,"focus":"preview","density":"comfortable"}'),{share:65,focus:'preview',density:'comfortable'});
@@ -44,4 +44,22 @@ test('render output keeps only completed events and bounds the session log',()=>
     assert.equal(appendRenderOutput(log,'full',{pending:true,sample:'a/b'},1),log);
     for(let i=0;i<110;i++)log=appendRenderOutput(log,'full',{sample:'a/b',error:i===109?{message:'bad template'}:undefined},i);
     assert.equal(log.length,100);assert.equal(log[0].at,10);assert.equal(log.at(-1).message,'bad template');assert.equal(log.at(-1).error,true);
+});
+
+test('keyboard shortcuts handle platform modifiers and ignore composition or repeats',()=>{
+ assert.equal(shortcutAction({key:'p',ctrlKey:true}),'files');
+ assert.equal(shortcutAction({key:'P',metaKey:true,shiftKey:true}),'commands');
+ assert.equal(shortcutAction({key:'s',ctrlKey:true}),'save');
+ assert.equal(shortcutAction({key:'PageDown',altKey:true}),'next');
+ assert.equal(shortcutAction({key:'s',ctrlKey:true,isComposing:true}),null);
+ assert.equal(shortcutAction({key:'s',ctrlKey:true,altKey:true}),null);
+ assert.equal(shortcutAction({key:'s',ctrlKey:true,repeat:true}),null);
+ assert.equal(shortcutAction({key:'f',ctrlKey:true}),null);
+});
+test('adjacent file navigation wraps without inventing tabs',()=>{
+ const tabs=[{id:'a'},{id:'b'}];
+ assert.equal(adjacentFile(tabs,'a',-1),tabs[1]);
+ assert.equal(adjacentFile(tabs,'b',1),tabs[0]);
+ assert.equal(adjacentFile(tabs,null,1),tabs[0]);
+ assert.equal(adjacentFile([],null,1),null);
 });

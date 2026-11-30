@@ -4,9 +4,9 @@ import {ArrowRight,BookOpen,Code2,Download,FlaskConical,Monitor,Plus} from 'luci
 import {availableExamples,examples,version} from './release.mjs';
 
 const guide=[
-    {title:'Start with a plugin',description:'Choose an example from the sidebar, create a starter or import a LaraPaper recipe ZIP. Open a local folder in supported desktop browsers.',Icon:Code2},
+    {title:'Start with a plugin',description:'Expand plugin folders in the Explorer, create a starter or import a LaraPaper recipe ZIP. Open a local folder in supported desktop browsers.',Icon:Code2},
     {title:'Edit and preview',description:'Edit Blade, Sample JSON, Shared markup, Transform and Settings. Switch layouts and compare original, grayscale and e-ink rendering.',Icon:Monitor},
-    {title:'Test and refine',description:'Use Validate and the Display Test button to check data scenarios, overflow, simulated time and visual regressions.',Icon:FlaskConical},
+    {title:'Test and refine',description:'Use the bottom Problems and Test Results panels to check data scenarios, overflow, simulated time and visual regressions.',Icon:FlaskConical},
     {title:'Save and export',description:'Save each draft before exporting a recipe ZIP or backing up your workspace. Import the ZIP into LaraPaper and verify the result on your device.',Icon:Download},
 ];
 export function Welcome({catalog,canManage,isHosted,onOpenPlugin,onCreate,onClose,onImportExample}){

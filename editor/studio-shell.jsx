@@ -1,3 +1,4 @@
+import {useEffect,useRef} from 'react';
 import {Box,Button,IconButton,Stack,Tooltip,Typography} from '@mui/material';
 import {X,FileCode,Braces,FileJson,Layers,Image,Blocks,Files,Search,ShieldCheck,FlaskConical,Monitor,Sun,Moon,PanelLeft,PanelRight,PanelsTopLeft,Code2,WifiOff,CheckCircle2,AlertCircle,Command,Settings2} from 'lucide-react';
 
@@ -46,7 +47,7 @@ export function StudioStatus({view,model,report,online,isHosted,folder,version,t
     const language=view?.sections.find(s=>s.key===tab)?.files[0]?.language;
     return <Box component="footer" className="studio-status" aria-label="Workspace status">
         <span>{folder?'Local folder':isHosted?'Browser workspace':'Local preview'}</span>
-        <span className={dirty||failed?'studio-dirty':''}>{saveLabel}</span>
+        <span role="status" className={dirty||failed?'studio-dirty':''}>{saveLabel}</span>
         {view&&<Button color="inherit" size="small" onClick={onProblems} sx={{minWidth:0,p:0,fontSize:'inherit'}}>{report?.error?<AlertCircle size={13}/>:<CheckCircle2 size={13}/>}<span>{report?.error?'Preview error':report?.pending?'Rendering…':'Preview ready'}</span></Button>}
         <Box sx={{flex:1}}/>
         {!online&&<span><WifiOff size={13}/> Offline</span>}
@@ -56,7 +57,9 @@ export function StudioStatus({view,model,report,online,isHosted,folder,version,t
 }
 
 export function FileTabs({tabs,active,drafts,loading,onOpen,onClose}){
-    return <Box className="studio-file-tabs" role="group" aria-label="Open files">
+    const strip=useRef(null);
+    useEffect(()=>{const selected=strip.current?.querySelector('.studio-file-tab.active');if(selected){const parent=strip.current;if(selected.offsetLeft<parent.scrollLeft)parent.scrollLeft=selected.offsetLeft;else if(selected.offsetLeft+selected.offsetWidth>parent.scrollLeft+parent.clientWidth)parent.scrollLeft=selected.offsetLeft+selected.offsetWidth-parent.clientWidth;}},[active,tabs.length]);
+    return <Box ref={strip} className="studio-file-tabs" role="group" aria-label="Open files">
         {tabs.map(t=>{
             const Icon=({blade:FileCode,data:Braces,settings:Settings2,shared:Layers,transform:FileJson})[t.kind]??FileCode;
             const duplicate=tabs.some(other=>other.id!==t.id&&other.name===t.name);

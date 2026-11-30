@@ -147,7 +147,7 @@ export function PreviewPane({
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
         <Stack direction="row" spacing={1} sx={{alignItems:'center',justifyContent:'space-between'}}><Typography id="preview-title" variant="subtitle1" component="h2" fontWeight={600}>Display</Typography><Typography variant="caption" color="text.secondary" noWrap>{profile.width} × {profile.height} · {profile.depth}-bit</Typography></Stack>
-        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack className="studio-display-controls" direction="row" useFlexGap spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
                     options={states.map(state => ({ value: state.sample, label: state.label }))} />

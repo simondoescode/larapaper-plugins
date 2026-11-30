@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
-import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, ShieldCheck, BookOpen, History, Trash2 } from 'lucide-react';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Tab, Tabs, TextField, Typography, Menu } from '@mui/material';
+import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, ShieldCheck, BookOpen, History, Trash2, MoreHorizontal } from 'lucide-react';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Tab, Tabs, TextField, Typography, Menu, IconButton, Tooltip, ListItemIcon } from '@mui/material';
 import { CodeEditor } from './code-editor';
 
 import { completionData } from './smart-editor.mjs';
@@ -49,6 +49,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     const [copyStatus, setCopyStatus] = useState('');
 
     const [historyOpen,setHistoryOpen] = useState(false);
+    const [actionMenu,setActionMenu]=useState(null);
     const [formatError, setFormatError] = useState('');
     const changed = draft.text !== draft.original;
     const settings = file.name === 'settings.yml' && Boolean(file.language);
@@ -86,22 +87,23 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     }
 
     return <Box className={file.language ? 'source-file is-editable' : 'source-file'}>
-        <Stack direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack className="studio-source-toolbar" direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
             {draft.text !== null && <>
                 {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
                     disabled={compared || Boolean(issue) || jump?.file===file.id} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
-                {file.writable && <Button size="small" startIcon={<History size={16}/>} disabled={saveStatus?.pending} onClick={()=>setHistoryOpen(true)}>History</Button>}
-                {file.language === 'blade' && !compared && <><Button size="small" startIcon={<Code2 size={16}/>} onClick={()=>onTool('components')}>Components</Button><Button size="small" startIcon={<BookOpen size={16}/>} onClick={()=>onTool('data')}>Data explorer</Button><Button size="small" startIcon={<BookOpen size={16}/>} onClick={()=>onTool('assets')}>Assets</Button></>}
-                {file.language && !showVisual && !compared && <Button size="small" startIcon={<WandSparkles size={16}/>} onClick={() => {
-                    try { setFormatError(''); editor.current?.format(); } catch (error) { setFormatError(error.message); }
-                }}>Format</Button>}
-                {file.language && !showVisual && <Button size="small" component="a" href={file.language === 'blade' ? 'https://trmnl.com/framework/docs' : file.language === 'settings' ? 'https://help.trmnl.com/en/articles/10542599-custom-plugin-form-fields' : file.language === 'transform' ? 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' : 'https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON'} target="_blank" rel="noreferrer" startIcon={<BookOpen size={16}/>}>Docs</Button>}
+                <Tooltip title="More file actions"><IconButton size="small" aria-label="More file actions" aria-haspopup="menu" aria-expanded={Boolean(actionMenu)} onClick={e=>setActionMenu(e.currentTarget)}><MoreHorizontal size={18}/></IconButton></Tooltip>
+                <Menu anchorEl={actionMenu} open={Boolean(actionMenu)} onClose={()=>setActionMenu(null)}>
+                    {file.writable&&<MenuItem disabled={saveStatus?.pending} onClick={()=>{setActionMenu(null);setHistoryOpen(true);}}><ListItemIcon><History size={16}/></ListItemIcon>History</MenuItem>}
+                    {file.language==='blade'&&!compared&&[['components','Components',Code2],['data','Data explorer',BookOpen],['assets','Assets',BookOpen]].map(([key,label,Icon])=><MenuItem key={key} onClick={()=>{setActionMenu(null);onTool(key);}}><ListItemIcon><Icon size={16}/></ListItemIcon>{label}</MenuItem>)}
+                    {file.language&&!showVisual&&!compared&&<MenuItem onClick={()=>{setActionMenu(null);try{setFormatError('');editor.current?.format();}catch(error){setFormatError(error.message);}}}><ListItemIcon><WandSparkles size={16}/></ListItemIcon>Format</MenuItem>}
+                    {file.language&&!showVisual&&<MenuItem component="a" href={file.language==='blade'?'https://trmnl.com/framework/docs':file.language==='settings'?'https://help.trmnl.com/en/articles/10542599-custom-plugin-form-fields':file.language==='transform'?'https://developer.mozilla.org/en-US/docs/Web/JavaScript':'https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON'} target="_blank" rel="noreferrer" onClick={()=>setActionMenu(null)}><ListItemIcon><BookOpen size={16}/></ListItemIcon>Docs</MenuItem>}
+                    <MenuItem onClick={()=>{setActionMenu(null);copy();}}><ListItemIcon><Copy size={16}/></ListItemIcon>Copy</MenuItem>
+                </Menu>
                 {file.language && (changed || compared) && <Button size="small" startIcon={compared ? <EyeOff size={16} aria-hidden="true" /> : <GitCompare size={16} aria-hidden="true" />} aria-pressed={compared} onClick={toggleDiff}>
                     {compared ? 'Hide changes' : 'Show changes'}
                 </Button>}
                 {file.language && changed && <Button size="small" startIcon={<RotateCcw size={16} aria-hidden="true" />} onClick={reset}>Reset</Button>}
-                <Button size="small" startIcon={<Copy size={16} aria-hidden="true" />} onClick={copy}>Copy</Button>
                 {file.writable && <Button size="small" variant="contained" startIcon={<Save size={16} aria-hidden="true" />} disabled={!changed || saveStatus?.pending || saveStatus?.conflict}
                     onClick={() => save(file)}>
                     {saveStatus?.pending ? 'Saving…' : hosted?.activeFolder ? 'Save to folder' : isHosted ? 'Save in browser' : 'Save to repo'}

@@ -5,9 +5,10 @@ import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
 import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark, FileTabs } from './studio-shell';
+import { StudioSettings } from './studio-settings';
 import { DeveloperPanel } from './developer-panel';
 import { deviceProfile } from './display-profiles.mjs';
-import { panelKey, panelLayout, appendRenderOutput, studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
+import { shortcutAction, adjacentFile, panelKey, panelLayout, appendRenderOutput, studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
@@ -118,6 +119,7 @@ function App() {
     const [online,setOnline]=useState(navigator.onLine);
     useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
     const [tool,setTool]=useState(null);
+    const shortcutHandler=useRef(null);
     const [sidebarView,setSidebarView]=useState('explorer');
     const [visitedTools,setVisitedTools]=useState({});
     const insertTarget=useRef(null);
@@ -133,7 +135,25 @@ function App() {
     function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
     useEffect(()=>{if(workspace&&!loading)setOpenTabs(old=>rememberFileTab(reconcileFileTabs(old,catalog),currentFile(view,tab,selectedFile)));},[workspace,tab,selectedFile,loading]);
     useEffect(()=>{if(workspace&&!loading)remember(tabsKey,JSON.stringify(visibleTabs.map(({id,sample,size})=>({id,sample,size}))));},[openTabs,workspace,loading,tabsKey]);
-    useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();setTool('commands');}else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();openSidebar('search');}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[docked]);
+    const selectedSource=view?.sections.find(s=>s.key===tab)?.files.find(f=>f.id===activeFile?.id);
+    function resetLayout(){
+        setLayout(studioLayout(null));setPanel(panelLayout(null));
+        setDockOpen(true);remember(sidebarKey,'true');setSidebarView('explorer');
+        setMobileOpen(false);setMobileView('preview');
+    }
+    shortcutHandler.current=e=>{
+        if(tool||welcome||operation||document.activeElement?.closest('[role="dialog"],[role="menu"]'))return;
+        const action=shortcutAction(e);if(!action)return;
+        if(['save','panel','previous','next'].includes(action)&&!view)return;
+        e.preventDefault();
+        if(action==='commands'||action==='files')setTool(action);
+        else if(action==='search')openSidebar('search');
+        else if(action==='sidebar')toggleSidebar();
+        else if(action==='panel')setPanel(old=>({...old,open:!old.open}));
+        else if(action==='save'){if(!loading&&selectedSource?.writable&&model.drafts[selectedSource.id]&&!model.saves[selectedSource.id]?.pending&&!model.saves[selectedSource.id]?.conflict)model.save(selectedSource);}
+        else {const next=adjacentFile(visibleTabs,activeFile?.id,action==='previous'?-1:1);if(next)openWorkspaceTab(next);}
+    };
+    useEffect(()=>{const listener=e=>shortcutHandler.current?.(e);window.addEventListener('keydown',listener,true);return()=>window.removeEventListener('keydown',listener,true);},[]);
 
     useEffect(() => {
         if (!workspace) return;
@@ -223,6 +243,9 @@ function App() {
         if(await openWorkspaceTab({...file,size,sample})){setJump({...error});setPanel(old=>({...old,open:false}));}
     }
     const commands=[
+        {id:'studio-settings',label:'Studio settings',run:()=>setTool('settings')},
+        {id:'quick-open',label:'Quick open file',hint:'Ctrl/⌘+P',run:()=>setTool('files')},
+        {id:'reset-layout',label:'Reset workspace layout',run:resetLayout},
         {id:'help',label:'Getting started and help',run:()=>setWelcome(true)},
         {id:'workbench',label:'Layout: Workbench',run:()=>setFocus('workbench')},
         {id:'code-only',label:'Layout: Code only',run:()=>{setFocus('code');setMobileView('code');}},
@@ -250,7 +273,7 @@ function App() {
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
     return <Box className={'app-shell studio-shell density-'+density}>
-        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onAssets={()=>selectSidebar('assets')} onComponents={()=>selectSidebar('components')} onData={()=>selectSidebar('data')} onValidate={()=>openDeveloper('problems')} onPlayground={()=>openDeveloper('transform')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('commands')}/>
+        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onAssets={()=>selectSidebar('assets')} onComponents={()=>selectSidebar('components')} onData={()=>selectSidebar('data')} onValidate={()=>openDeveloper('problems')} onPlayground={()=>openDeveloper('transform')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('settings')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
@@ -266,7 +289,7 @@ function App() {
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
                 <Toolbar variant="dense" disableGutters sx={{ minHeight: 40, px: {xs:0.75,sm:1}, gap: {xs:0.25,sm:0.75} }}>
                     {narrow && <><SidebarToggle open={mobileOpen} onClick={toggleSidebar}/><StudioMark size={24}/></>}
-                    <Typography variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
+                    <Typography className="studio-workspace-title" variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
                         {active?.label ?? 'Plugins'}
                     </Typography>
                     {hosted?.activeFolder && <Typography variant="caption" color="text.secondary" noWrap>Local folder</Typography>}
@@ -280,7 +303,8 @@ function App() {
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
             </AppBar>
 
-            {tool==='commands'&&<CommandPalette commands={commands} onClose={()=>setTool(null)}/>}
+            {(tool==='commands'||tool==='files')&&<CommandPalette key={tool} commands={tool==='files'?commands.filter(c=>c.id.startsWith('file-')):commands} quickOpen={tool==='files'} onClose={()=>setTool(null)}/>}
+            {tool==='settings'&&<StudioSettings mode={mode} onTheme={setMode} layout={layout} onDensity={density=>setLayout(old=>({...old,density}))} onReset={resetLayout} onClose={()=>setTool(null)}/>}
 
             {!online&&<Alert severity="info" sx={{py:0}}>Offline · local editing may continue; remote assets and live requests require a connection.</Alert>}
             {model.error && <Alert severity="error" action={<Button color="inherit" startIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={model.retry}>Retry</Button>}>

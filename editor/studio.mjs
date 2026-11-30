@@ -83,3 +83,32 @@ export function appendRenderOutput(log,key,report,at){
     const entry={key,sample:report.sample,at,error:Boolean(report.error),message:report.error?.message??'Rendered successfully.'};
     return [...log,entry].slice(-100);
 }
+
+export const studioShortcuts=[
+ ['Ctrl / Command + K','Command palette'],
+ ['Ctrl / Command + P','Quick open file'],
+ ['Ctrl / Command + Shift + P','Command palette'],
+ ['Ctrl / Command + Shift + F','Find in workspace'],
+ ['Ctrl / Command + S','Save active file'],
+ ['Ctrl / Command + B','Toggle sidebar'],
+ ['Ctrl / Command + Backtick','Toggle developer panel'],
+ ['Alt + Page Up / Down','Previous / next file tab'],
+];
+export function shortcutAction(e){
+ if(e.defaultPrevented||e.isComposing||e.repeat)return null;
+ const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ if(e.altKey&&!mod&&!e.shiftKey&&['pageup','pagedown'].includes(key))return key==='pageup'?'previous':'next';
+ if(!mod||e.altKey)return null;
+ if(key==='p')return e.shiftKey?'commands':'files';
+ if(key==='k'&&!e.shiftKey)return 'commands';
+ if(key==='f'&&e.shiftKey)return 'search';
+ if(key==='s'&&!e.shiftKey)return 'save';
+ if(key==='b'&&!e.shiftKey)return 'sidebar';
+ if(key.charCodeAt(0)===96&&!e.shiftKey)return 'panel';
+ return null;
+}
+export function adjacentFile(tabs,active,direction){
+ if(!tabs.length)return null;
+ const index=tabs.findIndex(t=>t.id===active);
+ return tabs[index<0?(direction<0?tabs.length-1:0):(index+direction+tabs.length)%tabs.length];
+}
