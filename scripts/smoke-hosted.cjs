@@ -170,6 +170,16 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await catalogue.getByRole('button',{name:'Insert at cursor',exact:true}).click();
         await page.getByRole('status').filter({hasText:'Inserted into full.blade.php'}).waitFor();
         await page.getByRole('button',{name:'Reset',exact:true}).click();
+        const indexResponse=await page.evaluate(async()=>{const r=await fetch('framework/3.4.7/classes.json');return r.json();});
+        assert.ok(indexResponse.classes.includes('md:value--large'));
+        const editor=page.locator('.source-pane .cm-content');
+        await editor.click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.insertText('\n<div class="md:value--lar');
+        await page.keyboard.press('Control+Space');
+        await page.locator('.cm-tooltip-autocomplete').getByText('md:value--large',{exact:true}).waitFor();
+        await page.keyboard.press('Escape');
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}

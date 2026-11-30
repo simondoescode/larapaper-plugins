@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap, indentSelection } from '@codemirror/commands';
 import { autocompletion, completionKeymap } from '@codemirror/autocomplete';
+import {classAttributeContext} from './framework-class-index.mjs';
 import { suggestions, formatStructured } from './smart-editor.mjs';
 import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonLanguage, jsonParseLinter } from '@codemirror/lang-json';
@@ -164,6 +165,12 @@ export const CodeEditor = forwardRef(function CodeEditor({
                     autocompletion({ override: file.language === 'data' ? undefined : [context => {
                         const line = context.state.doc.lineAt(context.pos);
                         const before = line.text.slice(0, context.pos - line.from);
+                        const classContext=file.language==='blade'?classAttributeContext(context.state.doc.sliceString(Math.max(0,context.pos-4096),context.pos),line.text.slice(context.pos-line.from)):null;
+                        if(classContext){
+                            if(!context.explicit&&!classContext.token)return null;
+                            const options=suggestions(file.language,before,contextData.current,classContext);
+                            return options.length?{from:context.pos-classContext.fromOffset,to:context.pos+classContext.toOffset,options}:null;
+                        }
                         const token = context.matchBefore(file.language === 'blade' && /\$data\[/.test(before)
                             ? /\$data(?:\[['"][\w-]*['"]?\]?)*$/ : /[@$\w.-]*/);
                         if (!context.explicit && (!token || token.from === token.to)) return null;

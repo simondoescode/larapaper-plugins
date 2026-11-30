@@ -3,6 +3,7 @@ import {join,basename} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {unzipSync} from 'fflate';
+import {extractFrameworkClasses} from '../editor/framework-class-index.mjs';
 
 const version='3.4.7';
 const cssUrl='https://trmnl.com/css/'+version+'/plugins.min.css';
@@ -57,6 +58,10 @@ export async function bundleFramework(output){
     const bytes=await download(cssUrl);
     const raw=new TextDecoder().decode(bytes);
     if(!raw.includes('.screen')||raw.trimStart().startsWith('<'))throw Error('Expected official framework CSS.');
+    const classes=extractFrameworkClasses(raw);
+    for(const required of ['layout','value','label','flex','md:value--large'])if(!classes.includes(required))throw Error('Framework class index missing '+required);
+    await writeFile(join(dir,'classes.json'),JSON.stringify({version,classes}));
+    console.log('Indexed '+classes.length+' framework class selectors.');
     const {css,used}=embedFrameworkFonts(raw,fonts);
     const licenseUrl='https://raw.githubusercontent.com/usetrmnl/trmnl-framework/main/LICENSE';
     const license=await download(licenseUrl,65536);

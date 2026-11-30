@@ -127,7 +127,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     </Box>;
 }
 
-export function SourcePane({ view, dark, model, tab, setTab, activeFile,fileTabs,onExplorer,onTool,insertTarget,report, jump, setJump, onDeveloper, previewData }) {
+export function SourcePane({ view, frameworkContext,frameworkIndex,dark, model, tab, setTab, activeFile,fileTabs,onExplorer,onTool,insertTarget,report, jump, setJump, onDeveloper, previewData }) {
     const snapshots = useRef(new Map());
     const [comparisons, setComparisons] = useState({});
     const [fileMenu,setFileMenu]=useState(null);
@@ -140,7 +140,7 @@ export function SourcePane({ view, dark, model, tab, setTab, activeFile,fileTabs
 
     const settings = draftText(files.find(file => file.name === 'settings.yml'));
     const fixture = draftText(view.sections.find(item => item.key === 'data')?.files[0]);
-    const completion = completionData(fixture, settings);
+    const completion = {...completionData(fixture, settings),framework:frameworkContext?.version??'standalone',frameworkClasses:frameworkIndex?.classes};
     const issue = report?.error;
     const issueSection = view.sections.find(item => item.files.some(file => file.id === issue?.file));
 
