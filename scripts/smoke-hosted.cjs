@@ -190,7 +190,7 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.getByRole('button',{name:'Display settings'}).click();
         await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
         await page.keyboard.press('Escape');
-        await page.getByText('Framework 3.4.7 CSS loaded · local bundle · isolated runtime settled',{exact:true}).waitFor({timeout:90000});
+        await page.getByText('Framework 3.4.7 CSS loaded · local bundle · isolated runtime settled',{exact:true}).waitFor({timeout:90000}).catch(async error=>{console.error('Runtime diagnostics:',await page.locator('.preview-pane').innerText());throw error;});
         const rendered=page.frameLocator('.preview-pane .screen iframe').first();
         const probe=rendered.locator('#studio-runtime-probe span');
         await probe.waitFor();

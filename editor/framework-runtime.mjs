@@ -40,15 +40,16 @@ export function stripRuntimeMarkup(doc){
 // This bridge is static authored code, never constructed from plugin content.
 function bridge(nonce){
  return '('+function(nonce){
+  // Upstream's own documented test/host switch disables its automatic pass.
+  window.__TRMNL_FRAMEWORK_BUILD__=true;
+  window.__TRMNL_FRAMEWORK_PARENT_TERMINALIZE__=false;
   let stats=null;
   window.addEventListener('trmnl:terminalize:stats',event=>{stats=event.detail;});
   window.addEventListener('load',async()=>{
    try{
     await document.fonts?.ready;
-    // The official runtime automatically runs on load. Wait for that pass
-    // instead of racing it with a second terminalize call.
-    const started=performance.now();
-    while((!stats||window.TRMNL_PLUGINS_READY!==true)&&performance.now()-started<14000)await new Promise(resolve=>setTimeout(resolve,50));
+    if(typeof window.terminalize!=='function')throw Error('Official terminalize function unavailable.');
+    await window.terminalize();
     if(!stats||window.TRMNL_PLUGINS_READY!==true)throw Error('Official runtime did not settle.');
     if(stats.errors?.length)throw Error('Runtime engine errors: '+stats.errors.map(e=>e.engine+': '+e.message).join('; ').slice(0,800));
     parent.postMessage({type:'studio-framework-runtime',nonce,ok:true,body:document.body.innerHTML,engines:Number(stats.engineCount)||0},'*');
@@ -75,7 +76,7 @@ export async function runFrameworkRuntime(markup,layout,context,signal){
  frame.setAttribute('sandbox','allow-scripts'); // No same-origin access, forms, popups or navigation.
  frame.referrerPolicy='no-referrer';frame.title='Isolated TRMNL layout runtime';frame.tabIndex=-1;
  frame.setAttribute('aria-hidden','true');
- frame.style.cssText='position:fixed;left:-20000px;top:0;border:0;pointer-events:none;width:'+layout.width+'px;height:'+layout.height+'px';
+ frame.style.cssText='position:fixed;left:0;top:0;opacity:0;z-index:-1;border:0;pointer-events:none;width:'+layout.width+'px;height:'+layout.height+'px';
  return new Promise((resolve,reject)=>{
   let done=false,timer;
   function finish(error,result){
