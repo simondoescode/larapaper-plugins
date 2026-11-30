@@ -423,3 +423,5 @@
 .studio-pixel-crosshair { position:absolute; width:13px; height:13px; transform:translate(-50%,-50%); border:1px solid #c0521b; box-shadow:0 0 0 1px white; pointer-events:none; }
 .studio-pixel-readout { position:absolute; top:4px; left:4px; background:#24231f; color:#fff; font:10px var(--studio-mono); padding:4px; border-radius:2px; pointer-events:none; }
 .studio-ink-stats { width:100%; max-width:100%; padding:8px; margin-top:8px; border:1px solid var(--studio-line); background:var(--mui-palette-background-paper); }
+
+.studio-shell .preview-displays:not(.is-comparing) .device-stage.has-rulers:not(.has-zoom):not(.has-inspection) .device-frame { max-width:min(calc(var(--device-width,800px) + 10px), max(10px, calc((100cqh - 10px) * var(--device-ratio,1.6666667) + 10px))); }

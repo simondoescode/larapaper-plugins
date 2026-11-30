@@ -165,7 +165,7 @@ export function EinkPreview({ html, title, width, height, scale, compare, mode='
         {result && fallback && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 36px', zIndex: 1, fontSize: '0.75rem' }}>ImageMagick unavailable; using the approximate browser fallback.</Alert>}
         {error && <Alert severity="warning" sx={{ position: 'absolute', inset: 'auto 0 0', zIndex: 1, fontSize: '0.75rem' }}>{error}</Alert>}
         {highlight && overflow?.items.map((rect,i)=><Box key={i} title={rect.label+' · '+rect.edges.join(', ')} sx={{position:'absolute',zIndex:1,pointerEvents:'none',border:'2px solid #d32f2f',boxSizing:'border-box',left:(rect.left===width?Math.max(0,width-3):rect.left)/width*100+'%',top:(rect.top===height?Math.max(0,height-3):rect.top)/height*100+'%',width:Math.max(3,rect.right-rect.left)/width*100+'%',height:Math.max(3,rect.bottom-rect.top)/height*100+'%'}}/>)}
-        {result && !compare && <Stack sx={{ position: 'absolute', inset: 'auto 4px 4px auto', zIndex: 1 }}>
+        {result && !compare && <Stack sx={{ position: 'absolute', inset: 'auto 4px 4px auto', zIndex: 4 }}>
             <Button component="a" href={result} download={(mode==='gray'?'grayscale-':'eink-'+depth+'bit-') + width + 'x' + height + '.png'}
                 size="small" variant="contained" startIcon={<Download size={16} aria-hidden="true" />} sx={{ opacity: 0.9 }}>PNG</Button>
         </Stack>}
