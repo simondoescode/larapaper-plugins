@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark, FileTabs } from './studio-shell';
 import { StudioSettings } from './studio-settings';
+import { useFrameworkIndex } from './framework-index';
 import { useFrameworkContext } from './framework-context';
 import { DeveloperPanel } from './developer-panel';
 import { deviceProfile } from './display-profiles.mjs';
@@ -97,6 +98,7 @@ function App() {
     const [displaySettings,setDisplaySettings]=useState({profileId:'og',orientation:'landscape',depth:null});
     const profile=deviceProfile(displaySettings.profileId,displaySettings.orientation,displaySettings.depth);
     const frameworkContext=useFrameworkContext(view?.plugin);
+    const frameworkIndex=useFrameworkIndex(frameworkContext);
     const [testData,setTestData]=useState(null);
     const testPayload=testData?.sample===view?.sample?testData?.payload:undefined;
     useEffect(()=>setTestData(null),[view?.sample,applied]);
@@ -323,7 +325,7 @@ function App() {
                     : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
             </Stack>}
             {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
-                <SourcePane view={view} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>openSidebar('explorer')} onTool={openSidebar} insertTarget={insertTarget}
+                <SourcePane view={view} frameworkContext={frameworkContext} frameworkIndex={frameworkIndex} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>openSidebar('explorer')} onTool={openSidebar} insertTarget={insertTarget}
                     report={sourceReport} jump={jump} setJump={setJump}
                     previewData={testPayload??applied} onDeveloper={openDeveloper} />
                 <Divider share={share} setShare={setShare} />

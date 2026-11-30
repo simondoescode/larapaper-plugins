@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import {classOptions} from './framework-class-index.mjs';
 
 const blade = ['if','elseif','else','endif','unless','endunless','foreach','endforeach','forelse','empty','endforelse','isset','endisset','for','endfor','php','endphp','include','switch','case','break','endswitch','json','class','style'];
 const classes = ['view','layout','layout--col','layout--row','layout--stretch','layout--center','title','title_bar','title_bar--large','description','value','value--small','value--large','label','label--small','label--large','item','content','divider','grid','columns','column','flex','flex--col','gap','gap--small','gap--large','text--center','text--left','text--right','image','image--contain','image--cover','w--full','h--full'];
@@ -29,10 +30,14 @@ export function completionData(fixture, settings) {
     return {variables, fields};
 }
 const unique = values => [...new Set(values)];
-export function suggestions(language, context, {variables=[],fields=[]}={}) {
+export function suggestions(language, context, {variables=[],fields=[],framework='standalone',frameworkClasses}={},classContext=null) {
     if (language==='blade') {
         if (/@[\w]*$/.test(context)) return unique(blade.map(name=>'@'+name)).map(label=>({label,type:'keyword',detail:'Blade directive'}));
-        if (/class\s*=\s*["'][^"']*$/.test(context)) return classes.map(label=>({label,type:'class',detail:'TRMNL / layout class'}));
+        if(classContext||/class\s*=\s*["'][^"']*$/.test(context)){
+            const token=classContext?.token??'',existing=classContext?.existing??[];
+            if(frameworkClasses)return classOptions(frameworkClasses,token,existing,framework);
+            return classes.filter(label=>!existing.includes(label)&&label.startsWith(token)).map(label=>({label,type:'class',detail:'Generic layout hint',info:framework==='standalone'?'Standalone helper; CSS is supplied by your markup.':'Generic hint; exact availability is not verified for this framework.'}));
+        }
         if (/\$data(?:\[[^\]]*\])*\[?['"]?[\w]*$/.test(context)) {
             const root = unique(variables.map(key=>key.split('.')[0]));
             return root.map(key=>({label:"$data['"+key+"']",type:'variable',detail:'Sample JSON key'}));
