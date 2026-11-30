@@ -18,7 +18,7 @@ const requireEditor=createRequire(path.join(root,'editor','package.json'));
 const moduleUrl=p=>pathToFileURL(path.join(root,'editor',p)).href;
 const fixtures=[
  {id:'typography',source:'<div class="layout layout--col"><span class="title">Daily brief</span><span class="value">21°C</span><span class="label">Living room</span><span class="description">Updated at 09:00</span></div><div class="title_bar"><span class="title">Home</span><span class="instance">Today</span></div>'},
- {id:'clamp',source:'<div class="layout layout--col"><div style="width:100px;max-width:100px"><span id="probe" class="title" data-clamp="1" style="display:block;width:100px">A very long title that must fit inside this narrow area with an ellipsis</span></div><span class="label">Text clamping</span></div>'},
+ {id:'clamp',source:'<div class="layout layout--col"><div style="width:100px;max-width:100px"><span id="probe" data-clamp="1" style="display:block;font:16px/20px Arial,sans-serif">A very long title that must fit inside this narrow area with an ellipsis</span></div><span class="label">Text clamping</span></div>'},
  {id:'table',source:'<div class="layout layout--col"><table class="table"><thead><tr><th>Room</th><th>Temp</th></tr></thead><tbody><tr><td>Kitchen</td><td>20°C</td></tr><tr><td>Bedroom</td><td>18°C</td></tr></tbody></table></div>'},
  {id:'progress',source:'<div class="layout layout--col"><span class="title">Daily target</span><div class="progress-bar"><div class="content"><span class="label">Progress</span><span class="value value--xxsmall">65%</span></div><div class="track"><div class="fill" style="width:65%"></div></div></div><span class="label md:label--large">Responsive label</span></div>'}
 ];
@@ -63,6 +63,7 @@ function comparePixels(a,b,width,height){
  const context=await browser.newContext({deviceScaleFactor:1,serviceWorkers:'block'});
  // Serve only test modules from the checkout, not from deployed PWA assets.
  const modules=new Set(['framework.mjs','framework-runtime.mjs']);
+ await context.route(origin+'/parity-harness.html',route=>route.fulfill({contentType:'text/html',body:shell('')}));
  await context.route(origin+'/__parity/**',async route=>{
   const name=new URL(route.request().url()).pathname.split('/').pop();
   if(name==='index.html')return route.fulfill({contentType:'text/html',body:shell('')});
@@ -86,7 +87,7 @@ function comparePixels(a,b,width,height){
     const screenClass='screen screen--og screen--'+depth+'bit'+(orientation==='portrait'?' screen--portrait':'');
     const referenceBody='<div class="'+screenClass+'" style="width:'+width+'px!important;height:'+height+'px!important;padding:0!important"><div class="view view--'+size+'" style="width:100%!important;height:100%!important">'+fixture.source+'</div></div>';
     await reference.setContent(shell(referenceBody));
-    await reference.addStyleTag({content:css});
+    await reference.evaluate(css=>{const style=document.createElement('style');style.textContent=css;document.head.prepend(style);},css);
     if(runtime){
      await reference.evaluate(()=>{window.__TRMNL_FRAMEWORK_BUILD__=true;window.__TRMNL_FRAMEWORK_PARENT_TERMINALIZE__=false;});
      await reference.addScriptTag({content:js});
@@ -94,7 +95,7 @@ function comparePixels(a,b,width,height){
      assert.equal(await reference.evaluate(()=>window.TRMNL_PLUGINS_READY),true);
     }
     await settle(reference);
-    await studio.goto(origin+'/__parity/index.html');
+    await studio.goto(origin+'/parity-harness.html');
     const result=await studio.evaluate(async ({source,profile,layout,runtime,css,version})=>{
      const {frameworkDocument}=await import('/__parity/framework.mjs');
      const {runFrameworkRuntime}=await import('/__parity/framework-runtime.mjs');

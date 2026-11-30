@@ -43,8 +43,11 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
           for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
-          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" STUDIO_SCREENSHOTS="$RUNNER_TEMP/studio-screenshots" node scripts/smoke-hosted.cjs
-          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" FRAMEWORK_PARITY_DIR="$RUNNER_TEMP/framework-parity" IMAGEMAGICK_BIN=$(command -v magick || command -v convert) node scripts/framework-parity.cjs
+          smoke_status=0
+          parity_status=0
+          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" STUDIO_SCREENSHOTS="$RUNNER_TEMP/studio-screenshots" node scripts/smoke-hosted.cjs || smoke_status=$?
+          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" FRAMEWORK_PARITY_DIR="$RUNNER_TEMP/framework-parity" IMAGEMAGICK_BIN=$(command -v magick || command -v convert) node scripts/framework-parity.cjs || parity_status=$?
+          test "$smoke_status" -eq 0 && test "$parity_status" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

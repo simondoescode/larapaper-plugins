@@ -185,7 +185,7 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         const originalTitle='A very long title that must fit inside this narrow area with an ellipsis';
         await editor.click();
         await page.keyboard.press('Control+End');
-        await page.keyboard.insertText('\n<div class="layout layout--col"><div id="studio-runtime-probe" style="width:100px;max-width:100px"><span data-clamp="1" class="title" style="display:block;width:100px" onclick="document.body.setAttribute(\'data-plugin-script-ran\',\'yes\')">'+originalTitle+'</span></div></div><script>document.body.setAttribute("data-plugin-script-ran","yes")</script>');
+        await page.keyboard.insertText('\n<div class="layout layout--col"><div id="studio-runtime-probe" style="width:100px;max-width:100px"><span data-clamp="1" style="display:block;font:16px/20px Arial,sans-serif" onclick="document.body.setAttribute(\'data-plugin-script-ran\',\'yes\')">'+originalTitle+'</span></div></div><script>document.body.setAttribute("data-plugin-script-ran","yes")</script>');
         await page.context().setOffline(true);
         await page.getByRole('button',{name:'Display settings'}).click();
         await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
