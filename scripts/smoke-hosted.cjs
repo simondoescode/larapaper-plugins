@@ -160,6 +160,16 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
         await page.getByText('Framework 3.4.7 CSS loaded · local bundle · runtime JS disabled',{exact:true}).waitFor({timeout:90000});
         await page.context().setOffline(false);
+        await page.setViewportSize({width:1280,height:720});
+        await page.getByRole('navigation',{name:'Studio activity'}).getByRole('button',{name:'Components',exact:true}).click();
+        const catalogue=page.getByRole('region',{name:'Component library'});
+        await catalogue.getByRole('textbox',{name:'Search components'}).fill('Progress bar');
+        await catalogue.getByRole('button',{name:'Progress bar',exact:true}).click();
+        await catalogue.getByRole('textbox',{name:'Percent',exact:true}).fill('82');
+        await catalogue.frameLocator('iframe[title="TRMNL component example"]').getByText('82%',{exact:true}).waitFor();
+        await catalogue.getByRole('button',{name:'Insert at cursor',exact:true}).click();
+        await page.getByRole('status').filter({hasText:'Inserted into full.blade.php'}).waitFor();
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}

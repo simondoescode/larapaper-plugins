@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography, MenuItem, Alert, Chip } from '@mui/material';
+import {NativeComponentLibrary} from './native-component-library';
 import {ToolSurface} from './tool-surface';
 import { components, componentMarkup, exploreData } from './authoring.mjs';
 
-export function ComponentLibrary({onInsert,onClose,embedded=false,canInsert=true}) {
+export function ComponentLibrary({onInsert,onClose,embedded=false,canInsert=true,frameworkContext,profile,layout='full'}) {
     const [id,setId]=useState(components[0].id);
     const [fields,setFields]=useState(components[0].fields);
     const component=components.find(item=>item.id===id);
     const markup=componentMarkup(id,fields);
+    const native=frameworkContext?.version==='3.4.7';
+    if(native)return <ToolSurface embedded={embedded} title="Component library" onClose={onClose}><NativeComponentLibrary context={frameworkContext} profile={profile} layout={layout} canInsert={canInsert} onInsert={value=>{onInsert(value);if(!embedded)onClose();}}/></ToolSurface>;
     return <ToolSurface embedded={embedded} title="Component library" onClose={onClose} actions={<Button variant="contained" disabled={!canInsert} onClick={()=>{onInsert(markup);if(!embedded)onClose();}}>Insert at cursor</Button>}>
             <Stack spacing={2} sx={{pt:1}}>
                 <TextField select label="Component" value={id} onChange={event=>{const next=components.find(item=>item.id===event.target.value);setId(next.id);setFields(next.fields);}}>

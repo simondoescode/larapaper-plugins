@@ -283,7 +283,7 @@ function App() {
                 {visitedTools.search&&<Box hidden={sidebarView!=='search'}><GlobalSearch embedded active={sidebarOpen&&sidebarView==='search'} model={model} onOpen={openSearchResult}/></Box>}
                 {view&&sidebarView!=='search'&&sidebarView!=='explorer'&&<Box className="studio-insert-target"><Typography variant="caption" color="text.secondary">{bladeSelected?'Insert into '+activeFile.name:'Open an editable Blade file to insert snippets.'}</Typography>{insertNotice&&<Typography role="status" variant="caption" color="primary">{insertNotice}</Typography>}</Box>}
                 {view&&visitedTools.assets&&<Box hidden={sidebarView!=='assets'}><AssetManager key={view.plugin} embedded plugin={view.plugin} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
-                {view&&visitedTools.components&&<Box hidden={sidebarView!=='components'}><ComponentLibrary embedded canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
+                {view&&visitedTools.components&&<Box hidden={sidebarView!=='components'}><ComponentLibrary embedded frameworkContext={frameworkContext} profile={profile} layout={view.size} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
                 {view&&visitedTools.data&&<Box hidden={sidebarView!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={testPayload??applied} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
             </>} view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
