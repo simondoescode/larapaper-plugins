@@ -142,7 +142,7 @@ function App() {
         setMobileOpen(false);setMobileView('preview');
     }
     shortcutHandler.current=e=>{
-        if(tool||welcome||operation||document.querySelector('[role="dialog"][aria-modal="true"],[role="menu"]'))return;
+        if(tool||welcome||operation||document.activeElement?.closest('[role="dialog"],[role="menu"]'))return;
         const action=shortcutAction(e);if(!action)return;
         if(['save','panel','previous','next'].includes(action)&&!view)return;
         e.preventDefault();
@@ -153,7 +153,7 @@ function App() {
         else if(action==='save'){if(!loading&&selectedSource?.writable&&model.drafts[selectedSource.id]&&!model.saves[selectedSource.id]?.pending&&!model.saves[selectedSource.id]?.conflict)model.save(selectedSource);}
         else {const next=adjacentFile(visibleTabs,activeFile?.id,action==='previous'?-1:1);if(next)openWorkspaceTab(next);}
     };
-    useEffect(()=>{const listener=e=>shortcutHandler.current?.(e);window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener);},[]);
+    useEffect(()=>{const listener=e=>shortcutHandler.current?.(e);window.addEventListener('keydown',listener,true);return()=>window.removeEventListener('keydown',listener,true);},[]);
 
     useEffect(() => {
         if (!workspace) return;
