@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Box,Button,IconButton,Stack,Tab,Tabs,Tooltip,Typography,Alert} from '@mui/material';
 import {ChevronDown,ChevronUp,Maximize2,Minimize2,Trash2} from 'lucide-react';
+import {RenderProblem,RenderInspector} from './blade-debugger';
 import {PluginValidation} from './plugin-validation';
 import {TransformPlayground} from './transform-playground';
 import {TestingDialog} from './testing';
@@ -38,7 +39,7 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContex
             <Box role="tabpanel" id="dev-body-problems" aria-labelledby="dev-tab-problems" hidden={panel.tab!=='problems'}>
                 <Stack spacing={1}>
                     <Typography variant="subtitle2">Live preview problems</Typography>
-                    {!problems.length?<Typography color="text.secondary" variant="body2">No current preview errors. Run validation to check all layouts and the recipe export.</Typography>:problems.map(([key,r])=><Alert key={key} severity="error" action={r.error.file&&<Button size="small" onClick={()=>onJump(key,r.error)}>Open file</Button>}>{key} · {r.error.message}{r.error.line?' (line '+r.error.line+')':''}</Alert>)}
+                    {!problems.length?<Typography color="text.secondary" variant="body2">No current preview errors. Run validation to check all layouts and the recipe export.</Typography>:problems.map(([key,r])=><RenderProblem key={key+':'+r.error.message+':'+r.error.line} layout={key} error={r.error} source={draftText(files.find(f=>f.id===r.error.file))} onJump={error=>onJump(key,error)}/>)}
                     {visible.problems&&<PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform} profile={profile} frameworkContext={frameworkContext} previewData={transformData}/>}
                 </Stack>
             </Box>
@@ -46,6 +47,7 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContex
                 <Stack direction="row" alignItems="center" sx={{mb:1}}><Typography variant="subtitle2">Render output · current fixture</Typography><Box sx={{flex:1}}/><Button size="small" startIcon={<Trash2 size={14}/>} onClick={onClearOutput} disabled={!output.length}>Clear output</Button></Stack>
                 {!renderLog.length?<Typography color="text.secondary" variant="body2">No completed render messages yet.</Typography>:<Box component="ul" className="studio-output-log">{renderLog.map((r,i)=><li key={r.at+':'+i} className={r.error?'error':''}><time>{new Date(r.at).toLocaleTimeString()}</time> <strong>{r.key}</strong> {r.message}</li>)}</Box>}
                 <Typography variant="caption" color="text.secondary">Last 100 completed preview renders for this session. Transform console and network logs remain in Transform.</Typography>
+                {visible.output&&<RenderInspector view={view} reports={reports}/>}
             </Box>
             <Box role="tabpanel" id="dev-body-transform" aria-labelledby="dev-tab-transform" hidden={panel.tab!=='transform'}>
                 {visible.transform&&<TransformPlayground key={view.sample} transform={transform} settings={settings} fixture={fixture} applied={transformData!==undefined} onApply={onTransform} onClear={onClearTransform} onSaveFixture={onSaveFixture}/>}

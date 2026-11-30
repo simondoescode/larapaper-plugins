@@ -201,7 +201,7 @@ if ($isScreen) {
         $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
         $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size, 'trmnl' => $trmnl])->render();
     } catch (Throwable $error) {
-        if ($editing && isset($views)) {
+        if (($editing || $jsonErrors) && isset($views)) {
             while ($error instanceof ViewException && $error->getPrevious() !== null) {
                 $error = $error->getPrevious();
             }
@@ -209,6 +209,14 @@ if ($isScreen) {
             $renderLocation = $line !== null && $line <= ($sharedLines ?? 0)
                 ? ['editor' => 'shared', 'line' => $line]
                 : ['editor' => 'blade', 'line' => $line === null ? null : $line - ($sharedLines ?? 0)];
+        }
+        if ($editing || $jsonErrors) {
+            $renderLocation['exception'] = (new ReflectionClass($error))->getShortName();
+            $renderLocation['stage'] = ($renderLocation['editor'] ?? null) === 'data' ? 'fixture' : (isset($views) ? 'blade' : 'setup');
+            if (isset($compiler, $template) && $error->getFile() === $compiler->getCompiledPath($template)) {
+                $renderLocation['compiled_line'] = $error->getLine();
+                $renderLocation['mapping'] = isset($renderLocation['line']) ? 'unique-match' : 'unmapped';
+            }
         }
         $renderError = $error->getMessage();
     } finally {

@@ -188,3 +188,7 @@ The display canvas includes fit/25–200% zoom, native pixel rulers, optional 10
 Studio settings exposes theme, density, layout reset and keyboard shortcuts. Use Ctrl/Command+P to quick-open files. Production CI includes visual-review screenshots of public example plugins.
 
 Hosted Studio now builds an offline TRMNL 3.4.7 CSS/font bundle, with upstream notices and lazy decompression. Earlier versions remain online-only. See [framework compatibility](docs/framework-compatibility.md).
+
+### Blade debugger
+
+Problems now displays render stage, exception class, mapped source location and compiled PHP line when available. Expand source context or jump to the source; ambiguous Blade mappings remain explicitly unmapped. Output includes a searchable plain-text HTML snapshot from the last successful current render (up to 250,000 characters per layout). This is a diagnostic inspector, not an interactive PHP step debugger; it does not expose compiled PHP, execute inspected markup or persist snapshots. Framework/quantization timing and final DOM inspection are future profiler work.

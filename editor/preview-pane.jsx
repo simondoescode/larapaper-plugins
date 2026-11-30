@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { route } from './workspace';
 import { isHosted, previewRequest } from './transport';
+import {normalizeRenderError,debugSnapshot} from './blade-debugger.mjs';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs';
@@ -66,12 +67,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                 if (!response.ok) {
                     const detail = screenError(type.includes('application/json') ? await response.json() : null);
                     if (!request.signal.aborted) onReport(key, {
-                        sample, error: {
-                            message: detail.error,
-                            file: detail.editor === 'data' ? fixture.id : detail.editor === 'blade' ? template : detail.editor === 'shared' ? shared?.id : null,
-                            ...(detail.editor === 'data' && !detail.line && draftData !== undefined
-                                ? sampleErrorPosition(draftData) : { line: detail.line }),
-                        },
+                        sample, error: normalizeRenderError(detail,{fixture:fixture.id,template,shared:shared?.id,jsonPosition:detail.editor==='data'&&!detail.line&&draftData!==undefined?sampleErrorPosition(draftData):null}),
                     });
                     return;
                 }
@@ -79,7 +75,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                 const body = await response.text();
                 if (request.signal.aborted) return;
                 setOutput({ html: body });
-                onReport(key, { sample });
+                onReport(key, { sample, snapshot:debugSnapshot(body) });
             } catch (error) {
                 if (!request.signal.aborted) onReport(key, {
                     sample, error: { message: isHosted ? error.message : 'Could not reach the preview server.' },
