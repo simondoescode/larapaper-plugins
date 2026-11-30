@@ -7,14 +7,12 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {gunzipSync}=require('node:zlib');
 const {execFileSync}=require('node:child_process');
-const {createRequire}=require('node:module');
 const {pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'..');
 const out=process.env.FRAMEWORK_PARITY_DIR||path.join(root,'hosted','dist-parity');
 const origin=process.env.STUDIO_URL||'http://127.0.0.1:8080';
 const version='3.4.7';
 const bundle=path.join(root,'hosted','dist','framework',version);
-const requireEditor=createRequire(path.join(root,'editor','package.json'));
 const moduleUrl=p=>pathToFileURL(path.join(root,'editor',p)).href;
 const fixtures=[
  {id:'typography',source:'<div class="layout layout--col"><span class="title">Daily brief</span><span class="value">21°C</span><span class="label">Living room</span><span class="description">Updated at 09:00</span></div><div class="title_bar"><span class="title">Home</span><span class="instance">Today</span></div>'},
@@ -57,8 +55,8 @@ function comparePixels(a,b,width,height){
  const manifest=JSON.parse(await fs.readFile(path.join(bundle,'manifest.json'),'utf8'));
  const {deviceProfile,slotDimensions}=await import(moduleUrl('display-profiles.mjs'));
  const {renderEinkPng}=await import(moduleUrl('eink-magick.mjs'));
- const {initializeImageMagick}=await import(pathToFileURL(requireEditor.resolve('@imagemagick/magick-wasm')).href);
- await initializeImageMagick(await fs.readFile(requireEditor.resolve('@imagemagick/magick-wasm/magick.wasm')));
+ const {initializeParityMagick}=await import(moduleUrl('parity-magick.mjs'));
+ await initializeParityMagick();
  const browser=await chromium.launch({headless:true});
  const context=await browser.newContext({deviceScaleFactor:1,serviceWorkers:'block'});
  // Serve only test modules from the checkout, not from deployed PWA assets.
