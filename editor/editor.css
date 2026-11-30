@@ -403,3 +403,23 @@
  .studio-panel-toolbar .MuiTab-root { padding-inline:6px; font-size:10px; }
  .studio-panel-content:not([hidden]) { padding:8px; }
 }
+
+.studio-canvas-toolbar { min-height:32px; padding:3px 4px; border:1px solid var(--studio-line); background:var(--mui-palette-background-paper); }
+.studio-canvas-toolbar .MuiToggleButton-root { padding:5px; }
+.studio-canvas-toolbar .MuiInputBase-root { font-size:12px; }
+.studio-canvas-toolbar .MuiSelect-select { padding-block:5px; }
+.studio-shell .preview-displays.canvas-zoomed { overflow:auto; align-items:flex-start; }
+.studio-shell .canvas-zoomed .preview-tile { width:max-content; min-width:100%; flex:none; }
+.studio-shell .preview-displays:not(.is-comparing) .device-stage.has-zoom { display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; flex:none; container-type:normal; min-width:max-content; }
+.studio-shell .preview-displays:not(.is-comparing) .has-zoom .device-frame { width:var(--canvas-width); max-width:none; flex:none; margin-inline:auto; }
+.studio-shell .device-stage.has-rulers { padding:20px 4px 4px 24px; }
+.studio-rulers { pointer-events:none; position:absolute; inset:0; color:var(--mui-palette-text-secondary); font:9px var(--studio-mono); }
+.studio-ruler-x { position:absolute; left:0; right:0; top:-19px; height:15px; border-bottom:1px solid var(--studio-line); }
+.studio-ruler-y { position:absolute; top:0; bottom:0; left:-23px; width:19px; border-right:1px solid var(--studio-line); }
+.studio-ruler-x span { position:absolute; padding-left:2px; border-left:1px solid currentColor; height:15px; }
+.studio-ruler-y span { position:absolute; right:0; border-top:1px solid currentColor; width:100%; text-align:right; padding-right:2px; }
+.studio-safe-guide { position:absolute; border:1px dashed #b35c20; pointer-events:none; z-index:2; box-shadow:0 0 0 1px #ffffff80; }
+.studio-pixel-overlay { position:absolute; inset:0; z-index:3; cursor:crosshair; }
+.studio-pixel-crosshair { position:absolute; width:13px; height:13px; transform:translate(-50%,-50%); border:1px solid #c0521b; box-shadow:0 0 0 1px white; pointer-events:none; }
+.studio-pixel-readout { position:absolute; top:4px; left:4px; background:#24231f; color:#fff; font:10px var(--studio-mono); padding:4px; border-radius:2px; pointer-events:none; }
+.studio-ink-stats { width:100%; max-width:100%; padding:8px; margin-top:8px; border:1px solid var(--studio-line); background:var(--mui-palette-background-paper); }

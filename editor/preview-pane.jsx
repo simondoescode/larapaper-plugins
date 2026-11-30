@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan, FlaskConical, SlidersHorizontal, MoreVertical } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan, FlaskConical, SlidersHorizontal, MoreVertical, ZoomIn, ZoomOut, Ruler, Crosshair, Frame } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography, Menu, MenuItem, IconButton, Popover, Tooltip,
@@ -10,6 +10,8 @@ import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs';
 
+import {canvasPreferences,stepZoom,zoomLevels} from './display-canvas.mjs';
+import {Rulers,SafeGuides,PixelInspector,InkStats} from './display-inspector';
 import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
@@ -19,13 +21,15 @@ function screenError(detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight, canvas, inspectPixels }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined || draftShared !== undefined;
     const [output, setOutput] = useState(null);
     const [capture,setCapture]=useState(null);
     const [inspection,setInspection]=useState(null);
+    const [stats,setStats]=useState(null);
+    const onStats=useCallback(value=>setStats(value),[]);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);
     const fixtureRevision = fixture.revision;
@@ -90,8 +94,8 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const captureKey=JSON.stringify([output?.html,width,height,mode,profile.depth,highlight]);
     const currentCapture=capture?.key===captureKey?capture.data:null;
     const currentInspection=inspection?.key===captureKey?inspection.data:null;
-    const displayStyle={'--device-ratio':profile.width/profile.height,'--device-width':profile.width+'px','--slot-x':10/profile.width*100+'%','--slot-y':10/profile.height*100+'%','--gap-x':10/(profile.width-20)*100+'%','--gap-y':10/(profile.height-20)*100+'%'};
-    return <div className={'device-stage'+(mode==='comparison'||highlight?' has-inspection':'')} style={displayStyle}>
+    const displayStyle={'--canvas-width':(canvas.zoom==='fit'?profile.width:profile.width*canvas.zoom/100)+10+'px','--device-ratio':profile.width/profile.height,'--device-width':profile.width+'px','--slot-x':10/profile.width*100+'%','--slot-y':10/profile.height*100+'%','--gap-x':10/(profile.width-20)*100+'%','--gap-y':10/(profile.height-20)*100+'%'};
+    return <div className={'device-stage'+(mode==='comparison'||highlight||inspectPixels?' has-inspection':'')+(canvas.zoom!=='fit'&&!compare?' has-zoom':'')+(canvas.rulers?' has-rulers':'')} style={displayStyle}>
         <div className="device-frame">
             <div className="device-display" aria-busy={pending}>
                 <div className="device-slots" data-size={key}>
@@ -102,12 +106,16 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
                             style={{ transform: 'scale(' + scale + ')' }} />)}
+                        {canvas.guides&&<SafeGuides width={width} height={height}/>}
+                        {inspectPixels&&<PixelInspector key={captureKey} capture={currentCapture} width={width} height={height} depth={profile.depth} enabled onStats={onStats}/>}
                     </div>
                     {Array.from({ length: emptySlots }, (_, index) => <div key={index} className="empty-slot" aria-hidden="true" />)}
                 </div>
+                {canvas.rulers&&<Rulers width={profile.width} height={profile.height} scale={scale}/>}
                 {pending && <LinearProgress aria-label={'Rendering ' + label} sx={{ position: 'absolute', inset: '0 0 auto' }} />}
             </div>
         </div>
+        {inspectPixels&&<Box className="studio-ink-stats"><InkStats stats={currentCapture?stats:null} depth={profile.depth} fallback={currentCapture?.fallback}/></Box>}
         {highlight && currentInspection && <Alert severity={currentInspection.items.length?'warning':'success'} sx={{mt:1,py:0}}>{currentInspection.items.length?(currentInspection.truncated?'At least ':'')+currentInspection.items.length+' element(s) extend beyond the slot: '+[...new Set(currentInspection.items.flatMap(item=>item.edges))].join(', '):'No element overflow detected.'}</Alert>}
         {mode==='comparison' && currentCapture && <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1,mt:1,width:'100%'}}>{[['Original',currentCapture.raw],['Grayscale',currentCapture.gray],[profile.depth+'-bit e-ink',currentCapture.png]].map(([label,src])=><Box key={label} sx={{minWidth:0}}><Typography variant="caption">{label}</Typography><Box component="img" src={src} alt={title+' · '+label} sx={{width:'100%',display:'block',border:1,borderColor:'divider',bgcolor:'#fff'}}/></Box>)}<Typography variant="caption" sx={{gridColumn:'1 / -1'}}>{currentCapture.fallback?'Approximate browser fallback':'ImageMagick WASM'} · {currentCapture.dither?'Floyd–Steinberg':'No dithering'} · same source capture</Typography></Box>}
     </div>;
@@ -118,6 +126,12 @@ export function PreviewPane({
     model, reports, onReport, transformData, testPayload, onClearTest, onOpenTests, displaySettings, setDisplaySettings,
 }) {
     const [mode,setMode]=useState('html');
+    const [canvas,setCanvas]=useState(()=>{try{return canvasPreferences(localStorage.getItem('larapaper-studio-canvas-v1'));}catch{return canvasPreferences(null);}});
+    const [inspectPixels,setInspectPixels]=useState(false);
+    useEffect(()=>{try{localStorage.setItem('larapaper-studio-canvas-v1',JSON.stringify(canvas));}catch{}},[canvas]);
+    function togglePixels(){if(!inspectPixels)setMode('eink');setInspectPixels(v=>!v);}
+    function changeMode(next){setMode(next);if(next!=='eink'&&next!=='comparison')setInspectPixels(false);}
+    const effectiveCanvas=compare?{...canvas,zoom:'fit',rulers:false}:canvas;
     const {profileId,orientation,depth}=displaySettings;
     const setProfileId=profileId=>setDisplaySettings(old=>({...old,profileId}));
     const setOrientation=orientation=>setDisplaySettings(old=>({...old,orientation}));
@@ -144,7 +158,7 @@ export function PreviewPane({
                 <ToggleButton value="single" sx={{ gap: 0.75 }}><Square size={16} aria-hidden="true" />Single</ToggleButton>
                 <ToggleButton value="compare" sx={{ gap: 0.75 }}><LayoutGrid size={16} aria-hidden="true" />Compare</ToggleButton>
             </ToggleButtonGroup>
-            <Picker label="Rendering" id="rendering" value={mode} onChange={setMode} sx={{minWidth:150}} options={[{value:'html',label:'Original HTML'},{value:'gray',label:'Grayscale'},{value:'eink',label:profile.depth+'-bit e-ink'},{value:'comparison',label:'Compare renders'}]}/>
+            <Picker label="Rendering" id="rendering" value={mode} onChange={changeMode} sx={{minWidth:150}} options={[{value:'html',label:'Original HTML'},{value:'gray',label:'Grayscale'},{value:'eink',label:profile.depth+'-bit e-ink'},{value:'comparison',label:'Compare renders'}]}/>
             <Button size="small" startIcon={<SlidersHorizontal size={16}/>} aria-expanded={Boolean(settingsAnchor)} onClick={e=>setSettingsAnchor(e.currentTarget)}>Display settings{highlight?' •':''}</Button>
             <Popover anchorEl={settingsAnchor} open={Boolean(settingsAnchor)} onClose={()=>setSettingsAnchor(null)} anchorOrigin={{vertical:'bottom',horizontal:'right'}} transformOrigin={{vertical:'top',horizontal:'right'}}>
                 <Stack spacing={1.5} sx={{p:2,minWidth:240,maxWidth:'calc(100vw - 48px)'}}>
@@ -160,9 +174,20 @@ export function PreviewPane({
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
+        <Stack className="studio-canvas-toolbar" direction="row" alignItems="center" useFlexGap spacing={0.5} flexWrap="wrap">
+            <Tooltip title="Zoom out"><span><IconButton size="small" aria-label="Zoom out" disabled={compare||canvas.zoom===25} onClick={()=>setCanvas(old=>({...old,zoom:stepZoom(old.zoom,-1)}))}><ZoomOut size={16}/></IconButton></span></Tooltip>
+            <Picker label="Zoom" id="canvas-zoom" value={effectiveCanvas.zoom} onChange={zoom=>{if(!compare)setCanvas(old=>({...old,zoom}));}} sx={{minWidth:86}} options={[{value:'fit',label:'Fit'},...zoomLevels.map(n=>({value:n,label:n+'%'}))]}/>
+            <Tooltip title="Zoom in"><span><IconButton size="small" aria-label="Zoom in" disabled={compare||canvas.zoom===200} onClick={()=>setCanvas(old=>({...old,zoom:stepZoom(old.zoom,1)}))}><ZoomIn size={16}/></IconButton></span></Tooltip>
+            <Button size="small" disabled={compare} onClick={()=>setCanvas(old=>({...old,zoom:'fit'}))}>Fit</Button>
+            <Box sx={{flex:1}}/>
+            <Tooltip title="Native display rulers"><span><ToggleButton size="small" value="rulers" selected={canvas.rulers&&!compare} disabled={compare} aria-label="Show rulers" onChange={()=>setCanvas(old=>({...old,rulers:!old.rulers}))}><Ruler size={16}/></ToggleButton></span></Tooltip>
+            <Tooltip title="Illustrative 10 pixel safe-area guides"><ToggleButton size="small" value="guides" selected={canvas.guides} aria-label="Show safe-area guides" onChange={()=>setCanvas(old=>({...old,guides:!old.guides}))}><Frame size={16}/></ToggleButton></Tooltip>
+            <Tooltip title="Inspect actual e-ink capture pixels and shade distribution"><span><ToggleButton size="small" value="pixels" selected={inspectPixels&&!compare} disabled={compare} aria-label="Inspect pixels" onChange={togglePixels}><Crosshair size={16}/></ToggleButton></span></Tooltip>
+            {compare&&<Typography variant="caption" color="text.secondary">Fit · single layout for pixel inspection</Typography>}
+        </Stack>
         {testPayload!==undefined && <Alert severity="info" action={<Button size="small" onClick={onClearTest}>Restore data</Button>}>Preview source: test scenario (temporary)</Alert>}
         {testPayload===undefined && transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
-        <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
+        <div className={(compare ? 'preview-displays is-comparing' : 'preview-displays')+(effectiveCanvas.zoom!=='fit'?' canvas-zoomed':'')}>
             {layouts.map(originalLayout => {
                 const layout={...originalLayout,...slotDimensions(profile,originalLayout.key)};
                 const report = reports[layout.key];
@@ -170,7 +195,7 @@ export function PreviewPane({
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={testPayload ?? transformData ?? model.drafts[fixture.id]?.text}
                     shared={shared} draftShared={model.drafts[shared?.id]?.text}
-                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} />;
+                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} canvas={effectiveCanvas} inspectPixels={inspectPixels&&!compare} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;
                 if (compare) return <Card key={layout.key} component="figure" className="preview-tile" data-layout={layout.key}

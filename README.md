@@ -182,3 +182,5 @@ Studio file tabs now span plugins and restore per workspace, with independent pl
 Studio's activity rail now provides docked search, assets, components and data exploration. Snippets insert at the current editable Blade cursor; on phones the sidebar is a tool-selectable drawer.
 
 The bottom developer panel provides Problems, render Output, Transform and Test Results, with adjustable height, collapse and maximize controls. The active editor file remains selected.
+
+The display canvas includes fit/25–200% zoom, native pixel rulers, optional 10 px guides, raster pixel inspection and grayscale distribution/estimated darkness. Pixel analysis uses the actual preview PNG, not a physical hardware model.
