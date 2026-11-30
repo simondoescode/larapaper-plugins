@@ -186,3 +186,5 @@ The bottom developer panel provides Problems, render Output, Transform and Test 
 The display canvas includes fit/25–200% zoom, native pixel rulers, optional 10 px guides, raster pixel inspection and grayscale distribution/estimated darkness. Pixel analysis uses the actual preview PNG, not a physical hardware model.
 
 Studio settings exposes theme, density, layout reset and keyboard shortcuts. Use Ctrl/Command+P to quick-open files. Production CI includes visual-review screenshots of public example plugins.
+
+Hosted Studio now builds an offline TRMNL 3.4.7 CSS/font bundle, with upstream notices and lazy decompression. Earlier versions remain online-only. See [framework compatibility](docs/framework-compatibility.md).

@@ -12,6 +12,7 @@ import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs'
 
 import {canvasPreferences,stepZoom,zoomLevels} from './display-canvas.mjs';
 import {Rulers,SafeGuides,PixelInspector,InkStats} from './display-inspector';
+import {offlineFrameworkVersions,loadOfflineFramework} from './framework-offline.mjs';
 import {frameworkVersions,frameworkVersion,frameworkKey,frameworkDocument} from './framework.mjs';
 import { EinkPreview } from './eink-preview';
 
@@ -22,7 +23,7 @@ function screenError(detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight, canvas, inspectPixels, framework }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight, canvas, inspectPixels, framework, frameworkAsset }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined || draftShared !== undefined;
@@ -31,7 +32,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const [inspection,setInspection]=useState(null);
     const [stats,setStats]=useState(null);
     const [frameworkStatus,setFrameworkStatus]=useState(null);
-    const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,layout),[output?.html,framework,profile.width,profile.height,profile.depth,key,width,height]);
+    const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,layout,undefined,frameworkAsset?.url),[output?.html,framework,frameworkAsset?.url,profile.width,profile.height,profile.depth,key,width,height]);
     const onStats=useCallback(value=>setStats(value),[]);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);
@@ -94,7 +95,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const title = view.sampleLabel + ' · ' + label;
     const emptySlots = key === 'full' ? 0 : key === 'quadrant' ? 3 : 1;
     const pending = !report || report.pending;
-    const captureKey=JSON.stringify([output?.html,width,height,mode,profile.depth,highlight,framework]);
+    const captureKey=JSON.stringify([output?.html,width,height,mode,profile.depth,highlight,framework,frameworkAsset?.url]);
     const currentCapture=capture?.key===captureKey?capture.data:null;
     const currentInspection=inspection?.key===captureKey?inspection.data:null;
     const displayStyle={'--canvas-width':(canvas.zoom==='fit'?profile.width:profile.width*canvas.zoom/100)+10+'px','--device-ratio':profile.width/profile.height,'--device-width':profile.width+'px','--slot-x':10/profile.width*100+'%','--slot-y':10/profile.height*100+'%','--gap-x':10/(profile.width-20)*100+'%','--gap-y':10/(profile.height-20)*100+'%'};
@@ -103,7 +104,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
             <div className="device-display" aria-busy={pending}>
                 <div className="device-slots" data-size={key}>
                     <div className="screen" ref={screen}>
-                        {output?.html !== undefined && (mode!=='html'||highlight||framework!=='standalone'
+                        {output?.html !== undefined && !frameworkAsset?.pending && !frameworkAsset?.error && (mode!=='html'||highlight||framework!=='standalone'
                             ? <EinkPreview key={captureKey} html={html} title={title} width={width} height={height} scale={scale} compare={compare} mode={mode} depth={profile.depth} highlight={highlight} onFrameworkStatus={framework!=='standalone'?status=>setFrameworkStatus({key:captureKey,status}):undefined} onCapture={data=>setCapture({key:captureKey,data})} onInspection={data=>setInspection({key:captureKey,data})}/>
                             : <iframe title={title} srcDoc={output.html} width={width} height={height}
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
@@ -118,7 +119,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                 {pending && <LinearProgress aria-label={'Rendering ' + label} sx={{ position: 'absolute', inset: '0 0 auto' }} />}
             </div>
         </div>
-        {framework!=='standalone'&&<Box sx={{width:'100%',mt:0.5}}>{frameworkStatus?.key===captureKey?(frameworkStatus.status==='loaded'?<Typography variant="caption" color="text.secondary">Framework {framework} CSS loaded · runtime JS disabled</Typography>:<Alert severity="warning" sx={{py:0}}>Framework stylesheet unavailable. Preview is not framework-accurate.</Alert>):<Typography variant="caption" color="text.secondary">Loading framework {framework} CSS…</Typography>}</Box>}
+        {framework!=='standalone'&&<Box sx={{width:'100%',mt:0.5}}>{frameworkAsset?.error?<Alert severity="warning" sx={{py:0}}>Local framework bundle unavailable. Select Standalone or reload the app cache.</Alert>:frameworkStatus?.key===captureKey?(frameworkStatus.status==='loaded'?<Typography variant="caption" color="text.secondary">Framework {framework} CSS loaded · {frameworkAsset?.url?'local bundle':'online'} · runtime JS disabled</Typography>:<Alert severity="warning" sx={{py:0}}>Framework stylesheet unavailable. Preview is not framework-accurate.</Alert>):<Typography variant="caption" color="text.secondary">Loading framework {framework} CSS…</Typography>}</Box>}
         {inspectPixels&&<Box className="studio-ink-stats"><InkStats stats={currentCapture?stats:null} depth={profile.depth} fallback={currentCapture?.fallback}/></Box>}
         {highlight && currentInspection && <Alert severity={currentInspection.items.length?'warning':'success'} sx={{mt:1,py:0}}>{currentInspection.items.length?(currentInspection.truncated?'At least ':'')+currentInspection.items.length+' element(s) extend beyond the slot: '+[...new Set(currentInspection.items.flatMap(item=>item.edges))].join(', '):'No element overflow detected.'}</Alert>}
         {mode==='comparison' && currentCapture && <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1,mt:1,width:'100%'}}>{[['Original',currentCapture.raw],['Grayscale',currentCapture.gray],[profile.depth+'-bit e-ink',currentCapture.png]].map(([label,src])=><Box key={label} sx={{minWidth:0}}><Typography variant="caption">{label}</Typography><Box component="img" src={src} alt={title+' · '+label} sx={{width:'100%',display:'block',border:1,borderColor:'divider',bgcolor:'#fff'}}/></Box>)}<Typography variant="caption" sx={{gridColumn:'1 / -1'}}>{currentCapture.fallback?'Approximate browser fallback':'ImageMagick WASM'} · {currentCapture.dither?'Floyd–Steinberg':'No dithering'} · same source capture</Typography></Box>}
@@ -132,6 +133,15 @@ export function PreviewPane({
     const [mode,setMode]=useState('html');
     const [framework,setFramework]=useState(()=>{try{return frameworkVersion(localStorage.getItem(frameworkKey+':'+view.plugin));}catch{return 'standalone';}});
     useEffect(()=>{try{setFramework(frameworkVersion(localStorage.getItem(frameworkKey+':'+view.plugin)));}catch{setFramework('standalone');}},[view.plugin]);
+    const [localFramework,setLocalFramework]=useState(null);
+    const useLocal=isHosted&&offlineFrameworkVersions.includes(framework);
+    useEffect(()=>{
+        if(!useLocal)return;
+        let alive=true;setLocalFramework({version:framework,pending:true});
+        loadOfflineFramework(framework,location.href).then(url=>{if(alive)setLocalFramework({version:framework,url});}).catch(()=>{if(alive)setLocalFramework({version:framework,error:true});});
+        return()=>{alive=false;};
+    },[framework,useLocal]);
+    const frameworkAsset=useLocal?(localFramework?.version===framework?localFramework:{pending:true}):null;
     function chooseFramework(value){setFramework(value);try{localStorage.setItem(frameworkKey+':'+view.plugin,value);}catch{}}
     const [canvas,setCanvas]=useState(()=>{try{return canvasPreferences(localStorage.getItem('larapaper-studio-canvas-v1'));}catch{return canvasPreferences(null);}});
     const [inspectPixels,setInspectPixels]=useState(false);
@@ -170,8 +180,8 @@ export function PreviewPane({
             <Popover anchorEl={settingsAnchor} open={Boolean(settingsAnchor)} onClose={()=>setSettingsAnchor(null)} anchorOrigin={{vertical:'bottom',horizontal:'right'}} transformOrigin={{vertical:'top',horizontal:'right'}}>
                 <Stack spacing={1.5} sx={{p:2,minWidth:240,maxWidth:'calc(100vw - 48px)'}}>
                     <Typography variant="subtitle2">Device and diagnostics</Typography>
-                    <Picker label="Framework" id="framework-version" value={framework} onChange={chooseFramework} sx={{minWidth:200}} options={[{value:'standalone',label:'Standalone (existing markup)'},...frameworkVersions.map(v=>({value:v,label:'TRMNL '+v+' · CSS only'}))]}/>
-                    {framework!=='standalone'&&<Typography variant="caption" color="text.secondary">Downloads official CSS and fonts from trmnl.com. Experimental single-slot styling; offline assets and JavaScript layout features are not included.</Typography>}
+                    <Picker label="Framework" id="framework-version" value={framework} onChange={chooseFramework} sx={{minWidth:200}} options={[{value:'standalone',label:'Standalone (existing markup)'},...frameworkVersions.map(v=>({value:v,label:'TRMNL '+v+(isHosted&&offlineFrameworkVersions.includes(v)?' · offline CSS':' · online CSS')}))]}/>
+                    {framework!=='standalone'&&<Typography variant="caption" color="text.secondary">{useLocal?'Bundled CSS and fonts are available offline after the app cache is installed.':'Downloads official CSS and fonts from trmnl.com.'} Experimental single-slot styling; runtime JavaScript is disabled.</Typography>}
             <Picker label="Device" id="device-profile" value={profileId} onChange={id=>{setProfileId(id);setDepth(null);}} sx={{minWidth:180}} options={profiles.map(p=>({value:p.id,label:p.label}))}/>
             <Picker label="Orientation" id="orientation" value={orientation} onChange={setOrientation} sx={{minWidth:130}} options={[{value:'landscape',label:'Landscape'},{value:'portrait',label:'Portrait'}]}/>
             <Picker label="Color depth" id="color-depth" value={profile.depth} onChange={setDepth} sx={{minWidth:110}} options={[1,2,4].map(n=>({value:n,label:n+'-bit'}))}/>
@@ -204,7 +214,7 @@ export function PreviewPane({
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={testPayload ?? transformData ?? model.drafts[fixture.id]?.text}
                     shared={shared} draftShared={model.drafts[shared?.id]?.text}
-                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} canvas={effectiveCanvas} inspectPixels={inspectPixels&&!compare} framework={framework} />;
+                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} canvas={effectiveCanvas} inspectPixels={inspectPixels&&!compare} framework={framework} frameworkAsset={frameworkAsset} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;
                 if (compare) return <Card key={layout.key} component="figure" className="preview-tile" data-layout={layout.key}
