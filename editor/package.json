@@ -3,7 +3,7 @@
     "private": true,
     "scripts": {
         "build": "esbuild index.jsx --bundle --minify --jsx=automatic --loader:.woff2=dataurl --loader:.woff=dataurl --outfile=dist/app.js && node build-eink.mjs",
-        "test": "node --test eink.test.mjs transform-playground.test.mjs settings-editor.test.mjs developer-tools.test.mjs workspace-history.test.mjs eink-magick.test.mjs authoring.test.mjs display-profiles.test.mjs eink-parity.test.mjs scenarios.test.mjs productivity.test.mjs release.test.mjs render-queue.test.mjs studio.test.mjs display-canvas.test.mjs framework.test.mjs"
+        "test": "node --test eink.test.mjs transform-playground.test.mjs settings-editor.test.mjs developer-tools.test.mjs workspace-history.test.mjs eink-magick.test.mjs authoring.test.mjs display-profiles.test.mjs eink-parity.test.mjs scenarios.test.mjs productivity.test.mjs release.test.mjs render-queue.test.mjs studio.test.mjs display-canvas.test.mjs framework.test.mjs framework-components.test.mjs"
     },
     "dependencies": {
         "@codemirror/autocomplete": "6.20.4",
