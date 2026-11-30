@@ -180,24 +180,29 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.locator('.cm-tooltip-autocomplete').getByText('md:value--large',{exact:true}).waitFor();
         await page.keyboard.press('Escape');
         await page.getByRole('button',{name:'Reset',exact:true}).click();
-        // Opt in to the official layout runtime, using a draft to exercise clamping
-        // and prove that arbitrary plugin script/event handlers stay disabled.
+        // Run the pinned runtime offline. A deliberately narrow element must
+        // actually change, while plugin scripts and event handlers never run.
+        const originalTitle='A very long title that must fit inside this narrow area with an ellipsis';
         await editor.click();
         await page.keyboard.press('Control+End');
-        await page.keyboard.insertText('\n<div id="studio-runtime-probe" style="width:100px"><span data-clamp="1" class="title">A very long title that must fit inside this narrow area with an ellipsis</span></div><script>document.body.setAttribute("data-plugin-script-ran","yes")</script><img src="data:image/png;base64,invalid" onerror="document.body.setAttribute(\'data-plugin-script-ran\',\'yes\')">');
+        await page.keyboard.insertText('\n<div class="layout layout--col"><div id="studio-runtime-probe" style="width:100px;max-width:100px"><span data-clamp="1" class="title" style="display:block;width:100px" onclick="document.body.setAttribute(\'data-plugin-script-ran\',\'yes\')">'+originalTitle+'</span></div></div><script>document.body.setAttribute("data-plugin-script-ran","yes")</script>');
+        await page.context().setOffline(true);
         await page.getByRole('button',{name:'Display settings'}).click();
         await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
         await page.keyboard.press('Escape');
         await page.getByText('Framework 3.4.7 CSS loaded · local bundle · isolated runtime settled',{exact:true}).waitFor({timeout:90000});
         const rendered=page.frameLocator('.preview-pane .screen iframe').first();
-        await rendered.locator('#studio-runtime-probe').waitFor();
+        const probe=rendered.locator('#studio-runtime-probe span');
+        await probe.waitFor();
         assert.equal(await rendered.locator('body').getAttribute('data-plugin-script-ran'),null);
         assert.equal(await rendered.locator('script').count(),0);
-        assert.ok((await rendered.locator('#studio-runtime-probe span').textContent()).length<75,'Clamp should shorten long text');
-        await page.getByRole('button',{name:'Reset',exact:true}).click();
+        assert.equal(await probe.getAttribute('onclick'),null);
+        assert.ok((await probe.textContent()).length<originalTitle.length,'Clamp should shorten long text');
+        await page.context().setOffline(false);
         await page.getByRole('button',{name:'Display settings'}).click();
         await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
         await page.keyboard.press('Escape');
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}
