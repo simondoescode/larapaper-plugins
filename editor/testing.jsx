@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,LinearProgress,MenuItem,Stack,TextField,Typography} from '@mui/material';
 import {Camera,Play,Trash2} from 'lucide-react';
 import {scenarios,scenarioPayload,baselineKey} from './scenarios.mjs';
@@ -23,6 +23,7 @@ const fixtureFile=view=>view.sections.find(s=>s.key==='data').files[0];
 function Regression({result,profile,scope,onApply,frameworkContext}) {
     const {width,height}=slotDimensions(profile,result.layout.key);
     const key=baselineKey(scope,result.sample,result.scenario,result.time,result.layout.key,width,height,profile.depth,frameworkContext.key,frameworkContext.version==='standalone'?'':profile.id+':'+profile.width+'x'+profile.height);
+    const html=useMemo(()=>frameworkDocument(result.html,frameworkContext.version,profile,{...result.layout,width,height},undefined,frameworkContext.asset?.url),[result.html,result.layout.key,width,height,profile.id,profile.width,profile.height,profile.depth,frameworkContext.version,frameworkContext.asset?.url]);
     const [capture,setCapture]=useState(null);
     const [baseline,setBaseline]=useState(null);
     const [diff,setDiff]=useState(null);
@@ -60,7 +61,7 @@ function Regression({result,profile,scope,onApply,frameworkContext}) {
     return <Stack spacing={1.5}>
         <Typography variant="subtitle2">Screenshot regression · {width} × {height} · {profile.depth}-bit · {frameworkLabel(frameworkContext.version)}</Typography>
         <Box ref={parent} sx={{position:'relative',overflow:'hidden',aspectRatio:width+'/'+height,width:'100%',maxWidth:width,bgcolor:'#fff',border:1,borderColor:'divider'}} className="screen">
-            <EinkPreview html={frameworkDocument(result.html,frameworkContext.version,profile,{...result.layout,width,height},undefined,frameworkContext.asset?.url)} title="Current test render" width={width} height={height} scale={scale} compare mode="eink" depth={profile.depth} highlight onFrameworkStatus={frameworkContext.version==='standalone'?undefined:status=>{if(status!=='loaded')setMessage('Framework stylesheet unavailable; no baseline can be captured.');}} onCapture={setCapture} onInspection={setInspection}/>
+            <EinkPreview html={html} title="Current test render" width={width} height={height} scale={scale} compare mode="eink" depth={profile.depth} highlight onFrameworkStatus={frameworkContext.version==='standalone'?undefined:status=>{if(status!=='loaded')setMessage('Framework stylesheet unavailable; no baseline can be captured.');}} onCapture={setCapture} onInspection={setInspection}/>
         </Box>
         {inspection&&<Alert severity={inspection.items.length?'warning':'success'}>{inspection.items.length?inspection.items.length+' overflowing element(s) detected.':'No element overflow detected.'}</Alert>}
         {capture?.fallback&&<Alert severity="warning">Approximate browser fallback cannot be saved or compared as an ImageMagick baseline.</Alert>}
