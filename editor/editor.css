@@ -459,3 +459,16 @@
  .studio-shell .studio-panel-toolbar .MuiTabs-scrollButtons { width:18px; }
  .studio-shell .studio-editor-heading button { font-size:10px; }
 }
+
+.studio-source-toolbar { min-height:30px; border-bottom:1px solid var(--studio-line); padding-bottom:4px; }
+.studio-source-toolbar .file-name { font-size:11px; min-width:64px; }
+.studio-source-toolbar .MuiButton-root { font-size:11px; }
+.studio-shell .studio-display-controls .MuiFormControl-root { max-width:100%; }
+.studio-shell .studio-display-controls .MuiInputBase-root { font-size:12px; }
+.studio-shell .studio-display-controls .MuiToggleButton-root { padding:5px 8px; }
+.density-comfortable .studio-source-toolbar { padding-block:5px; }
+@media(max-width:767px){
+ .studio-shell .studio-source-toolbar .file-name { flex:1 1 100%; }
+ .studio-shell .studio-source-toolbar .MuiButton-root { min-height:36px; }
+ .studio-shell .studio-source-toolbar .MuiIconButton-root { min-width:36px; min-height:36px; }
+}

@@ -43,7 +43,14 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
           for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
-          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" node scripts/smoke-hosted.cjs
+          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" STUDIO_SCREENSHOTS="$RUNNER_TEMP/studio-screenshots" node scripts/smoke-hosted.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-visual-review
+          path: ${{ runner.temp }}/studio-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

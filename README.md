@@ -184,3 +184,5 @@ Studio's activity rail now provides docked search, assets, components and data e
 The bottom developer panel provides Problems, render Output, Transform and Test Results, with adjustable height, collapse and maximize controls. The active editor file remains selected.
 
 The display canvas includes fit/25–200% zoom, native pixel rulers, optional 10 px guides, raster pixel inspection and grayscale distribution/estimated darkness. Pixel analysis uses the actual preview PNG, not a physical hardware model.
+
+Studio settings exposes theme, density, layout reset and keyboard shortcuts. Use Ctrl/Command+P to quick-open files. Production CI includes visual-review screenshots of public example plugins.
