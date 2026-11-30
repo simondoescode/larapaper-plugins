@@ -1,12 +1,18 @@
 import {useEffect,useState} from 'react';
 import {frameworkVersion,frameworkKey} from './framework.mjs';
 import {offlineFrameworkVersions,loadOfflineFramework} from './framework-offline.mjs';
+import {runtimeSupported} from './framework-runtime.mjs';
 import {isHosted} from './transport';
 function stored(plugin){try{return frameworkVersion(localStorage.getItem(frameworkKey+':'+plugin));}catch{return 'standalone';}}
 export function useFrameworkContext(plugin){
     const [choice,setChoice]=useState(null);
     const version=choice&&choice.plugin===plugin?choice.version:stored(plugin);
     const local=isHosted&&offlineFrameworkVersions.includes(version);
+    const [runtimeChoice,setRuntimeChoice]=useState(null);
+    const runtimeKey=frameworkKey+':runtime:'+plugin;
+    let savedRuntime=false;try{savedRuntime=localStorage.getItem(runtimeKey)==='true';}catch{}
+    const runtime=runtimeSupported({version,local})&&(runtimeChoice?.plugin===plugin?runtimeChoice.enabled:savedRuntime);
+    function chooseRuntime(enabled){setRuntimeChoice({plugin,enabled});try{localStorage.setItem(runtimeKey,String(enabled));}catch{}}
     const [asset,setAsset]=useState(null);
     useEffect(()=>{
         if(!local)return;
@@ -21,5 +27,5 @@ export function useFrameworkContext(plugin){
         const version=frameworkVersion(value);setChoice({plugin,version});
         try{localStorage.setItem(frameworkKey+':'+plugin,version);}catch{}
     }
-    return {version,local,asset:current,status,choose,key:version==='standalone'?'standalone':version+(local?':local':':online')};
+    return {version,local,asset:current,status,choose,runtime,chooseRuntime,key:version==='standalone'?'standalone':version+(local?':local':':online')+(runtime?':runtime':'')};
 }

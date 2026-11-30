@@ -23,7 +23,7 @@ const fixtureFile=view=>view.sections.find(s=>s.key==='data').files[0];
 function Regression({result,profile,scope,onApply,frameworkContext}) {
     const {width,height}=slotDimensions(profile,result.layout.key);
     const key=baselineKey(scope,result.sample,result.scenario,result.time,result.layout.key,width,height,profile.depth,frameworkContext.key,frameworkContext.version==='standalone'?'':profile.id+':'+profile.width+'x'+profile.height);
-    const html=useMemo(()=>frameworkDocument(result.html,frameworkContext.version,profile,{...result.layout,width,height},undefined,frameworkContext.asset?.url),[result.html,result.layout.key,width,height,profile.id,profile.width,profile.height,profile.depth,frameworkContext.version,frameworkContext.asset?.url]);
+    const html=useMemo(()=>result.preparedHtml??frameworkDocument(result.html,frameworkContext.version,profile,{...result.layout,width,height},undefined,frameworkContext.asset?.url),[result.preparedHtml,result.html,result.layout.key,width,height,profile.id,profile.width,profile.height,profile.depth,frameworkContext.version,frameworkContext.asset?.url]);
     const [capture,setCapture]=useState(null);
     const [baseline,setBaseline]=useState(null);
     const [diff,setDiff]=useState(null);
@@ -59,7 +59,7 @@ function Regression({result,profile,scope,onApply,frameworkContext}) {
         observer.observe(parent.current);return()=>observer.disconnect();
     },[width]);
     return <Stack spacing={1.5}>
-        <Typography variant="subtitle2">Screenshot regression · {width} × {height} · {profile.depth}-bit · {frameworkLabel(frameworkContext.version)}</Typography>
+        <Typography variant="subtitle2">Screenshot regression · {width} × {height} · {profile.depth}-bit · {frameworkLabel(frameworkContext.version,frameworkContext.runtime)}</Typography>
         <Box ref={parent} sx={{position:'relative',overflow:'hidden',aspectRatio:width+'/'+height,width:'100%',maxWidth:width,bgcolor:'#fff',border:1,borderColor:'divider'}} className="screen">
             <EinkPreview html={html} title="Current test render" width={width} height={height} scale={scale} compare mode="eink" depth={profile.depth} highlight onFrameworkStatus={frameworkContext.version==='standalone'?undefined:status=>{if(status!=='loaded')setMessage('Framework stylesheet unavailable; no baseline can be captured.');}} onCapture={setCapture} onInspection={setInspection}/>
         </Box>
@@ -123,7 +123,7 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
                         const response=await request({screen:'1',sample:state.sample,size:layout.key},{method:'POST',signal,headers:{Accept:'application/json, text/html','Content-Type':'application/json'},body:JSON.stringify({data:payload,blade:model.drafts[layout.template]?.text,shared:model.drafts[shared?.id]?.text})});
                         const html=await response.text();
                         const measured=await measureFramework(html,{...layout,...slotDimensions(profile,layout.key)},profile,frameworkContext,signal);
-                        result={...result,payload,html,overflow:measured.overflow,asset:measured.asset};
+                        result={...result,payload,html,preparedHtml:measured.preparedHtml,overflow:measured.overflow,asset:measured.asset};
                     }catch(error){result={...result,error:error.message};}
                     if(signal.aborted)return;
                     setResults(old=>[...old,result]);setProgress({done:++done,total});
@@ -135,7 +135,7 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
     function cancel(){runRef.current?.abort();runRef.current=null;setProgress(null);}
     const chosen=results.find(r=>r.id===active);
     return <ToolSurface embedded={embedded} title="Plugin testing" onClose={onClose} maxWidth="lg"><Stack spacing={2} sx={{pt:1}}>
-            <Typography color="text.secondary" variant="body2">Run Blade with temporary data across all four layouts, then measure each using the selected framework and device. Test renders never overwrite fixtures or run live API requests. Context: {frameworkLabel(frameworkContext.version)} · {profile.width} × {profile.height} · {profile.depth}-bit.</Typography>
+            <Typography color="text.secondary" variant="body2">Run Blade with temporary data across all four layouts, then measure each using the selected framework and device. Test renders never overwrite fixtures or run live API requests. Context: {frameworkLabel(frameworkContext.version,frameworkContext.runtime)} · {profile.width} × {profile.height} · {profile.depth}-bit.</Typography>
             <Box sx={{display:'flex',flexWrap:'wrap'}}>{scenarios.map(s=><FormControlLabel key={s.id} label={s.label} control={<Checkbox checked={selected.includes(s.id)} disabled={!!progress} onChange={()=>toggle(s.id)}/>}/>)}</Box>
             <FormControlLabel label="Include all saved fixture states (up to 10)" control={<Checkbox checked={allStates} disabled={!!progress} onChange={e=>setAllStates(e.target.checked)}/>}/>
             {allStates&&states.length>10&&<Alert severity="info">Only the first 10 fixture states will be tested.</Alert>}
@@ -154,10 +154,10 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
                 <Box sx={{maxHeight:220,overflow:'auto',border:1,borderColor:'divider',borderRadius:1}}>
                     {results.map(r=><Stack key={r.id} direction="row" spacing={1} sx={{p:1,alignItems:'center',borderBottom:1,borderColor:'divider',bgcolor:active===r.id?'action.selected':undefined}}>
                         <Typography variant="body2" sx={{flex:1,overflowWrap:'anywhere'}}>{r.stateLabel} · {scenarios.find(s=>s.id===r.scenario)?.label} · {r.layout.label}{!r.error&&<Typography component="span" display="block" color={r.asset!==true||r.overflow?'warning.main':'text.secondary'} variant="caption">{r.asset!==true?'CSS/layout measurement unavailable':r.overflow?'Possible overflow':'No measured overflow'}</Typography>}{r.error&&<Typography component="span" display="block" color="error" variant="caption">{r.error}</Typography>}</Typography>
-                        <Button size="small" disabled={!!r.error} onClick={()=>setActive(r.id)}>{r.error?'Failed':'Inspect'}</Button>
+                        <Button size="small" disabled={!!r.error||Boolean(frameworkContext.runtime&&!r.preparedHtml)} onClick={()=>setActive(r.id)}>{r.error?'Failed':'Inspect'}</Button>
                     </Stack>)}
                 </Box>
             </>}
-            {chosen&&!chosen.error&&<Regression key={chosen.id} result={chosen} profile={profile} frameworkContext={frameworkContext} scope={scope} onApply={payload=>{onApply(payload);if(!embedded)onClose();}}/>}
+            {chosen&&!chosen.error&&(!frameworkContext.runtime||chosen.preparedHtml)&&<Regression key={chosen.id} result={chosen} profile={profile} frameworkContext={frameworkContext} scope={scope} onApply={payload=>{onApply(payload);if(!embedded)onClose();}}/>}
         </Stack></ToolSurface>;
 }

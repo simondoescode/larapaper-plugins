@@ -1,10 +1,13 @@
 import {frameworkDocument} from './framework.mjs';
+import {runFrameworkRuntime} from './framework-runtime.mjs';
 import {inspectOverflow} from './display-profiles.mjs';
 
-// Isolated stylesheet and layout measurement. No plugin or upstream JS execution.
-export function measureFramework(html,layout,profile,context,signal){
+// Measure the same static output that the live preview captures.
+export async function measureFramework(html,layout,profile,context,signal){
     if(context.status!=='ready')return Promise.resolve({overflow:null,asset:false});
-    const markup=frameworkDocument(html,context.version,profile,layout,undefined,context.asset?.url);
+    const wrapped=frameworkDocument(html,context.version,profile,layout,undefined,context.asset?.url);
+    const prepared=await runFrameworkRuntime(wrapped,layout,context,signal);
+    const markup=prepared.html;
     const doc=new DOMParser().parseFromString(markup,'text/html');
     doc.querySelectorAll('script, iframe, frame, object, embed, base, meta[http-equiv], form').forEach(node=>node.remove());
     const frame=document.createElement('iframe');
@@ -29,7 +32,7 @@ export function measureFramework(html,layout,profile,context,signal){
                 const found=inspectOverflow(rendered,layout.width,layout.height);
                 const candidates=[rendered.documentElement,rendered.body,...rendered.querySelectorAll('.view, .layout, .content')];
                 const overflow=found.items.length>0||candidates.some(node=>node.clientHeight>0&&node.clientWidth>0&&(node.scrollHeight>node.clientHeight+2||node.scrollWidth>node.clientWidth+2));
-                finish({overflow,asset:true});
+                finish({overflow,asset:true,preparedHtml:markup});
             }catch{cancel();}
         };
         frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;document.body.append(frame);

@@ -57,7 +57,7 @@ export function PluginValidation({ view, drafts, settings, fixture, transform, p
     const warnings = results.filter(item=>item.severity==='warning').length;
     return <Stack spacing={1.5} sx={{overflow:'auto',minHeight:0}}>
         <Typography variant="subtitle2">Plugin validation</Typography>
-        <Typography variant="body2" color="text.secondary">Check current drafts and render every layout for the selected sample. Export checks use saved files. Overflow detection is advisory. Context: {frameworkLabel(frameworkContext.version)} · {profile.width} × {profile.height} · {profile.depth}-bit{previewData!==undefined?' · temporary transform output':''}.</Typography>
+        <Typography variant="body2" color="text.secondary">Check current drafts and render every layout for the selected sample. Export checks use saved files. Overflow detection is advisory. Context: {frameworkLabel(frameworkContext.version,frameworkContext.runtime)} · {profile.width} × {profile.height} · {profile.depth}-bit{previewData!==undefined?' · temporary transform output':''}.</Typography>
         <Stack direction="row" spacing={1}>
             <Button variant="contained" startIcon={<ShieldCheck size={16}/>} disabled={busy||frameworkContext.status!=='ready'} onClick={run}>{busy?'Checking…':'Validate plugin'}</Button>
             {busy && <Button onClick={()=>{active.current?.abort();setBusy(false);}}>Cancel</Button>}

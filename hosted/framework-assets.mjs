@@ -55,6 +55,13 @@ export async function bundleFramework(output){
         }
         sources.push({url,sha256:sha(archive)});
     }
+    const runtimeUrl=origin+'/js/'+version+'/plugins.min.js';
+    const runtime=await download(runtimeUrl,2*1024*1024);
+    const runtimeText=new TextDecoder().decode(runtime);
+    if(!runtimeText.includes('terminalize')||!runtimeText.includes('TRMNL_PLUGINS_READY')||/<\/script\b/i.test(runtimeText))throw Error('Expected official TRMNL runtime JavaScript.');
+    if(!sha(runtime).startsWith('619c7a48'))throw Error('TRMNL 3.4.7 runtime checksum differs from the published release.');
+    await writeFile(join(dir,'plugins.min.js'),runtime);
+    sources.push({url:runtimeUrl,sha256:sha(runtime)});
     const bytes=await download(cssUrl);
     const raw=new TextDecoder().decode(bytes);
     if(!raw.includes('.screen')||raw.trimStart().startsWith('<'))throw Error('Expected official framework CSS.');

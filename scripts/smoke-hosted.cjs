@@ -180,6 +180,29 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.locator('.cm-tooltip-autocomplete').getByText('md:value--large',{exact:true}).waitFor();
         await page.keyboard.press('Escape');
         await page.getByRole('button',{name:'Reset',exact:true}).click();
+        // Run the pinned runtime offline. A deliberately narrow element must
+        // actually change, while plugin scripts and event handlers never run.
+        const originalTitle='A very long title that must fit inside this narrow area with an ellipsis';
+        await editor.click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.insertText('\n<div class="layout layout--col"><div id="studio-runtime-probe" style="width:100px;max-width:100px"><span data-clamp="1" style="display:block;font:16px/20px Arial,sans-serif" onclick="document.body.setAttribute(\'data-plugin-script-ran\',\'yes\')">'+originalTitle+'</span></div></div><script>document.body.setAttribute("data-plugin-script-ran","yes")</script>');
+        await page.context().setOffline(true);
+        await page.getByRole('button',{name:'Display settings'}).click();
+        await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
+        await page.keyboard.press('Escape');
+        await page.getByText('Framework 3.4.7 CSS loaded · local bundle · isolated runtime settled',{exact:true}).waitFor({timeout:90000}).catch(async error=>{console.error('Runtime diagnostics:',await page.locator('.preview-pane').innerText());throw error;});
+        const rendered=page.frameLocator('.preview-pane .screen iframe').first();
+        const probe=rendered.locator('#studio-runtime-probe span');
+        await probe.waitFor();
+        assert.equal(await rendered.locator('body').getAttribute('data-plugin-script-ran'),null);
+        assert.equal(await rendered.locator('script').count(),0);
+        assert.equal(await probe.getAttribute('onclick'),null);
+        assert.ok((await probe.textContent()).length<originalTitle.length,'Clamp should shorten long text');
+        await page.context().setOffline(false);
+        await page.getByRole('button',{name:'Display settings'}).click();
+        await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
+        await page.keyboard.press('Escape');
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}
