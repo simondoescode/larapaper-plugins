@@ -383,3 +383,23 @@
 .studio-tool-surface .MuiListItemButton-root { padding-inline:5px; align-items:flex-start; }
 .studio-tool-surface .MuiTypography-root { overflow-wrap:anywhere; }
 .studio-insert-target { display:flex; flex-direction:column; gap:3px; padding:8px 9px; background:var(--mui-palette-background-paper); border-bottom:1px solid var(--studio-line); }
+
+.studio-developer-panel { flex:0 0 auto; display:flex; flex-direction:column; min-height:0; min-width:0; border-top:1px solid var(--studio-line); background:var(--mui-palette-background-default); }
+.studio-developer-panel.is-open { flex-basis:var(--developer-height,36%); max-height:70%; }
+.studio-developer-panel.is-open.maximized { flex-basis:0; flex-grow:1; max-height:none; }
+.workspace-body:has(.studio-developer-panel.is-open.maximized) .preview-workspace { display:none; }
+.studio-panel-divider { height:5px; flex-shrink:0; cursor:row-resize; touch-action:none; }
+.studio-panel-divider:is(:hover,:focus-visible) { background:var(--mui-palette-primary-main); }
+.studio-panel-toolbar { min-height:34px; flex-shrink:0; background:var(--mui-palette-workspace-sidebar); border-bottom:1px solid var(--studio-line); padding-inline:4px; }
+.studio-panel-toolbar .MuiTab-root { font-size:11px; letter-spacing:.03em; text-transform:uppercase; min-width:0; padding-inline:10px; }
+.studio-panel-content:not([hidden]) { flex:1; min-height:0; overflow:auto; padding:10px; overscroll-behavior:contain; }
+.studio-panel-content .studio-tool-surface { padding:0; }
+.studio-output-log { padding:0; margin:0 0 8px; list-style:none; font:11px/1.7 var(--studio-mono); overflow-wrap:anywhere; }
+.studio-output-log li { border-bottom:1px solid var(--studio-line); padding:3px 0; }
+.studio-output-log time { color:var(--mui-palette-text-secondary); }
+.studio-output-log .error { color:var(--mui-palette-error-main); }
+@media(max-width:767px) {
+ .studio-developer-panel.is-open { flex-basis:min(58%,var(--developer-height,36%)); }
+ .studio-panel-toolbar .MuiTab-root { padding-inline:6px; font-size:10px; }
+ .studio-panel-content:not([hidden]) { padding:8px; }
+}

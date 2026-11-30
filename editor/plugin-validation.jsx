@@ -61,7 +61,7 @@ export function PluginValidation({ view, drafts, settings, fixture, transform })
                 try {
                     const response = await previewRequest(route({screen:'1',sample:view.sample,size:layout.key}),{
                         method:'POST',signal,headers:{'Content-Type':'application/json',Accept:'application/json, text/html'},
-                        body:JSON.stringify({blade:drafts[layout.template]?.text,data:fixture}),
+                        body:JSON.stringify({blade:drafts[layout.template]?.text,data:fixture,shared:drafts[view.sections.find(s=>s.key==='shared')?.files[0]?.id]?.text}),
                     });
                     if (!response.ok) {
                         const detail = await response.json().catch(() => null);

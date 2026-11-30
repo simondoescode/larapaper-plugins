@@ -9,7 +9,7 @@ import { isHosted, previewRequest } from './transport';
 import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs';
-import { TestingDialog } from './testing';
+
 import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
@@ -115,19 +115,18 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
 
 export function PreviewPane({
     view, layouts, compare, setCompare, chooseSize, states, chooseState, addState, renameState, deleteState,
-    model, reports, onReport, transformData,
+    model, reports, onReport, transformData, testPayload, onClearTest, onOpenTests, displaySettings, setDisplaySettings,
 }) {
     const [mode,setMode]=useState('html');
-    const [profileId,setProfileId]=useState('og');
-    const [orientation,setOrientation]=useState('landscape');
-    const [depth,setDepth]=useState(null);
+    const {profileId,orientation,depth}=displaySettings;
+    const setProfileId=profileId=>setDisplaySettings(old=>({...old,profileId}));
+    const setOrientation=orientation=>setDisplaySettings(old=>({...old,orientation}));
+    const setDepth=depth=>setDisplaySettings(old=>({...old,depth}));
     const [highlight,setHighlight]=useState(false);
-    const [testing,setTesting]=useState(false);
+
     const [settingsAnchor,setSettingsAnchor]=useState(null);
     const [stateAnchor,setStateAnchor]=useState(null);
-    const [testData,setTestData]=useState(null);
-    const testPayload=testData?.sample===view.sample?testData.payload:undefined;
-    useEffect(()=>setTestData(null),[view.sample,transformData]);
+
     const profile=deviceProfile(profileId,orientation,depth);
     const fixture = view.sections.find(section => section.key === 'data').files[0];
     const shared = view.sections.find(section => section.key === 'shared')?.files[0];
@@ -157,12 +156,11 @@ export function PreviewPane({
                     <Button onClick={()=>{setProfileId('og');setOrientation('landscape');setDepth(null);setHighlight(false);}}>Reset device settings</Button>
                 </Stack>
             </Popover>
-            <Button size="small" startIcon={<FlaskConical size={16}/>} onClick={()=>setTesting(true)}>Test</Button>
+            <Button size="small" startIcon={<FlaskConical size={16}/>} onClick={onOpenTests}>Test</Button>
             {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
                 options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
         </Stack>
-        {testing && <TestingDialog key={view.sample} view={view} model={model} states={states} profile={profile} transformData={transformData} onApply={payload=>setTestData({sample:view.sample,payload})} onClose={()=>setTesting(false)}/>}
-        {testPayload!==undefined && <Alert severity="info" action={<Button size="small" onClick={()=>setTestData(null)}>Restore data</Button>}>Preview source: test scenario (temporary)</Alert>}
+        {testPayload!==undefined && <Alert severity="info" action={<Button size="small" onClick={onClearTest}>Restore data</Button>}>Preview source: test scenario (temporary)</Alert>}
         {testPayload===undefined && transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
         <div className={compare ? 'preview-displays is-comparing' : 'preview-displays'}>
             {layouts.map(originalLayout => {

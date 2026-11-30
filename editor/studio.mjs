@@ -70,3 +70,16 @@ export function closeFileTab(tabs,id,active){
     const remaining=tabs.filter(t=>t.id!==id);
     return {remaining,next:id===active?remaining[Math.min(index,remaining.length-1)]??null:undefined};
 }
+
+export const panelKey='larapaper-studio-panel-v1';
+export const panelNames=['problems','output','transform','tests'];
+export function clampPanelHeight(value){return Number.isFinite(value)?Math.min(70,Math.max(20,Math.round(value))):36;}
+export function panelLayout(value){
+    let parsed;try{parsed=JSON.parse(value??'null');}catch{}
+    return {open:parsed?.open===true,tab:panelNames.includes(parsed?.tab)?parsed.tab:'problems',height:clampPanelHeight(parsed?.height)};
+}
+export function appendRenderOutput(log,key,report,at){
+    if(report.pending)return log;
+    const entry={key,sample:report.sample,at,error:Boolean(report.error),message:report.error?.message??'Rendered successfully.'};
+    return [...log,entry].slice(-100);
+}
