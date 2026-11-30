@@ -12,8 +12,8 @@ export function frameworkClasses(version,profile,layout){
  return {screen:['screen',...(modern?['screen--og','screen--'+profile.depth+'bit',...(profile.height>profile.width?['screen--portrait']:[])]:[])].join(' '),view:'view view--'+size};
 }
 // Render a single slot, not the full mashup. Keep existing user wrappers if present.
-export function frameworkDocument(html,version,profile,layout,Parser=globalThis.DOMParser){
- const url=frameworkUrl(version);if(!url)return html;
+export function frameworkDocument(html,version,profile,layout,Parser=globalThis.DOMParser,localUrl=null){
+ const url=localUrl??frameworkUrl(version);if(!url)return html;
  const doc=new Parser().parseFromString(html,'text/html');
  const link=doc.createElement('link');link.rel='stylesheet';link.href=url;link.crossOrigin='anonymous';link.referrerPolicy='no-referrer';link.dataset.studioFramework=version;
  doc.head.prepend(link);

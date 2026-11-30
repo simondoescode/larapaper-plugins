@@ -137,9 +137,15 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         // The active service worker must have completed its initial atomic cache.
         await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
         await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:90000});
+        await page.getByRole('button',{name:'Display settings'}).click();
+        await page.getByRole('combobox',{name:'Framework'}).click();
+        await page.getByRole('option',{name:'TRMNL 3.4.7 · offline CSS',exact:true}).click();
+        await page.keyboard.press('Escape');
+        await page.getByText('Framework 3.4.7 CSS loaded · local bundle · runtime JS disabled',{exact:true}).waitFor({timeout:90000});
         await page.context().setOffline(true);
         await page.reload({waitUntil:'domcontentloaded'});
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
+        await page.getByText('Framework 3.4.7 CSS loaded · local bundle · runtime JS disabled',{exact:true}).waitFor({timeout:90000});
         await page.context().setOffline(false);
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');

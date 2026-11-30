@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '../editor/node_modules/esbuild/lib/main.js';
 import { zipSync } from 'fflate';
+import {bundleFramework} from './framework-assets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -66,6 +67,7 @@ for(const key of ['example-daily-brief','example-energy-dashboard']) {
     const entries=await Promise.all((await filesIn(directory)).map(async path=>[relative(directory,path).replaceAll('\\','/'),await readFile(path)]));
     await writeFile(join(output,'examples',key+'.zip'),zipSync(Object.fromEntries(entries)));
 }
+await bundleFramework(output);
 const assets = await filesIn(output);
 const hash = createHash('sha256');
 for (const path of assets) hash.update(await readFile(path));
