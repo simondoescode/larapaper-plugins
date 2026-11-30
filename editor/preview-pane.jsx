@@ -14,6 +14,7 @@ import {canvasPreferences,stepZoom,zoomLevels} from './display-canvas.mjs';
 import {Rulers,SafeGuides,PixelInspector,InkStats} from './display-inspector';
 import {offlineFrameworkVersions} from './framework-offline.mjs';
 import {frameworkVersions,frameworkDocument} from './framework.mjs';
+import {useRuntimePreview} from './framework-runtime-preview';
 import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
@@ -23,7 +24,7 @@ function screenError(detail) {
     };
 }
 
-function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight, canvas, inspectPixels, framework, frameworkAsset }) {
+function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, draftShared, onReport, report, compare, mode, profile, highlight, canvas, inspectPixels, framework, frameworkAsset, frameworkContext }) {
     const { key, label, width, height, template, revision } = layout;
     const sample = view.sample;
     const hasDraft = draftBlade !== undefined || draftData !== undefined || draftShared !== undefined;
@@ -33,6 +34,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const [stats,setStats]=useState(null);
     const [frameworkStatus,setFrameworkStatus]=useState(null);
     const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,{...layout,width,height},undefined,frameworkAsset?.url),[output?.html,framework,frameworkAsset?.url,profile.width,profile.height,profile.depth,key,width,height]);
+    const runtime=useRuntimePreview(html,layout,frameworkContext);
     const onStats=useCallback(value=>setStats(value),[]);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);
@@ -95,7 +97,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const title = view.sampleLabel + ' · ' + label;
     const emptySlots = key === 'full' ? 0 : key === 'quadrant' ? 3 : 1;
     const pending = !report || report.pending;
-    const captureKey=JSON.stringify([output?.html,width,height,mode,profile.depth,highlight,framework,frameworkAsset?.url]);
+    const captureKey=JSON.stringify([output?.html,width,height,mode,profile.depth,highlight,framework,frameworkAsset?.url,frameworkContext.key,runtime.html]);
     const currentCapture=capture?.key===captureKey?capture.data:null;
     const currentInspection=inspection?.key===captureKey?inspection.data:null;
     const displayStyle={'--canvas-width':(canvas.zoom==='fit'?profile.width:profile.width*canvas.zoom/100)+10+'px','--device-ratio':profile.width/profile.height,'--device-width':profile.width+'px','--slot-x':10/profile.width*100+'%','--slot-y':10/profile.height*100+'%','--gap-x':10/(profile.width-20)*100+'%','--gap-y':10/(profile.height-20)*100+'%'};
@@ -104,8 +106,8 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
             <div className="device-display" aria-busy={pending}>
                 <div className="device-slots" data-size={key}>
                     <div className="screen" ref={screen}>
-                        {output?.html !== undefined && !frameworkAsset?.pending && !frameworkAsset?.error && (mode!=='html'||highlight||framework!=='standalone'
-                            ? <EinkPreview key={captureKey} html={html} title={title} width={width} height={height} scale={scale} compare={compare} mode={mode} depth={profile.depth} highlight={highlight} onFrameworkStatus={framework!=='standalone'?status=>setFrameworkStatus({key:captureKey,status}):undefined} onCapture={data=>setCapture({key:captureKey,data})} onInspection={data=>setInspection({key:captureKey,data})}/>
+                        {output?.html !== undefined && !frameworkAsset?.pending && !frameworkAsset?.error && !runtime.pending && !runtime.error && (mode!=='html'||highlight||framework!=='standalone'
+                            ? <EinkPreview key={captureKey} html={runtime.html} title={title} width={width} height={height} scale={scale} compare={compare} mode={mode} depth={profile.depth} highlight={highlight} onFrameworkStatus={framework!=='standalone'?status=>setFrameworkStatus({key:captureKey,status}):undefined} onCapture={data=>setCapture({key:captureKey,data})} onInspection={data=>setInspection({key:captureKey,data})}/>
                             : <iframe title={title} srcDoc={output.html} width={width} height={height}
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
@@ -119,7 +121,8 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                 {pending && <LinearProgress aria-label={'Rendering ' + label} sx={{ position: 'absolute', inset: '0 0 auto' }} />}
             </div>
         </div>
-        {framework!=='standalone'&&<Box sx={{width:'100%',mt:0.5}}>{frameworkAsset?.error?<Alert severity="warning" sx={{py:0}}>Local framework bundle unavailable. Select Standalone or reload the app cache.</Alert>:frameworkStatus?.key===captureKey?(frameworkStatus.status==='loaded'?<Typography variant="caption" color="text.secondary">Framework {framework} CSS loaded · {frameworkAsset?.url?'local bundle':'online'} · runtime JS disabled</Typography>:<Alert severity="warning" sx={{py:0}}>Framework stylesheet unavailable. Preview is not framework-accurate.</Alert>):<Typography variant="caption" color="text.secondary">Loading framework {framework} CSS…</Typography>}</Box>}
+        {framework!=='standalone'&&<Box sx={{width:'100%',mt:0.5}}>{runtime.error?<Alert severity="warning" sx={{py:0}}>Runtime failed: {runtime.error}. Disable the runtime to use CSS-only preview.</Alert>:runtime.pending&&frameworkContext.runtime&&!frameworkAsset?.error?<Typography variant="caption" color="text.secondary">Running isolated TRMNL layout…</Typography>:frameworkAsset?.error?<Alert severity="warning" sx={{py:0}}>Local framework bundle unavailable. Select Standalone or reload the app cache.</Alert>:frameworkStatus?.key===captureKey?(frameworkStatus.status==='loaded'?<Typography variant="caption" color="text.secondary">Framework {framework} CSS loaded · {frameworkAsset?.url?'local bundle':'online'} · {frameworkContext.runtime?'isolated runtime settled':'runtime JS disabled'}</Typography>:<Alert severity="warning" sx={{py:0}}>Framework stylesheet unavailable. Preview is not framework-accurate.</Alert>):<Typography variant="caption" color="text.secondary">Loading framework {framework} CSS…</Typography>}</Box>}
+        {frameworkContext.runtime&&runtime.html&&<Typography variant="caption" color="text.secondary">Runtime: {runtime.engines} engines changed content · network resources blocked during layout.</Typography>}
         {inspectPixels&&<Box className="studio-ink-stats"><InkStats stats={currentCapture?stats:null} depth={profile.depth} fallback={currentCapture?.fallback}/></Box>}
         {highlight && currentInspection && <Alert severity={currentInspection.items.length?'warning':'success'} sx={{mt:1,py:0}}>{currentInspection.items.length?(currentInspection.truncated?'At least ':'')+currentInspection.items.length+' element(s) extend beyond the slot: '+[...new Set(currentInspection.items.flatMap(item=>item.edges))].join(', '):'No element overflow detected.'}</Alert>}
         {mode==='comparison' && currentCapture && <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1,mt:1,width:'100%'}}>{[['Original',currentCapture.raw],['Grayscale',currentCapture.gray],[profile.depth+'-bit e-ink',currentCapture.png]].map(([label,src])=><Box key={label} sx={{minWidth:0}}><Typography variant="caption">{label}</Typography><Box component="img" src={src} alt={title+' · '+label} sx={{width:'100%',display:'block',border:1,borderColor:'divider',bgcolor:'#fff'}}/></Box>)}<Typography variant="caption" sx={{gridColumn:'1 / -1'}}>{currentCapture.fallback?'Approximate browser fallback':'ImageMagick WASM'} · {currentCapture.dither?'Floyd–Steinberg':'No dithering'} · same source capture</Typography></Box>}
@@ -170,7 +173,8 @@ export function PreviewPane({
                 <Stack spacing={1.5} sx={{p:2,minWidth:240,maxWidth:'calc(100vw - 48px)'}}>
                     <Typography variant="subtitle2">Device and diagnostics</Typography>
                     <Picker label="Framework" id="framework-version" value={framework} onChange={chooseFramework} sx={{minWidth:200}} options={[{value:'standalone',label:'Standalone (existing markup)'},...frameworkVersions.map(v=>({value:v,label:'TRMNL '+v+(isHosted&&offlineFrameworkVersions.includes(v)?' · offline CSS':' · online CSS')}))]}/>
-                    {framework!=='standalone'&&<Typography variant="caption" color="text.secondary">{useLocal?'Bundled CSS and fonts are available offline after the app cache is installed.':'Downloads official CSS and fonts from trmnl.com.'} Experimental single-slot styling; runtime JavaScript is disabled.</Typography>}
+                    {framework!=='standalone'&&<Typography variant="caption" color="text.secondary">{useLocal?'Bundled CSS and fonts are available offline after the app cache is installed.':'Downloads official CSS and fonts from trmnl.com.'} Experimental single-slot styling; {frameworkContext.runtime?'official layout runtime only.':'runtime JavaScript is disabled.'}</Typography>}
+                    {useLocal&&<><ToggleButton size="small" value="runtime" selected={Boolean(frameworkContext.runtime)} aria-label="Isolated framework runtime" onChange={()=>frameworkContext.chooseRuntime(!frameworkContext.runtime)}>Isolated framework runtime</ToggleButton><Typography variant="caption" color="text.secondary">Opt-in: runs official TRMNL layout engines only. Plugin scripts and runtime network access stay blocked. External images, charts and maps may differ.</Typography></>}
             <Picker label="Device" id="device-profile" value={profileId} onChange={id=>{setProfileId(id);setDepth(null);}} sx={{minWidth:180}} options={profiles.map(p=>({value:p.id,label:p.label}))}/>
             <Picker label="Orientation" id="orientation" value={orientation} onChange={setOrientation} sx={{minWidth:130}} options={[{value:'landscape',label:'Landscape'},{value:'portrait',label:'Portrait'}]}/>
             <Picker label="Color depth" id="color-depth" value={profile.depth} onChange={setDepth} sx={{minWidth:110}} options={[1,2,4].map(n=>({value:n,label:n+'-bit'}))}/>
@@ -203,7 +207,7 @@ export function PreviewPane({
                 const frame = <DeviceFrame layout={layout} view={view} fixture={fixture}
                     draftBlade={model.drafts[layout.template]?.text} draftData={testPayload ?? transformData ?? model.drafts[fixture.id]?.text}
                     shared={shared} draftShared={model.drafts[shared?.id]?.text}
-                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} canvas={effectiveCanvas} inspectPixels={inspectPixels&&!compare} framework={framework} frameworkAsset={frameworkAsset} />;
+                    onReport={onReport} report={matching} compare={compare} mode={mode} profile={profile} highlight={highlight} canvas={effectiveCanvas} inspectPixels={inspectPixels&&!compare} framework={framework} frameworkAsset={frameworkAsset} frameworkContext={frameworkContext} />;
                 const error = matching?.error && <Alert severity="error" className="preview-error">{matching.error.message}</Alert>;
                 const selected = layout.key === view.size;
                 if (compare) return <Card key={layout.key} component="figure" className="preview-tile" data-layout={layout.key}

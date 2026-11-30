@@ -180,6 +180,24 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.locator('.cm-tooltip-autocomplete').getByText('md:value--large',{exact:true}).waitFor();
         await page.keyboard.press('Escape');
         await page.getByRole('button',{name:'Reset',exact:true}).click();
+        // Opt in to the official layout runtime, using a draft to exercise clamping
+        // and prove that arbitrary plugin script/event handlers stay disabled.
+        await editor.click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.insertText('\n<div id="studio-runtime-probe" style="width:100px"><span data-clamp="1" class="title">A very long title that must fit inside this narrow area with an ellipsis</span></div><script>document.body.setAttribute("data-plugin-script-ran","yes")</script><img src="data:image/png;base64,invalid" onerror="document.body.setAttribute(\'data-plugin-script-ran\',\'yes\')">');
+        await page.getByRole('button',{name:'Display settings'}).click();
+        await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
+        await page.keyboard.press('Escape');
+        await page.getByText('Framework 3.4.7 CSS loaded · local bundle · isolated runtime settled',{exact:true}).waitFor({timeout:90000});
+        const rendered=page.frameLocator('.preview-pane .screen iframe').first();
+        await rendered.locator('#studio-runtime-probe').waitFor();
+        assert.equal(await rendered.locator('body').getAttribute('data-plugin-script-ran'),null);
+        assert.equal(await rendered.locator('script').count(),0);
+        assert.ok((await rendered.locator('#studio-runtime-probe span').textContent()).length<75,'Clamp should shorten long text');
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
+        await page.getByRole('button',{name:'Display settings'}).click();
+        await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
+        await page.keyboard.press('Escape');
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}
