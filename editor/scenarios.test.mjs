@@ -30,3 +30,10 @@ test('baseline keys isolate workspace, scenario, time, layout and profile',()=>{
     const args=['folder-a','calendar/sample','original','','full',800,480,2];
     for(let i=0;i<args.length;i++){const copy=[...args];copy[i]='different';assert.notEqual(baselineKey(...args),baselineKey(...copy));}
 });
+
+test('framework and device baseline keys do not mix with standalone or other versions',()=>{
+ const args=['local','a/b','original','','full',800,480,2];
+ assert.equal(baselineKey(...args),baselineKey(...args,'standalone'));
+ assert.notEqual(baselineKey(...args),baselineKey(...args,'3.4.7:local','og:800x480'));
+ assert.notEqual(baselineKey(...args,'3.4.7:local','og:800x480'),baselineKey(...args,'3.4.7:online','og:800x480'));
+});

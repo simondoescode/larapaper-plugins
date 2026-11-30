@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { ActivityRail, LayoutControls, MobileNav, StudioStatus, StudioMark, FileTabs } from './studio-shell';
 import { StudioSettings } from './studio-settings';
+import { useFrameworkContext } from './framework-context';
 import { DeveloperPanel } from './developer-panel';
 import { deviceProfile } from './display-profiles.mjs';
 import { shortcutAction, adjacentFile, panelKey, panelLayout, appendRenderOutput, studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
@@ -95,6 +96,7 @@ function App() {
     useEffect(()=>remember(panelKey,JSON.stringify(panel)),[panel]);
     const [displaySettings,setDisplaySettings]=useState({profileId:'og',orientation:'landscape',depth:null});
     const profile=deviceProfile(displaySettings.profileId,displaySettings.orientation,displaySettings.depth);
+    const frameworkContext=useFrameworkContext(view?.plugin);
     const [testData,setTestData]=useState(null);
     const testPayload=testData?.sample===view?.sample?testData?.payload:undefined;
     useEffect(()=>setTestData(null),[view?.sample,applied]);
@@ -328,9 +330,9 @@ function App() {
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
                     chooseSize={chooseSize} states={active.states}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)} renameState={() => manage('rename-state', active)} deleteState={() => manage('delete-state', active)}
-                    model={model} reports={reports} onReport={onReport} transformData={applied} testPayload={testPayload} onClearTest={()=>setTestData(null)} onOpenTests={()=>openDeveloper('tests')} displaySettings={displaySettings} setDisplaySettings={setDisplaySettings} />
+                    model={model} reports={reports} onReport={onReport} transformData={applied} testPayload={testPayload} onClearTest={()=>setTestData(null)} onOpenTests={()=>openDeveloper('tests')} displaySettings={displaySettings} setDisplaySettings={setDisplaySettings} frameworkContext={frameworkContext} />
             </Box>}
-            {view&&<DeveloperPanel key={view.sample} view={view} model={model} panel={panel} onPanel={setPanel} profile={profile} states={active.states} reports={reports} output={output} onClearOutput={()=>setOutput([])} onJump={jumpToProblem} transformData={applied} onTransform={applyTransform} onClearTransform={()=>setTransformPreview(null)} onSaveFixture={view.canAddState?data=>manage('create-state',active,data):undefined} onTestApply={payload=>setTestData({sample:view.sample,payload})}/>}
+            {view&&<DeveloperPanel key={view.sample} view={view} model={model} panel={panel} onPanel={setPanel} profile={profile} frameworkContext={frameworkContext} states={active.states} reports={reports} output={output} onClearOutput={()=>setOutput([])} onJump={jumpToProblem} transformData={applied} onTransform={applyTransform} onClearTransform={()=>setTransformPreview(null)} onSaveFixture={view.canAddState?data=>manage('create-state',active,data):undefined} onTestApply={payload=>setTestData({sample:view.sample,payload})}/>}
             {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>openSidebar('explorer')}/>}
             <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>openDeveloper('problems')}/>
         </Box>

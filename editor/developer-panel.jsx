@@ -7,7 +7,7 @@ import {TestingDialog} from './testing';
 import {fileDraft} from './workspace';
 import {clampPanelHeight} from './studio.mjs';
 
-export function DeveloperPanel({view,model,panel,onPanel,profile,states,reports,output,onClearOutput,onJump,transformData,onTransform,onClearTransform,onSaveFixture,onTestApply}){
+export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContext,states,reports,output,onClearOutput,onJump,transformData,onTransform,onClearTransform,onSaveFixture,onTestApply}){
     const [maximized,setMaximized]=useState(false);
     const [visited,setVisited]=useState({});
     useEffect(()=>{if(panel.open)setVisited(old=>old[panel.tab]?old:{...old,[panel.tab]:true});else setMaximized(false);},[panel.open,panel.tab]);
@@ -39,7 +39,7 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,states,reports,
                 <Stack spacing={1}>
                     <Typography variant="subtitle2">Live preview problems</Typography>
                     {!problems.length?<Typography color="text.secondary" variant="body2">No current preview errors. Run validation to check all layouts and the recipe export.</Typography>:problems.map(([key,r])=><Alert key={key} severity="error" action={r.error.file&&<Button size="small" onClick={()=>onJump(key,r.error)}>Open file</Button>}>{key} · {r.error.message}{r.error.line?' (line '+r.error.line+')':''}</Alert>)}
-                    {visible.problems&&<PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform}/>}
+                    {visible.problems&&<PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform} profile={profile} frameworkContext={frameworkContext} previewData={transformData}/>}
                 </Stack>
             </Box>
             <Box role="tabpanel" id="dev-body-output" aria-labelledby="dev-tab-output" hidden={panel.tab!=='output'}>
@@ -51,7 +51,7 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,states,reports,
                 {visible.transform&&<TransformPlayground key={view.sample} transform={transform} settings={settings} fixture={fixture} applied={transformData!==undefined} onApply={onTransform} onClear={onClearTransform} onSaveFixture={onSaveFixture}/>}
             </Box>
             <Box role="tabpanel" id="dev-body-tests" aria-labelledby="dev-tab-tests" hidden={panel.tab!=='tests'}>
-                {visible.tests&&<TestingDialog key={view.sample} embedded view={view} model={model} states={states} profile={profile} transformData={transformData} onApply={onTestApply}/>}
+                {visible.tests&&<TestingDialog key={JSON.stringify([view.sample,frameworkContext.key,profile.id,profile.width,profile.height,profile.depth])} embedded view={view} model={model} states={states} profile={profile} frameworkContext={frameworkContext} transformData={transformData} onApply={onTestApply}/>}
             </Box>
         </Box>
     </Box>;

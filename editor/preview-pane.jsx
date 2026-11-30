@@ -12,8 +12,8 @@ import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs'
 
 import {canvasPreferences,stepZoom,zoomLevels} from './display-canvas.mjs';
 import {Rulers,SafeGuides,PixelInspector,InkStats} from './display-inspector';
-import {offlineFrameworkVersions,loadOfflineFramework} from './framework-offline.mjs';
-import {frameworkVersions,frameworkVersion,frameworkKey,frameworkDocument} from './framework.mjs';
+import {offlineFrameworkVersions} from './framework-offline.mjs';
+import {frameworkVersions,frameworkDocument} from './framework.mjs';
 import { EinkPreview } from './eink-preview';
 
 function screenError(detail) {
@@ -32,7 +32,7 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     const [inspection,setInspection]=useState(null);
     const [stats,setStats]=useState(null);
     const [frameworkStatus,setFrameworkStatus]=useState(null);
-    const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,layout,undefined,frameworkAsset?.url),[output?.html,framework,frameworkAsset?.url,profile.width,profile.height,profile.depth,key,width,height]);
+    const html=useMemo(()=>output?.html===undefined?undefined:frameworkDocument(output.html,framework,profile,{...layout,width,height},undefined,frameworkAsset?.url),[output?.html,framework,frameworkAsset?.url,profile.width,profile.height,profile.depth,key,width,height]);
     const onStats=useCallback(value=>setStats(value),[]);
     const screen = useRef(null);
     const [scale, setScale] = useState(1);
@@ -128,21 +128,10 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
 
 export function PreviewPane({
     view, layouts, compare, setCompare, chooseSize, states, chooseState, addState, renameState, deleteState,
-    model, reports, onReport, transformData, testPayload, onClearTest, onOpenTests, displaySettings, setDisplaySettings,
+    model, reports, onReport, transformData, testPayload, onClearTest, onOpenTests, displaySettings, setDisplaySettings, frameworkContext,
 }) {
     const [mode,setMode]=useState('html');
-    const [framework,setFramework]=useState(()=>{try{return frameworkVersion(localStorage.getItem(frameworkKey+':'+view.plugin));}catch{return 'standalone';}});
-    useEffect(()=>{try{setFramework(frameworkVersion(localStorage.getItem(frameworkKey+':'+view.plugin)));}catch{setFramework('standalone');}},[view.plugin]);
-    const [localFramework,setLocalFramework]=useState(null);
-    const useLocal=isHosted&&offlineFrameworkVersions.includes(framework);
-    useEffect(()=>{
-        if(!useLocal)return;
-        let alive=true;setLocalFramework({version:framework,pending:true});
-        loadOfflineFramework(framework,location.href).then(url=>{if(alive)setLocalFramework({version:framework,url});}).catch(()=>{if(alive)setLocalFramework({version:framework,error:true});});
-        return()=>{alive=false;};
-    },[framework,useLocal]);
-    const frameworkAsset=useLocal?(localFramework?.version===framework?localFramework:{pending:true}):null;
-    function chooseFramework(value){setFramework(value);try{localStorage.setItem(frameworkKey+':'+view.plugin,value);}catch{}}
+    const {version:framework,local:useLocal,asset:frameworkAsset,choose:chooseFramework}=frameworkContext;
     const [canvas,setCanvas]=useState(()=>{try{return canvasPreferences(localStorage.getItem('larapaper-studio-canvas-v1'));}catch{return canvasPreferences(null);}});
     const [inspectPixels,setInspectPixels]=useState(false);
     useEffect(()=>{try{localStorage.setItem('larapaper-studio-canvas-v1',JSON.stringify(canvas));}catch{}},[canvas]);

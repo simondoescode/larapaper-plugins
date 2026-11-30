@@ -52,6 +52,8 @@ export function pixelDiff(before,after,threshold=0) {
     }
     return {changed,total:before.length/4,percent:changed/(before.length/4)*100,meanDelta:absolute/(before.length/4),diff};
 }
-export function baselineKey(scope,sample,scenario,time,layout,width,height,depth) {
-    return JSON.stringify([scope,sample,scenario,time,layout,width,height,depth]);
+export function baselineKey(scope,sample,scenario,time,layout,width,height,depth,framework='standalone',device='') {
+    // Preserve old standalone keys for the original default device; separate framework contexts.
+    const base=[scope,sample,scenario,time,layout,width,height,depth];
+    return JSON.stringify(framework==='standalone'&&!device?base:[...base,framework,device]);
 }

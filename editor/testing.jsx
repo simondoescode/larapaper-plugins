@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,LinearProgress,MenuItem,Stack,TextField,Typography} from '@mui/material';
 import {Camera,Play,Trash2} from 'lucide-react';
 import {scenarios,scenarioPayload,baselineKey} from './scenarios.mjs';
@@ -7,6 +7,8 @@ import {route,fileDraft} from './workspace';
 import {hosted,previewRequest} from './transport';
 import {slotDimensions} from './display-profiles.mjs';
 import {EinkPreview} from './eink-preview';
+import {frameworkDocument,frameworkLabel} from './framework.mjs';
+import {measureFramework} from './framework-measure';
 import {ToolSurface} from './tool-surface';
 
 async function request(params,options) {
@@ -18,9 +20,10 @@ async function request(params,options) {
     return response;
 }
 const fixtureFile=view=>view.sections.find(s=>s.key==='data').files[0];
-function Regression({result,profile,scope,onApply}) {
+function Regression({result,profile,scope,onApply,frameworkContext}) {
     const {width,height}=slotDimensions(profile,result.layout.key);
-    const key=baselineKey(scope,result.sample,result.scenario,result.time,result.layout.key,width,height,profile.depth);
+    const key=baselineKey(scope,result.sample,result.scenario,result.time,result.layout.key,width,height,profile.depth,frameworkContext.key,frameworkContext.version==='standalone'?'':profile.id+':'+profile.width+'x'+profile.height);
+    const html=useMemo(()=>frameworkDocument(result.html,frameworkContext.version,profile,{...result.layout,width,height},undefined,frameworkContext.asset?.url),[result.html,result.layout.key,width,height,profile.id,profile.width,profile.height,profile.depth,frameworkContext.version,frameworkContext.asset?.url]);
     const [capture,setCapture]=useState(null);
     const [baseline,setBaseline]=useState(null);
     const [diff,setDiff]=useState(null);
@@ -56,9 +59,9 @@ function Regression({result,profile,scope,onApply}) {
         observer.observe(parent.current);return()=>observer.disconnect();
     },[width]);
     return <Stack spacing={1.5}>
-        <Typography variant="subtitle2">Screenshot regression · {width} × {height} · {profile.depth}-bit</Typography>
+        <Typography variant="subtitle2">Screenshot regression · {width} × {height} · {profile.depth}-bit · {frameworkLabel(frameworkContext.version)}</Typography>
         <Box ref={parent} sx={{position:'relative',overflow:'hidden',aspectRatio:width+'/'+height,width:'100%',maxWidth:width,bgcolor:'#fff',border:1,borderColor:'divider'}} className="screen">
-            <EinkPreview html={result.html} title="Current test render" width={width} height={height} scale={scale} compare mode="eink" depth={profile.depth} highlight onCapture={setCapture} onInspection={setInspection}/>
+            <EinkPreview html={html} title="Current test render" width={width} height={height} scale={scale} compare mode="eink" depth={profile.depth} highlight onFrameworkStatus={frameworkContext.version==='standalone'?undefined:status=>{if(status!=='loaded')setMessage('Framework stylesheet unavailable; no baseline can be captured.');}} onCapture={setCapture} onInspection={setInspection}/>
         </Box>
         {inspection&&<Alert severity={inspection.items.length?'warning':'success'}>{inspection.items.length?inspection.items.length+' overflowing element(s) detected.':'No element overflow detected.'}</Alert>}
         {capture?.fallback&&<Alert severity="warning">Approximate browser fallback cannot be saved or compared as an ImageMagick baseline.</Alert>}
@@ -78,7 +81,7 @@ function Regression({result,profile,scope,onApply}) {
         </Box>}
     </Stack>;
 }
-export function TestingDialog({view,model,states,profile,transformData,onApply,onClose,embedded=false}) {
+export function TestingDialog({view,model,states,profile,frameworkContext,transformData,onApply,onClose,embedded=false}) {
     const [selected,setSelected]=useState(['original','empty','missing','nulls','long','large','error']);
     const [allStates,setAllStates]=useState(false);
     const [time,setTime]=useState('');
@@ -91,7 +94,7 @@ export function TestingDialog({view,model,states,profile,transformData,onApply,o
     useEffect(()=>()=>runRef.current?.abort(),[]);
     function toggle(id){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
     async function run() {
-        if(runRef.current)return;
+        if(runRef.current||frameworkContext.status!=='ready')return;
         const controller=new AbortController();runRef.current=controller;
         const signal=controller.signal;
         setResults([]);setActive('');setError('');setProgress({done:0,total:0});
@@ -118,7 +121,9 @@ export function TestingDialog({view,model,states,profile,transformData,onApply,o
                         const payload=scenarioPayload(source,scenario,time);
                         const shared=view.sections.find(s=>s.key==='shared')?.files[0];
                         const response=await request({screen:'1',sample:state.sample,size:layout.key},{method:'POST',signal,headers:{Accept:'application/json, text/html','Content-Type':'application/json'},body:JSON.stringify({data:payload,blade:model.drafts[layout.template]?.text,shared:model.drafts[shared?.id]?.text})});
-                        result={...result,payload,html:await response.text()};
+                        const html=await response.text();
+                        const measured=await measureFramework(html,{...layout,...slotDimensions(profile,layout.key)},profile,frameworkContext,signal);
+                        result={...result,payload,html,overflow:measured.overflow,asset:measured.asset};
                     }catch(error){result={...result,error:error.message};}
                     if(signal.aborted)return;
                     setResults(old=>[...old,result]);setProgress({done:++done,total});
@@ -130,28 +135,29 @@ export function TestingDialog({view,model,states,profile,transformData,onApply,o
     function cancel(){runRef.current?.abort();runRef.current=null;setProgress(null);}
     const chosen=results.find(r=>r.id===active);
     return <ToolSurface embedded={embedded} title="Plugin testing" onClose={onClose} maxWidth="lg"><Stack spacing={2} sx={{pt:1}}>
-            <Typography color="text.secondary" variant="body2">Run the actual Blade renderer with temporary data across all four layouts. Test renders never overwrite fixtures or run live API requests.</Typography>
+            <Typography color="text.secondary" variant="body2">Run Blade with temporary data across all four layouts, then measure each using the selected framework and device. Test renders never overwrite fixtures or run live API requests. Context: {frameworkLabel(frameworkContext.version)} · {profile.width} × {profile.height} · {profile.depth}-bit.</Typography>
             <Box sx={{display:'flex',flexWrap:'wrap'}}>{scenarios.map(s=><FormControlLabel key={s.id} label={s.label} control={<Checkbox checked={selected.includes(s.id)} disabled={!!progress} onChange={()=>toggle(s.id)}/>}/>)}</Box>
             <FormControlLabel label="Include all saved fixture states (up to 10)" control={<Checkbox checked={allStates} disabled={!!progress} onChange={e=>setAllStates(e.target.checked)}/>}/>
             {allStates&&states.length>10&&<Alert severity="info">Only the first 10 fixture states will be tested.</Alert>}
             <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap:'wrap',alignItems:'center'}}>
                 <TextField type="datetime-local" label="Simulated date and time (UTC)" value={time} disabled={!!progress} onChange={e=>setTime(e.target.value)} slotProps={{inputLabel:{shrink:true}}} size="small"/>
                 <Button disabled={!!progress||!time} onClick={()=>setTime('')}>Use fixture time</Button>
-                <Button variant="contained" startIcon={<Play size={16}/>} disabled={!!progress||!selected.length} onClick={run}>Run tests</Button>
+                <Button variant="contained" startIcon={<Play size={16}/>} disabled={!!progress||!selected.length||frameworkContext.status!=='ready'} onClick={run}>Run tests</Button>
                 {progress&&<Button onClick={cancel}>Cancel</Button>}
             </Stack>
             <Typography variant="caption" color="text.secondary">Time overrides TRMNL system.timestamp_utc only; native PHP clocks, JavaScript and upstream event dates are not frozen. A simulated API error is a fixture, not a network failure.</Typography>
+            {frameworkContext.status!=='ready'&&<Alert severity="warning">Selected framework bundle is {frameworkContext.status}.</Alert>}
             {error&&<Alert severity="error">{error}</Alert>}
             {progress&&<><LinearProgress variant={progress.total?'determinate':'indeterminate'} value={progress.total?progress.done/progress.total*100:0}/><Typography variant="caption">{progress.done} / {progress.total} rendered</Typography></>}
             {results.length>0&&<>
-                <Alert severity={results.some(r=>r.error)?'warning':'success'}>{results.filter(r=>!r.error).length} rendered successfully · {results.filter(r=>r.error).length} errors{progress?' · running':''}. Successful rendering does not guarantee correct content or layout.</Alert>
+                <Alert severity={results.some(r=>r.error||r.asset!==true||r.overflow)?'warning':'success'}>{results.filter(r=>!r.error).length} rendered successfully · {results.filter(r=>r.error).length} errors · {results.filter(r=>!r.error&&(r.asset!==true||r.overflow)).length} layout warnings{progress?' · running':''}. Successful rendering does not guarantee correct content or layout.</Alert>
                 <Box sx={{maxHeight:220,overflow:'auto',border:1,borderColor:'divider',borderRadius:1}}>
                     {results.map(r=><Stack key={r.id} direction="row" spacing={1} sx={{p:1,alignItems:'center',borderBottom:1,borderColor:'divider',bgcolor:active===r.id?'action.selected':undefined}}>
-                        <Typography variant="body2" sx={{flex:1,overflowWrap:'anywhere'}}>{r.stateLabel} · {scenarios.find(s=>s.id===r.scenario)?.label} · {r.layout.label}{r.error&&<Typography component="span" display="block" color="error" variant="caption">{r.error}</Typography>}</Typography>
+                        <Typography variant="body2" sx={{flex:1,overflowWrap:'anywhere'}}>{r.stateLabel} · {scenarios.find(s=>s.id===r.scenario)?.label} · {r.layout.label}{!r.error&&<Typography component="span" display="block" color={r.asset!==true||r.overflow?'warning.main':'text.secondary'} variant="caption">{r.asset!==true?'CSS/layout measurement unavailable':r.overflow?'Possible overflow':'No measured overflow'}</Typography>}{r.error&&<Typography component="span" display="block" color="error" variant="caption">{r.error}</Typography>}</Typography>
                         <Button size="small" disabled={!!r.error} onClick={()=>setActive(r.id)}>{r.error?'Failed':'Inspect'}</Button>
                     </Stack>)}
                 </Box>
             </>}
-            {chosen&&!chosen.error&&<Regression key={chosen.id} result={chosen} profile={profile} scope={scope} onApply={payload=>{onApply(payload);if(!embedded)onClose();}}/>}
+            {chosen&&!chosen.error&&<Regression key={chosen.id} result={chosen} profile={profile} frameworkContext={frameworkContext} scope={scope} onApply={payload=>{onApply(payload);if(!embedded)onClose();}}/>}
         </Stack></ToolSurface>;
 }

@@ -5,46 +5,15 @@ import { validateSources, isZip } from './plugin-validation.mjs';
 import { fileDraft, route } from './workspace';
 import { previewRequest } from './transport';
 
-async function measureOverflow(html, layout, signal) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('script, iframe, frame, object, embed, base, meta[http-equiv], form').forEach(node => node.remove());
-    const frame = document.createElement('iframe');
-    frame.setAttribute('sandbox','allow-same-origin');
-    frame.setAttribute('referrerpolicy','no-referrer');
-    frame.title = 'Validation measurement';
-    frame.tabIndex = -1;
-    frame.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;border:0;pointer-events:none;width:'+layout.width+'px;height:'+layout.height+'px';
-    return new Promise(resolve => {
-        let timer;
-        const finish = result => {
-            clearTimeout(timer); signal.removeEventListener('abort', cancel); frame.remove(); resolve(result);
-        };
-        const cancel = () => finish(null);
-        if (signal.aborted) return cancel();
-        signal.addEventListener('abort',cancel,{once:true});
-        timer = setTimeout(cancel, 4000);
-        frame.onload = async () => {
-            try {
-                const rendered = frame.contentDocument;
-                if (!rendered?.body) return finish(null);
-                await rendered.fonts?.ready;
-                if (signal.aborted) return finish(null);
-                const candidates = [rendered.documentElement, rendered.body, ...rendered.querySelectorAll('.view, .layout, .content')];
-                const overflow = candidates.some(node => node.clientHeight > 0 && node.clientWidth > 0 &&
-                    (node.scrollHeight > node.clientHeight + 2 || node.scrollWidth > node.clientWidth + 2));
-                finish(overflow);
-            } catch { finish(null); }
-        };
-        frame.srcdoc = '<!doctype html>' + doc.documentElement.outerHTML;
-        document.body.append(frame);
-    });
-}
+import {measureFramework} from './framework-measure';
+import {frameworkLabel} from './framework.mjs';
+import {slotDimensions} from './display-profiles.mjs';
 
-export function PluginValidation({ view, drafts, settings, fixture, transform }) {
+export function PluginValidation({ view, drafts, settings, fixture, transform, profile, frameworkContext, previewData }) {
     const [results,setResults] = useState([]);
     const [busy,setBusy] = useState(false);
     const active = useRef(null);
-    const signature = JSON.stringify([view.sample,view.layouts,settings,fixture,transform,drafts]);
+    const signature = JSON.stringify([view.sample,view.layouts,settings,fixture,transform,drafts,profile,frameworkContext.key,frameworkContext.status,previewData]);
     useEffect(() => { active.current?.abort(); setBusy(false); setResults([]); return () => active.current?.abort(); }, [signature]);
     async function run() {
         active.current?.abort();
@@ -61,13 +30,15 @@ export function PluginValidation({ view, drafts, settings, fixture, transform })
                 try {
                     const response = await previewRequest(route({screen:'1',sample:view.sample,size:layout.key}),{
                         method:'POST',signal,headers:{'Content-Type':'application/json',Accept:'application/json, text/html'},
-                        body:JSON.stringify({blade:drafts[layout.template]?.text,data:fixture,shared:drafts[view.sections.find(s=>s.key==='shared')?.files[0]?.id]?.text}),
+                        body:JSON.stringify({blade:drafts[layout.template]?.text,data:previewData??fixture,shared:drafts[view.sections.find(s=>s.key==='shared')?.files[0]?.id]?.text}),
                     });
                     if (!response.ok) {
                         const detail = await response.json().catch(() => null);
                         throw new Error(detail?.error || 'Renderer returned HTTP ' + response.status);
                     }
-                    const overflow = await measureOverflow(await response.text(),layout,signal);
+                    const measured=await measureFramework(await response.text(),{...layout,...slotDimensions(profile,layout.key)},profile,frameworkContext,signal);
+                    if(measured.asset===false){add({severity:'warning',label:layout.label,message:'Blade rendered, but the selected framework stylesheet could not load.'});continue;}
+                    const overflow=measured.overflow;
                     add({severity:overflow === false ? 'success' : 'warning',label:layout.label,message:overflow === true
                         ? 'Rendered, but possible layout overflow detected.' : overflow === null ? 'Rendered; overflow could not be measured.' : 'Rendered; no measured overflow.'});
                 } catch(error) { add({severity:'error',label:layout.label,message:error.message}); }
@@ -86,11 +57,12 @@ export function PluginValidation({ view, drafts, settings, fixture, transform })
     const warnings = results.filter(item=>item.severity==='warning').length;
     return <Stack spacing={1.5} sx={{overflow:'auto',minHeight:0}}>
         <Typography variant="subtitle2">Plugin validation</Typography>
-        <Typography variant="body2" color="text.secondary">Check current drafts and render every layout for the selected sample. Export checks use saved files. Overflow detection is advisory.</Typography>
+        <Typography variant="body2" color="text.secondary">Check current drafts and render every layout for the selected sample. Export checks use saved files. Overflow detection is advisory. Context: {frameworkLabel(frameworkContext.version)} · {profile.width} × {profile.height} · {profile.depth}-bit{previewData!==undefined?' · temporary transform output':''}.</Typography>
         <Stack direction="row" spacing={1}>
-            <Button variant="contained" startIcon={<ShieldCheck size={16}/>} disabled={busy} onClick={run}>{busy?'Checking…':'Validate plugin'}</Button>
+            <Button variant="contained" startIcon={<ShieldCheck size={16}/>} disabled={busy||frameworkContext.status!=='ready'} onClick={run}>{busy?'Checking…':'Validate plugin'}</Button>
             {busy && <Button onClick={()=>{active.current?.abort();setBusy(false);}}>Cancel</Button>}
         </Stack>
+        {frameworkContext.status!=='ready'&&<Alert severity="warning">Selected framework bundle is {frameworkContext.status}. Validation is unavailable until it loads.</Alert>}
         {busy && <LinearProgress aria-label="Validating plugin"/>}
         {!busy && results.length>0 && <Alert severity={errors?'error':warnings?'warning':'success'}>{errors} errors · {warnings} warnings</Alert>}
         {results.map((item,index)=><Alert key={index} severity={item.severity}><strong>{item.label}</strong> — {item.message}</Alert>)}
