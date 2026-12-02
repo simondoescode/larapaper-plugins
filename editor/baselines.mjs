@@ -26,6 +26,32 @@ export async function writeBaseline(key,value) {
         tx.onabort=()=>reject(tx.error??new Error('Could not save baseline.'));
     });
 }
+export async function listBaselines() {
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+        const request=db.transaction('baselines').objectStore('baselines').getAll();
+        const keys=db.transaction('baselines').objectStore('baselines').getAllKeys();
+        let values, names;
+        request.onsuccess=()=>{values=request.result;if(names)resolve(names.map((key,i)=>({key,value:values[i]})));};
+        keys.onsuccess=()=>{names=keys.result;if(values)resolve(names.map((key,i)=>({key,value:values[i]})));};
+        request.onerror=keys.onerror=()=>reject(request.error??keys.error);
+    });
+}
+export async function importBaselines(entries) {
+    if(!Array.isArray(entries))throw new Error('Test pack baselines must be a list.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction('baselines','readwrite'),store=tx.objectStore('baselines');
+        for(const item of entries){
+            if(typeof item?.key!=='string'||item.key.length>2000||typeof item.value?.png!=='string'||!item.value.png.startsWith('data:image/png;base64,')||typeof item.value.at!=='string'){
+                tx.abort();reject(new Error('Test pack contains an invalid visual baseline.'));return;
+            }
+            store.put(item.value,item.key);
+        }
+        tx.oncomplete=()=>resolve(entries.length);
+        tx.onabort=()=>reject(tx.error??new Error('Could not import test pack baselines.'));
+    });
+}
 async function decode(src,width,height) {
     const image=new Image();image.src=src;await image.decode();
     if(image.naturalWidth!==width||image.naturalHeight!==height)throw new Error('Image dimensions do not match this profile.');

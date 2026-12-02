@@ -1,8 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,LinearProgress,MenuItem,Stack,TextField,Typography} from '@mui/material';
-import {Camera,Play,Trash2} from 'lucide-react';
+import {Camera,Download,Play,Upload,Trash2} from 'lucide-react';
 import {scenarios,scenarioPayload,baselineKey} from './scenarios.mjs';
-import {readBaseline,writeBaseline,compareImages} from './baselines.mjs';
+import {readBaseline,writeBaseline,compareImages,listBaselines,importBaselines} from './baselines.mjs';
 import {route,fileDraft} from './workspace';
 import {hosted,previewRequest} from './transport';
 import {slotDimensions} from './display-profiles.mjs';
@@ -89,10 +89,27 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
     const [active,setActive]=useState('');
     const [progress,setProgress]=useState(null);
     const [error,setError]=useState('');
+    const [packBusy,setPackBusy]=useState(false);
+    const packInput=useRef(null);
     const runRef=useRef(null);
     const scope=hosted?.baselineScope??'local';
     useEffect(()=>()=>runRef.current?.abort(),[]);
     function toggle(id){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+    async function exportPack(){setPackBusy(true);setError('');try{
+        const baselines=(await listBaselines()).filter(item=>{try{return JSON.parse(item.key)[0]===scope;}catch{return false;}});
+        const pack={format:'larapaper-visual-test-pack',version:1,createdAt:new Date().toISOString(),scope,scenarios:selected,simulatedTime:time,baselines};
+        const blob=new Blob([JSON.stringify(pack)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='larapaper-visual-test-pack.json';link.click();URL.revokeObjectURL(url);
+    }catch(e){setError(e.message);}finally{setPackBusy(false);}}
+    async function importPack(file){setPackBusy(true);setError('');try{
+        if(file.size>30*1024*1024)throw new Error('Test pack is larger than 30 MB.');
+        const pack=JSON.parse(await file.text());
+        if(pack.format!=='larapaper-visual-test-pack'||pack.version!==1||!Array.isArray(pack.baselines))throw new Error('This is not a supported LaraPaper visual test pack.');
+        const entries=pack.baselines.map(({key,value})=>{let parts;try{parts=JSON.parse(key);}catch{throw new Error('Test pack contains an invalid baseline key.');}if(!Array.isArray(parts)||parts.length<8)throw new Error('Test pack contains an invalid baseline key.');parts[0]=scope;return {key:JSON.stringify(parts),value};});
+        await importBaselines(entries);
+        if(Array.isArray(pack.scenarios))setSelected(pack.scenarios.filter(id=>scenarios.some(s=>s.id===id)));
+        if(typeof pack.simulatedTime==='string')setTime(pack.simulatedTime);
+        setError('Imported '+entries.length+' visual baseline(s). Run tests to compare them.');
+    }catch(e){setError(e.message);}finally{setPackBusy(false);}}
     async function run() {
         if(runRef.current||frameworkContext.status!=='ready')return;
         const controller=new AbortController();runRef.current=controller;
@@ -140,6 +157,9 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
             <FormControlLabel label="Include all saved fixture states (up to 10)" control={<Checkbox checked={allStates} disabled={!!progress} onChange={e=>setAllStates(e.target.checked)}/>}/>
             {allStates&&states.length>10&&<Alert severity="info">Only the first 10 fixture states will be tested.</Alert>}
             <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap:'wrap',alignItems:'center'}}>
+                <Button size="small" startIcon={<Download size={16}/>} disabled={packBusy} onClick={exportPack}>Export test pack</Button>
+                <Button size="small" startIcon={<Upload size={16}/>} disabled={packBusy} onClick={()=>packInput.current?.click()}>Import test pack</Button>
+                <input ref={packInput} hidden type="file" accept="application/json,.json" onChange={e=>{const f=e.target.files?.[0];if(f)importPack(f);e.target.value='';}}/>
                 <TextField type="datetime-local" label="Simulated date and time (UTC)" value={time} disabled={!!progress} onChange={e=>setTime(e.target.value)} slotProps={{inputLabel:{shrink:true}}} size="small"/>
                 <Button disabled={!!progress||!time} onClick={()=>setTime('')}>Use fixture time</Button>
                 <Button variant="contained" startIcon={<Play size={16}/>} disabled={!!progress||!selected.length||frameworkContext.status!=='ready'} onClick={run}>Run tests</Button>
