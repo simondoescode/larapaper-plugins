@@ -90,6 +90,7 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
     const [progress,setProgress]=useState(null);
     const [error,setError]=useState('');
     const [packBusy,setPackBusy]=useState(false);
+    const [packFixtures,setPackFixtures]=useState([]);
     const packInput=useRef(null);
     const runRef=useRef(null);
     const scope=hosted?.baselineScope??'local';
@@ -97,15 +98,26 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
     function toggle(id){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
     async function exportPack(){setPackBusy(true);setError('');try{
         const baselines=(await listBaselines()).filter(item=>{try{return JSON.parse(item.key)[0]===scope;}catch{return false;}});
-        const pack={format:'larapaper-visual-test-pack',version:1,createdAt:new Date().toISOString(),scope,scenarios:selected,simulatedTime:time,baselines};
+        const fixtureStates=allStates?states.slice(0,10):[{sample:view.sample,label:view.sampleLabel}];
+        const fixtures=await Promise.all(fixtureStates.map(async state=>{
+            if(state.sample===view.sample)return {sample:state.sample,label:state.label,json:fileDraft(fixtureFile(view),model.drafts).text};
+            const response=await request({workspace:'1',sample:state.sample,size:view.size},{cache:'no-store'});
+            const loaded=(await response.json()).view;
+            return {sample:state.sample,label:state.label,json:fileDraft(fixtureFile(loaded),model.drafts).text};
+        }));
+        const pack={format:'larapaper-visual-test-pack',version:1,createdAt:new Date().toISOString(),scope,scenarios:selected,simulatedTime:time,fixtures,baselines};
         const blob=new Blob([JSON.stringify(pack)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='larapaper-visual-test-pack.json';link.click();URL.revokeObjectURL(url);
     }catch(e){setError(e.message);}finally{setPackBusy(false);}}
     async function importPack(file){setPackBusy(true);setError('');try{
         if(file.size>30*1024*1024)throw new Error('Test pack is larger than 30 MB.');
         const pack=JSON.parse(await file.text());
-        if(pack.format!=='larapaper-visual-test-pack'||pack.version!==1||!Array.isArray(pack.baselines))throw new Error('This is not a supported LaraPaper visual test pack.');
-        const entries=pack.baselines.map(({key,value})=>{let parts;try{parts=JSON.parse(key);}catch{throw new Error('Test pack contains an invalid baseline key.');}if(!Array.isArray(parts)||parts.length<8)throw new Error('Test pack contains an invalid baseline key.');parts[0]=scope;return {key:JSON.stringify(parts),value};});
+        if(pack.format!=='larapaper-visual-test-pack'||pack.version!==1||!Array.isArray(pack.baselines)||!Array.isArray(pack.fixtures)||pack.fixtures.length>10)throw new Error('This is not a supported LaraPaper visual test pack.');
+        const sampleMap=new Map();
+        const fixtures=pack.fixtures.map((fixture,i)=>{if(typeof fixture?.json!=='string'||fixture.json.length>800000)throw new Error('Test pack contains invalid or oversized fixture data.');JSON.parse(fixture.json);const sample='imported-'+i;sampleMap.set(fixture.sample,sample);return {sample,label:String(fixture.label||'Imported fixture'),source:fixture.json};});
+        const entries=pack.baselines.map(({key,value})=>{let parts;try{parts=JSON.parse(key);}catch{throw new Error('Test pack contains an invalid baseline key.');}if(!Array.isArray(parts)||parts.length<8)throw new Error('Test pack contains an invalid baseline key.');parts[0]=scope;if(sampleMap.has(parts[1]))parts[1]=sampleMap.get(parts[1]);return {key:JSON.stringify(parts),value};});
         await importBaselines(entries);
+        setPackFixtures(fixtures);
+        setAllStates(fixtures.length>0);
         if(Array.isArray(pack.scenarios))setSelected(pack.scenarios.filter(id=>scenarios.some(s=>s.id===id)));
         if(typeof pack.simulatedTime==='string')setTime(pack.simulatedTime);
         setError('Imported '+entries.length+' visual baseline(s). Run tests to compare them.');
@@ -117,13 +129,14 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
         setResults([]);setActive('');setError('');setProgress({done:0,total:0});
         let done=0;
         try{
-            const fixtures=allStates?states.slice(0,10):[{sample:view.sample,label:view.sampleLabel}];
+            const fixtures=allStates?[...packFixtures,...states.slice(0,Math.max(0,10-packFixtures.length))].slice(0,10):[{sample:view.sample,label:view.sampleLabel}];
             const total=fixtures.length*selected.length*view.layouts.length;
             setProgress({done,total});
             for(const state of fixtures){
                 let source;
                 try{
-                    if(state.sample===view.sample)source=transformData??fileDraft(fixtureFile(view),model.drafts).text;
+                    if(state.source)source=state.source;
+                    else if(state.sample===view.sample)source=transformData??fileDraft(fixtureFile(view),model.drafts).text;
                     else{
                         const response=await request({workspace:'1',sample:state.sample,size:view.size},{signal,cache:'no-store'});
                         source=fileDraft(fixtureFile((await response.json()).view),model.drafts).text;
@@ -137,7 +150,7 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
                         if(source===null)throw new Error('Could not load fixture.');
                         const payload=scenarioPayload(source,scenario,time);
                         const shared=view.sections.find(s=>s.key==='shared')?.files[0];
-                        const response=await request({screen:'1',sample:state.sample,size:layout.key},{method:'POST',signal,headers:{Accept:'application/json, text/html','Content-Type':'application/json'},body:JSON.stringify({data:payload,blade:model.drafts[layout.template]?.text,shared:model.drafts[shared?.id]?.text})});
+                        const response=await request({screen:'1',sample:state.source?view.sample:state.sample,size:layout.key},{method:'POST',signal,headers:{Accept:'application/json, text/html','Content-Type':'application/json'},body:JSON.stringify({data:payload,blade:model.drafts[layout.template]?.text,shared:model.drafts[shared?.id]?.text})});
                         const html=await response.text();
                         const measured=await measureFramework(html,{...layout,...slotDimensions(profile,layout.key)},profile,frameworkContext,signal);
                         result={...result,payload,html,preparedHtml:measured.preparedHtml,overflow:measured.overflow,asset:measured.asset};
@@ -152,7 +165,7 @@ export function TestingDialog({view,model,states,profile,frameworkContext,transf
     function cancel(){runRef.current?.abort();runRef.current=null;setProgress(null);}
     const chosen=results.find(r=>r.id===active);
     return <ToolSurface embedded={embedded} title="Plugin testing" onClose={onClose} maxWidth="lg"><Stack spacing={2} sx={{pt:1}}>
-            <Typography color="text.secondary" variant="body2">Run Blade with temporary data across all four layouts, then measure each using the selected framework and device. Test renders never overwrite fixtures or run live API requests. Context: {frameworkLabel(frameworkContext.version,frameworkContext.runtime)} · {profile.width} × {profile.height} · {profile.depth}-bit.</Typography>
+            <Typography color="text.secondary" variant="body2">Run Blade with temporary data across all layouts. Export a test pack to share fixture JSON, scenarios and saved visual baselines with another workspace. Imported fixtures stay in this test session and never overwrite plugin files. Context: {frameworkLabel(frameworkContext.version,frameworkContext.runtime)} · {profile.width} × {profile.height} · {profile.depth}-bit.</Typography>
             <Box sx={{display:'flex',flexWrap:'wrap'}}>{scenarios.map(s=><FormControlLabel key={s.id} label={s.label} control={<Checkbox checked={selected.includes(s.id)} disabled={!!progress} onChange={()=>toggle(s.id)}/>}/>)}</Box>
             <FormControlLabel label="Include all saved fixture states (up to 10)" control={<Checkbox checked={allStates} disabled={!!progress} onChange={e=>setAllStates(e.target.checked)}/>}/>
             {allStates&&states.length>10&&<Alert severity="info">Only the first 10 fixture states will be tested.</Alert>}
