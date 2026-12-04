@@ -1,5 +1,7 @@
 # LaraPaper Studio
 
+Licensed under the GNU General Public License v3.0 only. See [LICENSE](LICENSE).
+
 **v1.0 release candidate** · [Open the editor](https://simondoescode.github.io/larapaper-plugins/) · [Getting started](docs/getting-started.md) · [Changelog](CHANGELOG.md)
 
 A browser-first development workspace for LaraPaper Blade plugins. The original family calendar, Google Photos and Home Assistant plugins remain included alongside two new self-contained example recipes.
