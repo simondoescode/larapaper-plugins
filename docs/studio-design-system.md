@@ -25,7 +25,7 @@ The explorer receives lightweight file descriptors with each workspace catalog. 
 
 ## Iteration 3: docked sidebar tools
 
-Search, Assets, Components and JSON Data Explorer share the activity sidebar. Search queries and component configuration remain mounted between tool switches. Search results open the corresponding editor and leave desktop search visible. Assets are scoped to the current plugin and insertion targets the live editable Blade cursor; non-Blade targets are disabled and diff mode is rejected. Phones use the existing drawer with a tool selector. The source toolbar routes to the same panels. Existing file dialogs such as history and export are unchanged.
+The activity rail groups navigation into Files, Search and Build. Build contains Components, Assets and JSON Data Explorer as labeled tabs. Search results open the corresponding editor and leave desktop search visible. Assets are scoped to the current plugin and insertion targets the live editable Blade cursor; non-Blade targets are disabled and diff mode is rejected. Phones use the same three destinations, with a drawer selector and the same Build tabs. Sidebar width stays constant when switching views. The source toolbar routes to the same panels. Existing file dialogs such as history and export are unchanged.
 
 ## Iteration 4: bottom developer panel
 

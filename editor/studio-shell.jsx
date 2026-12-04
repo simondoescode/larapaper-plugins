@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {Box,Button,IconButton,Stack,Tooltip,Typography} from '@mui/material';
-import {X,FileCode,Braces,FileJson,Layers,Image,Blocks,Files,Search,ShieldCheck,FlaskConical,Monitor,Sun,Moon,PanelLeft,PanelRight,PanelsTopLeft,Code2,WifiOff,CheckCircle2,AlertCircle,Command,Settings2} from 'lucide-react';
+import {X,FileCode,Braces,FileJson,Layers,Files,Search,Monitor,Sun,Moon,PanelsTopLeft,Code2,WifiOff,CheckCircle2,AlertCircle,Command,Settings2,Blocks} from 'lucide-react';
 
 export function StudioMark({size=24}){
     return <Box component="svg" viewBox="0 0 32 32" aria-hidden="true" sx={{width:size,height:size,flexShrink:0,display:'block'}}>
@@ -8,21 +8,16 @@ export function StudioMark({size=24}){
         <path fill="#fff" d="M12 7H9v3H6v4H3v4h3v4h3v3h3v-4H9v-4H6v-2h3v-4h3z M20 7h3v3h3v4h3v4h-3v4h-3v3h-3v-4h3v-4h3v-2h-3v-4h-3z M17 9h3l-5 14h-3z"/>
     </Box>;
 }
-export function ActivityRail({open,activeView,onExplorer,onSearch,onAssets,onComponents,onData,onValidate,onPlayground,onPreview,onTheme,dark,hasView,onSettings}){
+export function ActivityRail({open,activeView,onExplorer,onSearch,onBuild,onTheme,dark,hasView,onSettings}){
     const items=[
         [Files,'Explorer',onExplorer,open&&activeView==='explorer',false],
         [Search,'Find in workspace',onSearch,open&&activeView==='search',!hasView],
-        [Image,'Assets',onAssets,open&&activeView==='assets',!hasView],
-        [Blocks,'Components',onComponents,open&&activeView==='components',!hasView],
-        [Braces,'Data explorer',onData,open&&activeView==='data',!hasView],
-        [FlaskConical,'Transform playground',onPlayground,false,!hasView],
-        [ShieldCheck,'Validate plugin',onValidate,false,!hasView],
-        [Monitor,'Focus preview',onPreview,false,!hasView],
+        [Blocks,'Build tools',onBuild,open&&activeView==='build',!hasView],
     ];
     return <Box component="nav" className="studio-rail" aria-label="Studio activity">
         <StudioMark size={26}/>
         <Stack spacing={0.25} sx={{width:'100%',mt:1}}>
-            {items.map(([Icon,label,action,selected,disabled])=><Tooltip title={label} placement="right" key={label}><span><IconButton className={'rail-action'+(selected?' is-active':'')} aria-label={label} aria-pressed={['Explorer','Find in workspace','Assets','Components','Data explorer'].includes(label)?selected:undefined} disabled={disabled} onClick={action}><Icon size={20}/></IconButton></span></Tooltip>)}
+            {items.map(([Icon,label,action,selected,disabled])=><Tooltip title={label} placement="right" key={label}><span><IconButton className={'rail-action'+(selected?' is-active':'')} aria-label={label} aria-pressed={selected} disabled={disabled} onClick={action}><Icon size={20}/></IconButton></span></Tooltip>)}
         </Stack>
         <Box sx={{flex:1}}/>
         <Tooltip title={dark?'Paper Light':'Midnight Ink'} placement="right"><IconButton className="rail-action" aria-label="Switch Studio theme" onClick={onTheme}>{dark?<Sun size={19}/>:<Moon size={19}/>}</IconButton></Tooltip>
