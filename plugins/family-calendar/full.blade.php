@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 6405)
-Total output lines: 425
-
 @php
 /*
  * FAMILY CALENDAR — LaraPaper / TRMNL OG 2-bit
@@ -189,7 +186,64 @@ $renderFamilyCalendar = static function (array $payload, array $trmnlContext, st
         } elseif ($level <= 10) {
             $detail = '<path d="M10 10v3"/><path d="M10 15h.01"/>';
         } elseif ($level < 34) {
-    …1405 tokens truncated… top:97px; left:21px; right:17px; height:2px; background:#777; }
+            $detail = '<path d="M6 11v2"/>';
+        } elseif ($level < 67) {
+            $detail = '<path d="M6 11v2M10 11v2"/>';
+        } else {
+            $detail = '<path d="M6 11v2M10 11v2M14 11v2"/>';
+        }
+        return '<svg class="fc-battery-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            .$body.$detail.'</svg>';
+    };
+    $batteryLabel = $batteryValue === null ? '–' : $batteryValue.'%';
+
+    echo <<<'HTML'
+<style>
+/* Size the calendar to its LaraPaper view. */
+.fc, .fc * { box-sizing:border-box!important; }
+.fc { display:flex!important; position:relative!important; container:family-calendar / inline-size; width:100%!important; max-width:800px!important; height:480px!important; max-height:100%!important; overflow:hidden!important; margin:0!important; padding:0!important; color:#000!important; background:#fff!important; font-family:Arial,Helvetica,sans-serif!important; }
+.fc-main {
+    --fc-header-height:132px;
+    --fc-header-title-top:22px;
+    --fc-event-inset:24px;
+    --fc-event-top-gap:16px;
+    --fc-weather-inset:20px;
+    --fc-weather-height:135px;
+    position:relative!important; flex:1 1 0!important; min-width:0!important; height:100%!important; overflow:hidden!important; background:#fff!important;
+}
+.fc-today-head { position:absolute!important; top:0; left:0; right:0; height:var(--fc-header-height); background:#000!important; color:#fff!important; overflow:hidden!important; }
+.fc-side { position:relative!important; flex:0 0 37%!important; height:100%!important; overflow:hidden!important; border-left:2px solid #777; background:#fff!important; }
+/* Black Today hero header, events and a weather panel. */
+.fc-title { position:absolute!important; top:var(--fc-header-title-top); left:var(--fc-event-inset); margin:0!important; padding:0!important; color:#fff!important; font-size:57px!important; line-height:67px!important; font-weight:800!important; letter-spacing:-1.9px; }
+.fc-date { position:absolute!important; left:calc(var(--fc-event-inset) + 2px); top:calc(var(--fc-header-height) - 36px); font-size:17px; line-height:22px; font-weight:700; color:#fff!important; }
+.fc-events { position:absolute!important; top:calc(var(--fc-header-height) + var(--fc-event-top-gap)); left:var(--fc-event-inset); right:var(--fc-event-inset); bottom:calc(var(--fc-weather-height) + 25px); overflow:hidden!important; z-index:2; }
+.fc-event { display:flex!important; align-items:center!important; gap:12px; height:42px; padding:4px 8px; overflow:hidden; border-bottom:1px solid #888; }
+.fc-event--all { height:39px; padding:4px 9px; border:1px solid #666; border-left:5px solid #000; border-radius:7px; margin-bottom:4px; background:#ddd!important; }
+.fc-event-time { flex:0 0 72px; width:72px; font-size:14px; line-height:16px; font-weight:800; white-space:nowrap; color:#111; }
+.fc-event-time span { display:block; color:#333; font-size:11px; line-height:13px; font-weight:700; }
+.fc-event--all .fc-event-time { color:#111; font-size:11px; text-transform:uppercase; }
+.fc-event-title { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#000; font-size:19px; line-height:23px; font-weight:800; }
+.fc-empty { padding:13px 1px; }
+.fc-empty-title { font-size:22px; line-height:27px; font-weight:800; }
+.fc-empty-text { font-size:15px; line-height:20px; margin-top:6px; color:#222; font-weight:600; }
+.fc-overflow { display:block; margin-top:7px; font-size:13px; line-height:16px; font-weight:800; color:#222; }
+/* Framed hourly weather module, reserved at the bottom; cannot collide with events. */
+.fc-hourly { position:absolute!important; bottom:12px; left:var(--fc-weather-inset); right:var(--fc-weather-inset); height:var(--fc-weather-height); border:2px solid #222!important; border-radius:9px; background:#fff!important; z-index:3; overflow:hidden!important; }
+.fc-hourly-head { display:flex!important; align-items:center!important; justify-content:space-between!important; gap:5px; height:28px; padding:0 10px; background:#ddd!important; border-bottom:1px solid #888; }
+.fc-hourly-title { font-size:12px; line-height:17px; font-weight:800; text-transform:uppercase; white-space:nowrap; }
+.fc-hourly-key { font-size:10px; line-height:14px; font-weight:700; color:#222; white-space:nowrap; }
+.fc-hourly-grid { display:grid!important; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; margin-top:5px; padding:0 7px; width:100%; }
+.fc-hour { display:flex!important; flex-direction:column!important; align-items:center!important; gap:2px; min-width:0; border-right:1px solid #aaa; text-align:center; }
+.fc-hour:last-child { border-right:0; }
+.fc-hour-time { font-size:12px; line-height:16px; font-weight:800; white-space:nowrap; }
+.fc-icon { display:block; flex:none; width:27px; height:27px; }
+.fc-hour-temp { font-size:18px; line-height:21px; font-weight:800; white-space:nowrap; }
+.fc-hour-rain { font-size:11px; line-height:14px; font-weight:700; color:#333; white-space:nowrap; }
+.fc-hour-missing { height:27px; line-height:27px; font-size:19px; font-weight:700; color:#555; }
+/* Sidebar: rolling seven days starting tomorrow, no separate forecast. */
+.fc-side-heading { position:absolute!important; top:38px; left:20px; right:17px; font-size:27px; line-height:34px; font-weight:800; letter-spacing:-.5px; }
+.fc-side-subheading { position:absolute!important; top:74px; left:21px; right:17px; font-size:12px; line-height:16px; font-weight:700; color:#333; }
+.fc-side-rule { position:absolute!important; top:97px; left:21px; right:17px; height:2px; background:#777; }
 .fc-coming { position:absolute!important; top:108px; left:21px; right:17px; bottom:68px; overflow:hidden!important; }
 .fc-upcoming-day { min-height:43px; padding:8px 0; display:flex!important; align-items:flex-start!important; gap:14px; border-bottom:1px solid #ddd; }
 .fc-upcoming-date { flex:0 0 57px; width:57px; padding-right:8px; border-right:2px solid #888; }
