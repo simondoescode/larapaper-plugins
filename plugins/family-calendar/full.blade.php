@@ -5,7 +5,7 @@
  * Paste into Full markup. Leave the other layout tabs empty to use this template.
  * Polling URL #1: existing private Google Calendar .ics
  * Polling URL #2: replace the old Open-Meteo daily URL with this hourly URL:
- * https://api.open-meteo.com/v1/forecast?latitude=51.1091&longitude=-0.1872&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Europe%2FLondon&forecast_days=1
+ * https://api.open-meteo.com/v1/forecast?latitude=51.1&longitude=-0.2&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Europe%2FLondon&forecast_days=1
  * It supplies hourly conditions for TODAY only (five checkpoints: 06/10/14/18/22).
  *
  * One PHP block avoids cross-scope Blade compilation errors.
