@@ -3,14 +3,13 @@ import { Plus, ChevronLeft, X, Moon, Sun, Menu as MenuIcon, EllipsisVertical, Fo
 import {
     Alert, Avatar, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
     FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem,
-    Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
+    Radio, RadioGroup, Stack, Switch, Tabs, Tab, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { hslToRgb, rgbToHex } from '@mui/material/styles';
 import { explorerFiles } from './studio.mjs';
 import { hosted, isHosted } from './transport';
 
-const drawerWidth = 238;
-const railWidth = 56;
+const drawerWidth = 300;
 
 export function PluginBadge({ name, size = 28 }) {
     let hash = 2166136261;
@@ -169,7 +168,7 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
     </>;
 }
 
-export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, onReload, sidebarView='explorer',onSelectView,hasView,toolContent,...props }) {
+export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, onReload, sidebarView='explorer',onSelectView,buildTool='components',onSelectBuildTool,hasView,toolContent,...props }) {
     const [reloading, setReloading] = useState(false);
     const [reloadError, setReloadError] = useState('');
     async function reload() {
@@ -182,7 +181,7 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             setReloading(false);
         }
     }
-    const width = docked && !open ? 0 : sidebarView==='explorer'?drawerWidth:300;
+    const width = docked && !open ? 0 : drawerWidth;
     return <Drawer variant={docked ? 'permanent' : 'temporary'} ModalProps={{keepMounted:true}} open={open} onClose={onClose}
         sx={docked ? { width, flexShrink: 0 } : undefined}
         slotProps={{ paper: {
@@ -193,10 +192,15 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             minHeight: 40, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
             px: open ? 1.5 : 0, gap: 1,
         }}>
-            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap><span className="studio-explorer-label">{({explorer:'EXPLORER',search:'SEARCH',assets:'ASSETS',components:'COMPONENTS',data:'DATA'})[sidebarView]}</span></Typography>}
+            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap><span className="studio-explorer-label">{({explorer:'FILES',search:'SEARCH',build:'BUILD'})[sidebarView]}</span></Typography>}
             <SidebarToggle open={open} docked={docked} onClick={onToggle} />
         </Stack>
-        {!docked&&open&&<TextField select size="small" label="Sidebar view" value={sidebarView} onChange={e=>onSelectView(e.target.value)} sx={{mx:1,mb:1}}>{[['explorer','Explorer'],['search','Search'],['assets','Assets'],['components','Components'],['data','Data explorer']].map(([value,label])=><MenuItem key={value} value={value} disabled={value!=='explorer'&&!hasView}>{label}</MenuItem>)}</TextField>}
+        {!docked&&open&&<TextField select size="small" label="Sidebar view" value={sidebarView} onChange={e=>onSelectView(e.target.value)} sx={{mx:1,mb:1}}>{[['explorer','Files'],['search','Search'],['build','Build']].map(([value,label])=><MenuItem key={value} value={value} disabled={value!=='explorer'&&!hasView}>{label}</MenuItem>)}</TextField>}
+        {open&&sidebarView==='build'&&<Tabs value={buildTool} onChange={(_,value)=>onSelectBuildTool(value)} variant="fullWidth" aria-label="Build tools" sx={{minHeight:36,borderBottom:1,borderColor:'divider','& .MuiTab-root':{minHeight:36,px:0.5,fontSize:'0.72rem'}}}>
+            <Tab value="components" label="Components" />
+            <Tab value="assets" label="Assets" />
+            <Tab value="data" label="Data" />
+        </Tabs>}
         <Divider />
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
             <Box hidden={sidebarView!=='explorer'}>{(open || docked) && <PluginList expanded={open} {...props} />}</Box>

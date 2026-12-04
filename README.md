@@ -183,7 +183,7 @@ LaraPaper Studio introduces Paper Light and Midnight Ink, a compact activity rai
 
 Studio file tabs now span plugins and restore per workspace, with independent plugin/fixture folder expansion, breadcrumbs and duplicate filename disambiguation. Closing a tab does not discard its draft.
 
-Studio's activity rail now provides docked search, assets, components and data exploration. Snippets insert at the current editable Blade cursor; on phones the sidebar is a tool-selectable drawer.
+The activity rail now groups navigation into Files, Search and Build. Build keeps Components, Assets and Data together in one tabbed panel; Validate, Transform and Tests stay in the developer panel. Desktop and mobile use the same groups, and the sidebar keeps a consistent width while switching views.
 
 The bottom developer panel provides Problems, render Output, Transform and Test Results, with adjustable height, collapse and maximize controls. The active editor file remains selected.
 

@@ -125,6 +125,7 @@ function App() {
     const [tool,setTool]=useState(null);
     const shortcutHandler=useRef(null);
     const [sidebarView,setSidebarView]=useState('explorer');
+    const [buildTool,setBuildTool]=useState('components');
     const [visitedTools,setVisitedTools]=useState({});
     const insertTarget=useRef(null);
     const [insertNotice,setInsertNotice]=useState('');
@@ -132,7 +133,8 @@ function App() {
     const bladeSelected=Boolean(activeFile&&['blade','shared'].includes(activeFile.section)&&view?.sections.find(s=>s.key===activeFile.section)?.files.find(f=>f.id===activeFile.id)?.writable);
     const fixtureFile=view?.sections.find(s=>s.key==='data')?.files[0];
     const fixtureText=fixtureFile?fileDraft(fixtureFile,model.drafts).text:'{}';
-    function openSidebar(name){setSidebarView(name);setVisitedTools(old=>({...old,[name]:true}));setInsertNotice('');if(docked){setDockOpen(true);remember(sidebarKey,'true');}else setMobileOpen(true);}
+    function openSidebar(name){const build=['assets','components','data'].includes(name);if(build){setBuildTool(name);setVisitedTools(old=>({...old,[name]:true}));name='build';}else if(name==='build'){setVisitedTools(old=>({...old,[buildTool]:true}));}else setVisitedTools(old=>({...old,[name]:true}));setSidebarView(name);setInsertNotice('');if(docked){setDockOpen(true);remember(sidebarKey,'true');}else setMobileOpen(true);}
+    function selectBuildTool(name){setBuildTool(name);setVisitedTools(old=>({...old,[name]:true}));setInsertNotice('');}
     function selectSidebar(name){if(sidebarOpen&&sidebarView===name)toggleSidebar();else openSidebar(name);}
     function insertSnippet(value){if(loading||!bladeSelected||insertTarget.current?.id!==activeFile.id||!insertTarget.current.insert(value)){setInsertNotice('Open an editable Blade file and exit diff mode before inserting.');return;}setInsertNotice('Inserted into '+activeFile.name+' · unsaved draft');if(!docked){setMobileOpen(false);setMobileView('code');}if(focus==='preview')setFocus('workbench');}
     const [welcome,setWelcome]=useState(()=>storage(onboardingKey)!=='seen');
@@ -277,16 +279,16 @@ function App() {
         ?? applicableReports.find(report => report.error)
         ?? { pending: !applicableReports.length || applicableReports.some(report => report.pending) };
     return <Box className={'app-shell studio-shell density-'+density}>
-        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onAssets={()=>selectSidebar('assets')} onComponents={()=>selectSidebar('components')} onData={()=>selectSidebar('data')} onValidate={()=>openDeveloper('problems')} onPlayground={()=>openDeveloper('transform')} onPreview={focusPreview} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('settings')}/>
+        <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onBuild={()=>selectSidebar('build')} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('settings')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
             dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
-            sidebarView={sidebarView} onSelectView={openSidebar} hasView={Boolean(view)} toolContent={<>
+            sidebarView={sidebarView} onSelectView={openSidebar} buildTool={buildTool} onSelectBuildTool={selectBuildTool} hasView={Boolean(view)} toolContent={<>
                 {visitedTools.search&&<Box hidden={sidebarView!=='search'}><GlobalSearch embedded active={sidebarOpen&&sidebarView==='search'} model={model} onOpen={openSearchResult}/></Box>}
-                {view&&sidebarView!=='search'&&sidebarView!=='explorer'&&<Box className="studio-insert-target"><Typography variant="caption" color="text.secondary">{bladeSelected?'Insert into '+activeFile.name:'Open an editable Blade file to insert snippets.'}</Typography>{insertNotice&&<Typography role="status" variant="caption" color="primary">{insertNotice}</Typography>}</Box>}
-                {view&&visitedTools.assets&&<Box hidden={sidebarView!=='assets'}><AssetManager key={view.plugin} embedded plugin={view.plugin} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
-                {view&&visitedTools.components&&<Box hidden={sidebarView!=='components'}><ComponentLibrary embedded frameworkContext={frameworkContext} profile={profile} layout={view.size} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
-                {view&&visitedTools.data&&<Box hidden={sidebarView!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={testPayload??applied} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
+                {view&&sidebarView==='build'&&<Box className="studio-insert-target"><Typography variant="caption" color="text.secondary">{bladeSelected?'Insert into '+activeFile.name:'Open an editable Blade file to insert snippets.'}</Typography>{insertNotice&&<Typography role="status" variant="caption" color="primary">{insertNotice}</Typography>}</Box>}
+                {view&&visitedTools.assets&&<Box hidden={sidebarView!=='build'||buildTool!=='assets'}><AssetManager key={view.plugin} embedded plugin={view.plugin} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
+                {view&&visitedTools.components&&<Box hidden={sidebarView!=='build'||buildTool!=='components'}><ComponentLibrary embedded frameworkContext={frameworkContext} profile={profile} layout={view.size} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
+                {view&&visitedTools.data&&<Box hidden={sidebarView!=='build'||buildTool!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={testPayload??applied} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
             </>} view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
