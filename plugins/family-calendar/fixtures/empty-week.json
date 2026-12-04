@@ -9,7 +9,7 @@
         "utc_offset_seconds": 0,
         "timezone": "Europe/London",
         "timezone_abbreviation": "GMT",
-        "elevation": 75,
+        "elevation": 75.0,
         "hourly_units": {
             "time": "iso8601",
             "temperature_2m": "°C",
@@ -50,7 +50,7 @@
                 5.3,
                 5.2,
                 5.1,
-                5,
+                5.0,
                 5.1,
                 5.7,
                 6.4,
